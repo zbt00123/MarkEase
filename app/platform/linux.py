@@ -80,14 +80,8 @@ class LinuxPlatform(PlatformBase):
         return None
 
     def on_webview_started(self, window=None):
-        """GUI 启动后修窗口装饰 + 记录输入法状态。
-
-        1) pywebview 通过 Gtk.Application.set_menubar(空菜单) 让 GTK 走 CSD，
-           GNOME 下这类窗口经常只画一个关闭按钮，没有最小化/最大化。
-           清掉应用菜单 + 强制 decorated/resizable，尽量恢复标准标题栏。
-        2) 打一行输入法诊断（gtk-im-module / GTK_IM_MODULE / XMODIFIERS /
-           GDK 后端），方便定位 fcitx5 在冻结应用里不生效的问题。
-        """
+        """GUI 启动后修窗口装饰 + 记录输入法状态。"""
+        w = None
         try:
             native = getattr(window, 'native', None)
             w = getattr(native, 'window', native)
@@ -96,15 +90,25 @@ class LinuxPlatform(PlatformBase):
                 w.set_resizable(True)
                 w.set_deletable(True)
         except Exception as e:
-            print(f'[MarkEase][linux] restore window decorations failed: {e}')
+            print(f'[MarkEase][linux] restore window decorations failed: {e}',
+                  flush=True)
 
+        # ★ GNOME 下 pywebview 的 Gtk.ApplicationWindow 会被打成 CSD，
+        #   标题栏只画一个关闭按钮（同机其他 GTK 应用三个键都正常）。
+        #   直接换成我们自己的 Gtk.HeaderBar：show_close_button=True 时
+        #   GTK 会按 button-layout 画 最小化 / 最大化 / 关闭。
         try:
-            from gi.repository import Gtk
-            app = Gtk.Application.get_default()
-            if app is not None:
-                app.set_menubar(None)
-        except Exception:
-            pass
+            desktop = (os.environ.get('XDG_CURRENT_DESKTOP') or '').lower()
+            if w is not None and ('gnome' in desktop or 'ubuntu' in desktop):
+                from gi.repository import Gtk
+                if isinstance(w, Gtk.ApplicationWindow):
+                    header = Gtk.HeaderBar()
+                    header.set_show_close_button(True)
+                    header.set_title(w.get_title() or 'MarkEase')
+                    w.set_titlebar(header)
+                    print('[MarkEase][linux] installed HeaderBar', flush=True)
+        except Exception as e:
+            print(f'[MarkEase][linux] headerbar failed: {e}', flush=True)
 
         try:
             from gi.repository import Gtk, Gdk
@@ -115,67 +119,68 @@ class LinuxPlatform(PlatformBase):
                   'XMODIFIERS=%r display=%s'
                   % (im, os.environ.get('GTK_IM_MODULE'),
                      os.environ.get('XMODIFIERS'),
-                     type(display).__name__ if display else 'none'))
-            # 环境里没设 GTK_IM_MODULE、但系统确实在用 fcitx5（装了 GTK3 模块
-            # 且 XMODIFIERS 指向 fcitx / 有 fcitx5 配置目录）时，显式打开。
-            if settings is not None and not os.environ.get('GTK_IM_MODULE'):
-                fcitx_likely = (
-                    'fcitx' in (os.environ.get('XMODIFIERS') or '').lower()
-                    or os.path.isdir(os.path.expanduser('~/.config/fcitx5'))
-                )
-                if fcitx_likely:
-                    for path in (
-                            '/usr/lib/x86_64-linux-gnu/gtk-3.0/3.0.0/immodules',
-                            '/usr/lib64/gtk-3.0/3.0.0/immodules'):
-                        try:
-                            names = os.listdir(path)
-                        except OSError:
-                            continue
-                        if any(n.startswith('im-fcitx') for n in names):
-                            settings.set_property('gtk-im-module', 'fcitx')
-                            print('[MarkEase][linux][ime] forced gtk-im-module=fcitx')
-                            break
+                     type(display).__name__ if display else 'none'),
+                  flush=True)
         except Exception as e:
-            print(f'[MarkEase][linux][ime] probe failed: {e}')
+            print(f'[MarkEase][linux][ime] probe failed: {e}', flush=True)
 
-        # 原生拖放兜底：WebKitGTK 某些版本的 HTML5 drop 事件既不填
-        # dataTransfer.files 也不填 uri-list，页面里拿不到任何路径。
-        # 直接连 WebView 的 GTK drag-data-received，把路径交给前端复用
-        # 同一套导入逻辑。
+    def start_open_file_watcher(self, window, api):
+        """页面加载完成后安装原生拖放钩子。"""
+        self._install_native_drop(window)
+        return None
+
+    def _install_native_drop(self, window):
+        """把 GTK 的 drag-data-received 接到前端。
+
+        WebKitGTK 某些版本的 HTML5 drop 事件既不填 dataTransfer.files，
+        也不填 text/uri-list，页面里拿不到任何路径。这里直接读 GTK 自己
+        收到的 URI 列表，绕开网页的拖放实现。
+        """
+        if getattr(self, '_drop_hooked', False):
+            return
         try:
             from webview.platforms import gtk as gtk_backend
             view = gtk_backend.BrowserView.instances.get(window.uid)
             wv = getattr(view, 'webview', None)
-            if wv is not None and not getattr(self, '_drop_hooked', False):
-                self._drop_hooked = True
+            if wv is None:
+                print('[MarkEase][linux] drop hook: webview not found',
+                      flush=True)
+                return
+            self._drop_hooked = True
 
-                def _on_drag_data(_widget, _ctx, _x, _y, data, _info, _time):
-                    try:
-                        uris = data.get_uris() or []
-                    except Exception:
-                        uris = []
-                    paths = []
-                    for uri in uris:
-                        uri = str(uri)
-                        if not uri.lower().startswith('file://'):
-                            continue
+            def _on_drag_data(_widget, _ctx, _x, _y, data, _info, _time):
+                uris = []
+                try:
+                    uris = list(data.get_uris() or [])
+                except Exception as e:
+                    print('[MarkEase][linux] drop: get_uris failed: %s' % e,
+                          flush=True)
+                paths = []
+                for uri in uris:
+                    uri = str(uri)
+                    if uri.lower().startswith('file://'):
                         path = unquote(uri[7:])
                         if os.path.exists(path):
                             paths.append(path)
-                    if not paths:
-                        return
-                    try:
-                        window.evaluate_js(
-                            'window.onNativeFileDrop && '
-                            'window.onNativeFileDrop(%s)'
-                            % json.dumps(paths, ensure_ascii=False))
-                    except Exception as e:
-                        print(f'[MarkEase][linux] native drop dispatch failed: {e}')
+                print('[MarkEase][linux] drop: uris=%r paths=%r'
+                      % (uris, paths), flush=True)
+                if not paths:
+                    return
+                try:
+                    window.evaluate_js(
+                        'window.onNativeFileDrop && '
+                        'window.onNativeFileDrop(%s)'
+                        % json.dumps(paths, ensure_ascii=False))
+                except Exception as e:
+                    print('[MarkEase][linux] native drop dispatch failed: %s'
+                          % e, flush=True)
 
-                wv.connect('drag-data-received', _on_drag_data)
-                print('[MarkEase][linux] native file-drop hook installed')
+            wv.connect('drag-data-received', _on_drag_data)
+            print('[MarkEase][linux] native file-drop hook installed',
+                  flush=True)
         except Exception as e:
-            print(f'[MarkEase][linux] native drop hook failed: {e}')
+            print('[MarkEase][linux] native drop hook failed: %s' % e,
+                  flush=True)
 
     # ---------- 剪贴板 ----------
     def read_clipboard_text(self):
