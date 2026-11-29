@@ -107,6 +107,21 @@ class LinuxPlatform(PlatformBase):
         # WebKitGTK 在某些虚拟机 / 无 GPU 环境下 DMA-BUF 渲染会崩溃。
         # 只在用户没有显式设置时关闭，保证 CI 与远程桌面可启动。
         os.environ.setdefault('WEBKIT_DISABLE_DMABUF_RENDERER', '1')
+
+        # ★ PyInstaller 会把 GTK_PATH 指向打包目录（_internal），GTK 因此只
+        #   在这个目录下找 immodules；系统装的 im-fcitx5.so 找不到，整个进程
+        #   就收不到输入法事件（纯 Gtk.Entry 也打不出中文）。
+        #   把系统的 GTK 模块目录补到最前面。
+        sys_gtk = '/usr/lib/x86_64-linux-gnu'
+        current = os.environ.get('GTK_PATH', '')
+        parts = [p for p in current.split(':') if p]
+        if sys_gtk not in parts:
+            os.environ['GTK_PATH'] = ':'.join([sys_gtk] + parts)
+
+        # 同一原因：让 GTK 能找到系统的 immodules.cache
+        cache = '/usr/lib/x86_64-linux-gnu/gtk-3.0/3.0.0/immodules.cache'
+        if os.path.isfile(cache) and not os.environ.get('GTK_IM_MODULE_FILE'):
+            os.environ['GTK_IM_MODULE_FILE'] = cache
         return None
 
     def on_webview_started(self, window=None):
@@ -262,6 +277,7 @@ class LinuxPlatform(PlatformBase):
             header.set_show_close_button(True)
             header.set_title(w.get_title() or 'MarkEase')
             w.set_titlebar(header)
+            header.show_all()
             w.set_resizable(True)
             w.set_decorated(True)
             self._chrome_done = True
@@ -311,9 +327,12 @@ class LinuxPlatform(PlatformBase):
                       % (uris, paths), flush=True)
                 if api is not None and paths:
                     api._pending_drop_paths = paths
+                    api._pending_drop_ts = time.time()
 
             def _on_drag_leave(_widget, _ctx, _time):
-                _clear()
+                # 不要在这里清空：drag-leave 常常先于页面的 drop 事件触发，
+                # 清掉会导致"松手时缓存为空"。缓存由时间戳自然过期。
+                return False
 
             def _on_drag_drop(_widget, _ctx, _x, _y, _time):
                 # 只记录"松手"这一步；真正的导入由页面的 drop 事件调

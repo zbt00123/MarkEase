@@ -1480,10 +1480,15 @@ class Api:
         """取走 Linux GTK 侧缓存的文件路径。
 
         页面自己的 drop 事件（真正松手）里调用它，避免"文件拖过窗口就被
-        导入"。非 Linux 平台没有缓存，返回空列表。
+        导入"。缓存带时间戳，超过 15 秒视为过期（防止拖着经过后残留）。
         """
+        import time as _time
         paths = list(getattr(self, '_pending_drop_paths', []) or [])
+        ts = getattr(self, '_pending_drop_ts', 0) or 0
         self._pending_drop_paths = []
+        self._pending_drop_ts = 0
+        if paths and (_time.time() - ts) > 15:
+            return {'ok': True, 'paths': []}
         return {'ok': True, 'paths': paths}
 
     def import_dropped_file(self, path):
