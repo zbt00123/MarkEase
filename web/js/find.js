@@ -918,7 +918,7 @@ body.dark .cm-search-match-current {
 
         if (mode === 'preview') {
             view.dispatch({
-                selection: { anchor: m.from, head: m.to },
+                selection: { anchor: m.to },
                 scrollIntoView: false
             });
             let r = null;
@@ -939,7 +939,7 @@ body.dark .cm-search-match-current {
                 window.MKScrollSync.lock('find', 600);
             }
             view.dispatch({
-                selection: { anchor: m.from, head: m.to },
+                selection: { anchor: m.to },
                 scrollIntoView: true
             });
             // 等编辑器滚动与高亮绘制稳定后再定位预览，避免被滚动锚定/同步覆盖
@@ -955,7 +955,7 @@ body.dark .cm-search-match-current {
         }
 
         view.dispatch({
-            selection: { anchor: m.from, head: m.to },
+            selection: { anchor: m.to },
             scrollIntoView: true
         });
     }

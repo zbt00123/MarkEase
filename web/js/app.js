@@ -2673,6 +2673,14 @@ function setupDragDrop() {
 }
 
 async function handleImageDrop(dt) {
+    // ★ drop 事件返回后 dataTransfer 会失效，所有数据必须在任何 await 之前
+    //   同步读出来 —— 否则 Windows/macOS 上会读到空字符串（表现为"未能识别
+    //   拖入内容"）。
+    const uriList = dt.getData('text/uri-list');
+    const plainTextData = dt.getData('text/plain') || '';
+    const htmlData = dt.getData('text/html') || '';
+    const droppedFiles = Array.from(dt.files || []);
+
     // Linux：GTK 侧只在拖放过程中缓存路径，真正"松手"由页面 drop 事件触发，
     // 这样文件只是拖过窗口（没松手）不会误导入。
     try {
@@ -2688,7 +2696,6 @@ async function handleImageDrop(dt) {
         }
     } catch (e) { /* ignore */ }
 
-    const uriList = dt.getData('text/uri-list');
     if (uriList) {
         const firstUrl = String(uriList).split(/\r?\n/)[0].trim();
         if (firstUrl && !firstUrl.startsWith('#') && /^https?:\/\//i.test(firstUrl)) {
@@ -2718,7 +2725,7 @@ async function handleImageDrop(dt) {
         }
     }
 
-    const plainText = (dt.getData('text/plain') || '').trim();
+    const plainText = plainTextData.trim();
     if (plainText && /^https?:\/\/\S+$/i.test(plainText)) {
         console.log('[drag] text/plain URL:', plainText);
         await importDroppedUrl(plainText);
@@ -2734,7 +2741,7 @@ async function handleImageDrop(dt) {
         return;
     }
 
-    const html = dt.getData('text/html');
+    const html = htmlData;
     if (html) {
         let imgSrc = null;
         const m1 = html.match(/<img[^>]+\bsrc\s*=\s*["']([^"']+)["']/i);
@@ -2754,7 +2761,7 @@ async function handleImageDrop(dt) {
         }
     }
 
-    const files = dt.files;
+    const files = droppedFiles;
     if (files && files.length > 0) {
         console.log('[drag] files:', Array.from(files).map(f => ({
             name: f.name, type: f.type, size: f.size,
