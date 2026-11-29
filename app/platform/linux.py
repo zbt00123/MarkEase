@@ -274,8 +274,46 @@ class LinuxPlatform(PlatformBase):
         try:
             from gi.repository import Gtk
             header = Gtk.HeaderBar()
-            header.set_show_close_button(True)
+            # 不用 GTK 自带的窗口按钮：GNOME 的 decoration-layout 在冻结进程里
+            # 经常拿不到，结果标题栏一个按钮都不画。这里自己画三个按钮，
+            # 不依赖任何外部设置。
+            header.set_show_close_button(False)
             header.set_title(w.get_title() or 'MarkEase')
+
+            theme = Gtk.IconTheme.get_default()
+
+            def make_button(icon_name, fallback, tooltip, handler):
+                if theme is not None and theme.has_icon(icon_name):
+                    btn = Gtk.Button.new_from_icon_name(
+                        icon_name, Gtk.IconSize.BUTTON)
+                else:
+                    btn = Gtk.Button.new_with_label(fallback)
+                btn.set_relief(Gtk.ReliefStyle.NONE)
+                btn.set_tooltip_text(tooltip)
+                btn.connect('clicked', handler)
+                btn.show_all()
+                return btn
+
+            def on_min(*_a):
+                w.iconify()
+
+            def on_max(*_a):
+                if w.is_maximized():
+                    w.unmaximize()
+                else:
+                    w.maximize()
+
+            def on_close(*_a):
+                w.close()
+
+            # pack_end 多次调用时后加的靠左，最终顺序：最小化 / 最大化 / 关闭
+            header.pack_end(make_button('window-close-symbolic', 'X',
+                                        '关闭', on_close))
+            header.pack_end(make_button('window-maximize-symbolic', '□',
+                                        '最大化 / 还原', on_max))
+            header.pack_end(make_button('window-minimize-symbolic', '—',
+                                        '最小化', on_min))
+
             w.set_titlebar(header)
             header.show_all()
             w.set_resizable(True)
