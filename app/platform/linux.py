@@ -223,10 +223,29 @@ class LinuxPlatform(PlatformBase):
             return 1
 
     def start_open_file_watcher(self, window, api):
-        """页面加载完成后：补窗口标题栏按钮 + 安装原生拖放钩子。"""
-        # 这个时机 window.native 已经就绪（on_webview_started 里可能还是 None）
-        self._apply_window_chrome(window)
-        self._install_native_drop(window, api)
+        """页面加载完成后：补窗口标题栏按钮 + 安装原生拖放钩子。
+
+        on_loaded 是在 pywebview 的工作线程里触发的，GTK 调用必须回到主线程，
+        否则会死锁（CI 上的 --ui-test 超时就是这么来的）。
+        """
+        if getattr(self, '_hooks_scheduled', False):
+            return None
+        self._hooks_scheduled = True
+
+        def _install():
+            try:
+                self._apply_window_chrome(window)
+                self._install_native_drop(window, api)
+            except Exception as e:
+                print('[MarkEase][linux] install hooks failed: %s' % e,
+                      flush=True)
+            return False
+
+        try:
+            from gi.repository import GLib
+            GLib.idle_add(_install)
+        except Exception:
+            _install()
         return None
 
     def _apply_window_chrome(self, window):
