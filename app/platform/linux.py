@@ -16,10 +16,13 @@ import os
 import sys
 import time
 import glob
+import json
 import shutil
 import subprocess
 import tempfile
 import threading
+
+from urllib.parse import unquote
 
 from .base import PlatformBase
 
@@ -45,6 +48,29 @@ class LinuxPlatform(PlatformBase):
         for path in glob.glob(os.path.join(base_dir, 'resources', 'icons',
                                            '*.png')):
             return path
+        return None
+
+    def init_app_integration(self):
+        """窗口创建前的 GTK 设置。
+
+        GNOME 下 GTK 只要检测到 GApplication 的 app menu / menubar 就会切到
+        CSD 模式，标题栏常常只画一个关闭按钮。这里关掉这两个选项，让窗口
+        回到普通装饰（最小化 / 最大化 / 关闭 三键）。
+        """
+        try:
+            import gi
+            gi.require_version('Gtk', '3.0')
+            from gi.repository import Gtk
+            settings = Gtk.Settings.get_default()
+            if settings is not None:
+                for prop, value in (('gtk-shell-shows-app-menu', False),
+                                    ('gtk-shell-shows-menubar', False)):
+                    try:
+                        settings.set_property(prop, value)
+                    except Exception:
+                        pass
+        except Exception as e:
+            print(f'[MarkEase][linux] GTK settings init failed: {e}')
         return None
 
     def prepare_webview_env(self):
@@ -111,6 +137,45 @@ class LinuxPlatform(PlatformBase):
                             break
         except Exception as e:
             print(f'[MarkEase][linux][ime] probe failed: {e}')
+
+        # 原生拖放兜底：WebKitGTK 某些版本的 HTML5 drop 事件既不填
+        # dataTransfer.files 也不填 uri-list，页面里拿不到任何路径。
+        # 直接连 WebView 的 GTK drag-data-received，把路径交给前端复用
+        # 同一套导入逻辑。
+        try:
+            from webview.platforms import gtk as gtk_backend
+            view = gtk_backend.BrowserView.instances.get(window.uid)
+            wv = getattr(view, 'webview', None)
+            if wv is not None and not getattr(self, '_drop_hooked', False):
+                self._drop_hooked = True
+
+                def _on_drag_data(_widget, _ctx, _x, _y, data, _info, _time):
+                    try:
+                        uris = data.get_uris() or []
+                    except Exception:
+                        uris = []
+                    paths = []
+                    for uri in uris:
+                        uri = str(uri)
+                        if not uri.lower().startswith('file://'):
+                            continue
+                        path = unquote(uri[7:])
+                        if os.path.exists(path):
+                            paths.append(path)
+                    if not paths:
+                        return
+                    try:
+                        window.evaluate_js(
+                            'window.onNativeFileDrop && '
+                            'window.onNativeFileDrop(%s)'
+                            % json.dumps(paths, ensure_ascii=False))
+                    except Exception as e:
+                        print(f'[MarkEase][linux] native drop dispatch failed: {e}')
+
+                wv.connect('drag-data-received', _on_drag_data)
+                print('[MarkEase][linux] native file-drop hook installed')
+        except Exception as e:
+            print(f'[MarkEase][linux] native drop hook failed: {e}')
 
     # ---------- 剪贴板 ----------
     def read_clipboard_text(self):

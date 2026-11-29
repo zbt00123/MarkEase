@@ -2656,6 +2656,14 @@ function setupDragDrop() {
             e.dataTransfer.dropEffect = 'copy';
         });
 
+        // 部分 WebKitGTK 版本要求 dragenter 也 preventDefault，否则 drop
+        // 事件里 dataTransfer 是空的（表现就是"未能识别拖入内容"）。
+        el.addEventListener('dragenter', (e) => {
+            if (!e.dataTransfer) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+        });
+
         el.addEventListener('drop', async (e) => {
             if (!e.dataTransfer) return;
             e.preventDefault();
@@ -3055,6 +3063,14 @@ async function _handleDroppedMarkdown(file) {
     _openedFilePath = currentFile || '';
     _forceSaveAsNextTime = false;
 }
+
+// Linux 原生拖放兜底：Python 侧连了 WebView 的 GTK drag-data-received，
+// 把文件绝对路径回调到这里（WebKitGTK 的 HTML5 drop 事件有时什么都不给）。
+window.onNativeFileDrop = function (paths) {
+    if (!Array.isArray(paths) || !paths.length) return;
+    console.log('[drag] native paths:', paths);
+    importDroppedPaths(paths);
+};
 
 // 从纯文本里提取文件绝对路径（WebKitGTK 的 text/plain 拖入）
 function _pathFromPlainText(text) {
