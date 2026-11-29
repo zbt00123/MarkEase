@@ -1465,6 +1465,8 @@ if __name__ == '__main__':
         sys.exit(0 if _run_self_test() else 1)
     if '--net-test' in sys.argv:
         sys.exit(0 if _run_net_test() else 1)
+    if '--ime-test' in sys.argv:
+        sys.exit(platform.run_ime_probe())
     try:
         main()
     except SystemExit:

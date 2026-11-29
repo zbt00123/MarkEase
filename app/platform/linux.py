@@ -111,32 +111,33 @@ class LinuxPlatform(PlatformBase):
 
     def on_webview_started(self, window=None):
         """GUI 启动后修窗口装饰 + 记录输入法状态。"""
-        w = None
-        try:
-            native = getattr(window, 'native', None)
-            w = getattr(native, 'window', native)
-            if w is not None:
+        w = self._resolve_gtk_window(window)
+        print('[MarkEase][linux] window=%r native=%r'
+              % (type(window).__name__ if window is not None else None,
+                 type(w).__name__ if w is not None else None), flush=True)
+
+        if w is not None:
+            try:
                 w.set_decorated(True)
                 w.set_resizable(True)
                 w.set_deletable(True)
-        except Exception as e:
-            print(f'[MarkEase][linux] restore window decorations failed: {e}',
-                  flush=True)
+            except Exception as e:
+                print(f'[MarkEase][linux] restore decorations failed: {e}',
+                      flush=True)
 
-        # ★ GNOME 下 pywebview 的 Gtk.ApplicationWindow 会被打成 CSD，
-        #   标题栏只画一个关闭按钮（同机其他 GTK 应用三个键都正常）。
-        #   直接换成我们自己的 Gtk.HeaderBar：show_close_button=True 时
-        #   GTK 会按 button-layout 画 最小化 / 最大化 / 关闭。
-        try:
-            from gi.repository import Gtk
-            if w is not None and hasattr(w, 'set_titlebar'):
+            # ★ GNOME 下 pywebview 的 Gtk.ApplicationWindow 会被打成 CSD，
+            #   标题栏只画一个关闭按钮（同机其他 GTK 应用三个键都正常）。
+            #   直接换成我们自己的 Gtk.HeaderBar：show_close_button=True 时
+            #   GTK 会按 button-layout 画 最小化 / 最大化 / 关闭。
+            try:
+                from gi.repository import Gtk
                 header = Gtk.HeaderBar()
                 header.set_show_close_button(True)
                 header.set_title(w.get_title() or 'MarkEase')
                 w.set_titlebar(header)
                 print('[MarkEase][linux] installed HeaderBar', flush=True)
-        except Exception as e:
-            print(f'[MarkEase][linux] headerbar failed: {e}', flush=True)
+            except Exception as e:
+                print(f'[MarkEase][linux] headerbar failed: {e}', flush=True)
 
         try:
             from gi.repository import Gtk, Gdk
@@ -151,6 +152,59 @@ class LinuxPlatform(PlatformBase):
                   flush=True)
         except Exception as e:
             print(f'[MarkEase][linux][ime] probe failed: {e}', flush=True)
+
+    @staticmethod
+    def _resolve_gtk_window(window):
+        """拿到底层的 Gtk.ApplicationWindow（pywebview 不同版本挂的位置不同）。"""
+        candidates = []
+        try:
+            candidates.append(getattr(window, 'native', None))
+        except Exception:
+            pass
+        try:
+            from webview.platforms import gtk as gtk_backend
+            view = gtk_backend.BrowserView.instances.get(
+                getattr(window, 'uid', None))
+            if view is not None:
+                candidates.append(getattr(view, 'window', None))
+                candidates.append(view)
+        except Exception:
+            pass
+        for cand in candidates:
+            if cand is None:
+                continue
+            for obj in (cand, getattr(cand, 'window', None)):
+                if obj is not None and hasattr(obj, 'set_titlebar'):
+                    return obj
+        return None
+
+    def run_ime_probe(self):
+        """--ime-test：在本进程里开一个纯 GTK 输入框。
+
+        用来区分"输入法在整个进程里失效"还是"只有 WebKit 拿不到输入法"：
+        这个窗口能打中文 → 问题在 WebKit；不能打 → 进程/环境层面。
+        """
+        try:
+            import gi
+            gi.require_version('Gtk', '3.0')
+            from gi.repository import Gtk, Gdk
+            settings = Gtk.Settings.get_default()
+            print('[MarkEase][ime-test] gtk-im-module=%r display=%s'
+                  % (settings.get_property('gtk-im-module') if settings else '',
+                     type(Gdk.Display.get_default()).__name__),
+                  flush=True)
+            win = Gtk.Window(title='MarkEase IME probe')
+            win.set_default_size(420, 120)
+            entry = Gtk.Entry()
+            entry.set_placeholder_text('在这里输入中文试试')
+            win.add(entry)
+            win.connect('destroy', Gtk.main_quit)
+            win.show_all()
+            Gtk.main()
+            return 0
+        except Exception as e:
+            print(f'[MarkEase][ime-test] failed: {e}', flush=True)
+            return 1
 
     def start_open_file_watcher(self, window, api):
         """页面加载完成后安装原生拖放钩子。"""
@@ -195,9 +249,10 @@ class LinuxPlatform(PlatformBase):
                 if not paths:
                     return
 
-                # ★ 不能在 drag-data-received 的栈里直接 evaluate_js：
-                #   此时 GTK 还在处理拖放，WebKit 会等主线程 → 死锁，
-                #   表现就是"拖完文件界面无响应"。丢到 idle 队列里再执行。
+                # ★ 不能在 drag-data-received 的栈里（也不能在 GTK 主线程的
+                #   idle 回调里）调 evaluate_js：它会阻塞等 WebKit 回结果，
+                #   而 WebKit 又在等主线程 → 死锁，表现是"拖完就无响应"。
+                #   放到独立线程里调用，主循环继续跑。
                 def _dispatch(_paths=tuple(paths)):
                     try:
                         window.evaluate_js(
@@ -207,13 +262,9 @@ class LinuxPlatform(PlatformBase):
                     except Exception as e:
                         print('[MarkEase][linux] native drop dispatch failed: %s'
                               % e, flush=True)
-                    return False
 
-                try:
-                    from gi.repository import GLib
-                    GLib.idle_add(_dispatch)
-                except Exception:
-                    _dispatch()
+                threading.Thread(target=_dispatch, daemon=True,
+                                 name='MarkEaseLinuxDrop').start()
                 return True
 
             wv.connect('drag-data-received', _on_drag_data)

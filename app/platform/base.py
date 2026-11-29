@@ -81,6 +81,10 @@ class PlatformBase:
         """GUI 启动后的平台补充动作（macOS 用于调整菜单顺序）。"""
         return None
 
+    def run_ime_probe(self):
+        """--ime-test：开一个纯 GTK 输入框用于排查输入法（仅 Linux 实现）。"""
+        return 1
+
     def restart_app(self):
         """重启应用（macOS 切换语言刷新原生菜单用）。返回是否成功。"""
         return False
