@@ -69,6 +69,36 @@ class LinuxPlatform(PlatformBase):
                         settings.set_property(prop, value)
                     except Exception:
                         pass
+
+                # ★ 输入法：GNOME 的 XSettings 把 gtk-im-module 设成了
+                #   'wayland'，而本会话里 fcitx5 的 GTK3 模块没被启用，
+                #   整个进程就只能收到英文按键。这里显式指向 fcitx5 / fcitx
+                #   模块（仅在系统确实装了该模块、且用户在用 fcitx 时）。
+                try:
+                    hint = ((os.environ.get('XMODIFIERS') or '') + ' ' +
+                            (os.environ.get('GTK_IM_MODULE') or '')).lower()
+                    fcitx_user = ('fcitx' in hint or os.path.isdir(
+                        os.path.expanduser('~/.config/fcitx5')))
+                    if fcitx_user:
+                        for mod_dir in glob.glob(
+                                '/usr/lib/*/gtk-3.0/3.0.0/immodules'):
+                            try:
+                                names = os.listdir(mod_dir)
+                            except OSError:
+                                continue
+                            module = None
+                            if 'im-fcitx5.so' in names:
+                                module = 'fcitx5'
+                            elif 'im-fcitx.so' in names:
+                                module = 'fcitx'
+                            if module:
+                                settings.set_property('gtk-im-module', module)
+                                print('[MarkEase][linux] gtk-im-module=%s'
+                                      % module, flush=True)
+                                break
+                except Exception as e:
+                    print('[MarkEase][linux] ime setup failed: %s' % e,
+                          flush=True)
         except Exception as e:
             print(f'[MarkEase][linux] GTK settings init failed: {e}')
         return None
@@ -98,15 +128,13 @@ class LinuxPlatform(PlatformBase):
         #   直接换成我们自己的 Gtk.HeaderBar：show_close_button=True 时
         #   GTK 会按 button-layout 画 最小化 / 最大化 / 关闭。
         try:
-            desktop = (os.environ.get('XDG_CURRENT_DESKTOP') or '').lower()
-            if w is not None and ('gnome' in desktop or 'ubuntu' in desktop):
-                from gi.repository import Gtk
-                if isinstance(w, Gtk.ApplicationWindow):
-                    header = Gtk.HeaderBar()
-                    header.set_show_close_button(True)
-                    header.set_title(w.get_title() or 'MarkEase')
-                    w.set_titlebar(header)
-                    print('[MarkEase][linux] installed HeaderBar', flush=True)
+            from gi.repository import Gtk
+            if w is not None and hasattr(w, 'set_titlebar'):
+                header = Gtk.HeaderBar()
+                header.set_show_close_button(True)
+                header.set_title(w.get_title() or 'MarkEase')
+                w.set_titlebar(header)
+                print('[MarkEase][linux] installed HeaderBar', flush=True)
         except Exception as e:
             print(f'[MarkEase][linux] headerbar failed: {e}', flush=True)
 
@@ -166,14 +194,27 @@ class LinuxPlatform(PlatformBase):
                       % (uris, paths), flush=True)
                 if not paths:
                     return
+
+                # ★ 不能在 drag-data-received 的栈里直接 evaluate_js：
+                #   此时 GTK 还在处理拖放，WebKit 会等主线程 → 死锁，
+                #   表现就是"拖完文件界面无响应"。丢到 idle 队列里再执行。
+                def _dispatch(_paths=tuple(paths)):
+                    try:
+                        window.evaluate_js(
+                            'window.onNativeFileDrop && '
+                            'window.onNativeFileDrop(%s)'
+                            % json.dumps(list(_paths), ensure_ascii=False))
+                    except Exception as e:
+                        print('[MarkEase][linux] native drop dispatch failed: %s'
+                              % e, flush=True)
+                    return False
+
                 try:
-                    window.evaluate_js(
-                        'window.onNativeFileDrop && '
-                        'window.onNativeFileDrop(%s)'
-                        % json.dumps(paths, ensure_ascii=False))
-                except Exception as e:
-                    print('[MarkEase][linux] native drop dispatch failed: %s'
-                          % e, flush=True)
+                    from gi.repository import GLib
+                    GLib.idle_add(_dispatch)
+                except Exception:
+                    _dispatch()
+                return True
 
             wv.connect('drag-data-received', _on_drag_data)
             print('[MarkEase][linux] native file-drop hook installed',

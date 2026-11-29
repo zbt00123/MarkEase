@@ -290,7 +290,13 @@ class PdfImporter:
 
             # ---------- 方法 1：get_image_info()，含显示位置 ----------
             try:
-                infos = page.get_image_info()
+                # ★ 必须带 xrefs=True：默认返回的 dict 里没有 'xref'，
+                #   下面按 xref 取图时全部被跳过 —— PDF 导入"只剩文字"
+                #   就是这里导致的（PyMuPDF >= 1.18.18 才有该参数）。
+                try:
+                    infos = page.get_image_info(xrefs=True)
+                except TypeError:
+                    infos = page.get_image_info()
                 for img_info in infos:
                     xref = img_info.get('xref', 0)
                     if not xref:
@@ -514,7 +520,11 @@ class PdfImporter:
                 })
 
         try:
-            for img_info in page.get_image_info():
+            try:
+                _infos = page.get_image_info(xrefs=True)
+            except TypeError:
+                _infos = page.get_image_info()
+            for img_info in _infos:
                 bbox = img_info.get('bbox')
                 xref = img_info.get('xref', 0)
                 if not bbox or not xref:

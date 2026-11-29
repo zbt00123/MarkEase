@@ -178,6 +178,21 @@ Keywords=markdown;editor;notes;
 StartupWMClass=MarkEase
 """
 
+# 应用中心不会列出侧载 deb，所以单独给一个"卸载"入口，避免只能命令行卸载。
+UNINSTALL_DESKTOP = """[Desktop Entry]
+Type=Application
+Name=Uninstall MarkEase
+Name[zh_CN]=卸载 MarkEase
+Name[zh_TW]=移除 MarkEase
+Comment=Remove MarkEase, its logs and cache
+Comment[zh_CN]=卸载 MarkEase，并清理日志与缓存
+Exec=pkexec /usr/lib/markease/uninstall.sh
+Icon=user-trash
+Terminal=false
+Categories=System;
+NoDisplay=false
+"""
+
 
 def assert_no_system_libs(app_dir):
     """构建产物里不能出现构建机的系统库（见 linux.spec 的说明）。
@@ -236,6 +251,20 @@ def package_linux(root, dist, out, version, variant=''):
         with open(os.path.join(apps_dir, 'markease.desktop'), 'w',
                   encoding='utf-8') as f:
             f.write(DESKTOP_ENTRY)
+
+        # 卸载入口：应用中心不列侧载 deb，给用户一个图形化卸载方式
+        with open(os.path.join(apps_dir, 'markease-uninstall.desktop'), 'w',
+                  encoding='utf-8') as f:
+            f.write(UNINSTALL_DESKTOP)
+        uninstall_src = os.path.join(root, 'packaging', 'linux-uninstall.sh')
+        if os.path.isfile(uninstall_src):
+            lib_dir = os.path.join(stage, 'usr', 'lib', 'markease')
+            os.makedirs(lib_dir, exist_ok=True)
+            uninstall_dst = os.path.join(lib_dir, 'uninstall.sh')
+            shutil.copyfile(uninstall_src, uninstall_dst)
+            os.chmod(uninstall_dst, 0o755)
+        else:
+            log(f'WARNING: missing uninstall script: {uninstall_src}')
 
         icon = ensure_icon_png(root, os.path.join(out, '_icons'))
         if icon:
