@@ -534,3 +534,24 @@ body.dark .conflict-label { color: #999; }
 body.dark .conflict-thumb { background: #222; }
 body.dark .conflict-name { color: #dcdcdc; }
 body.dark .conflict-size { color: #999; }
+
+/* 面包屑空白处点击后可手动输入路径 */
+#breadcrumb .path-input,
+.path-input {
+    flex: 1 1 auto;
+    min-width: 200px;
+    height: 26px;
+    padding: 0 8px;
+    border: 1px solid rgba(127, 127, 127, 0.45);
+    border-radius: 6px;
+    background: rgba(127, 127, 127, 0.12);
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    outline: none;
+}
+
+.path-input:focus {
+    border-color: #3b82f6;
+    background: rgba(127, 127, 127, 0.18);
+}

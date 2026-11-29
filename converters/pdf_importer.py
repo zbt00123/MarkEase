@@ -147,6 +147,51 @@ class PdfImporter:
 
     # ==================== ★ 本轮新增：恢复缺失图片 ====================
     @staticmethod
+    def embed_markdown(pdf_path, markdown_text):
+        """把原始 Markdown 作为 PDF 附件写进去。
+
+        导出的 PDF 再导入时就能无损还原（标题/代码块/行内样式都不丢），
+        图片仍由 _recover_missing_images 从 PDF 里提取补回。
+        """
+        if not pdf_path or not markdown_text:
+            return False
+        if fitz is None or not os.path.isfile(pdf_path):
+            return False
+        tmp = pdf_path + '.embed_tmp'
+        doc = None
+        try:
+            doc = fitz.open(pdf_path)
+            if PdfImporter.EMBED_NAME in doc.embfile_names():
+                doc.embfile_del(PdfImporter.EMBED_NAME)
+            doc.embfile_add(
+                PdfImporter.EMBED_NAME,
+                markdown_text.encode('utf-8'),
+                filename=PdfImporter.EMBED_NAME,
+                desc='MarkEase Markdown source',
+            )
+            doc.save(tmp, garbage=3, deflate=True)
+            doc.close()
+            doc = None
+            os.replace(tmp, pdf_path)
+            print('[pdf_importer] embedded markdown (%d bytes)'
+                  % len(markdown_text.encode('utf-8')))
+            return True
+        except Exception as e:
+            print('[pdf_importer] embed_markdown failed: %s' % e)
+            return False
+        finally:
+            try:
+                if doc is not None:
+                    doc.close()
+            except Exception:
+                pass
+            try:
+                if os.path.exists(tmp):
+                    os.remove(tmp)
+            except Exception:
+                pass
+
+    @staticmethod
     def _recover_missing_images(md, pdf_path, doc):
         """
         检查 Markdown 里所有本地图片路径是否存在；缺失的从 PDF 恢复。

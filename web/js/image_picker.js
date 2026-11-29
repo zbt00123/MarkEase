@@ -376,6 +376,7 @@
     function renderBreadcrumb(path) {
         breadcrumb.innerHTML = '';
         const normalized = String(path).replace(/\\/g, '/');
+        breadcrumb.dataset.path = normalized;
         const parts = normalized.split('/').filter(Boolean);
         if (parts.length === 0) return;
 
@@ -410,6 +411,41 @@
             breadcrumb.appendChild(crumb);
         });
     }
+
+    // 点击面包屑空白处 → 变成可编辑路径输入框（回车跳转，Esc 取消）
+    function startPathEdit() {
+        if (breadcrumb.querySelector('input.path-input')) return;
+        const current = breadcrumb.dataset.path || '';
+        breadcrumb.innerHTML = '';
+        const input = document.createElement('input');
+        input.className = 'path-input';
+        input.type = 'text';
+        input.value = current;
+        breadcrumb.appendChild(input);
+        input.focus();
+        input.select();
+
+        let finished = false;
+        const finish = (go) => {
+            if (finished) return;
+            finished = true;
+            const value = input.value.trim();
+            if (go && value) {
+                navigate(value);
+            } else {
+                navigate(current || value || '/');
+            }
+        };
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+            else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+        });
+        input.addEventListener('blur', () => finish(false));
+    }
+
+    breadcrumb.addEventListener('click', (e) => {
+        if (e.target === breadcrumb) startPathEdit();
+    });
 
     function renderSidebarActive() {
         document.querySelectorAll('.side-item').forEach(el => {

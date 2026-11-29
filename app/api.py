@@ -1974,6 +1974,13 @@ class Api:
             print(f'[MarkEase] reset zoom for PDF failed: {e}')
         try:
             result = platform.export_pdf(self._window, pdf_path)
+            # 导出成功后把原始 Markdown 嵌进 PDF：再次导入时可无损还原格式
+            if result and result.get('ok') and content:
+                try:
+                    from converters.pdf_importer import PdfImporter
+                    PdfImporter.embed_markdown(pdf_path, content)
+                except Exception as e:
+                    print(f'[MarkEase] embed markdown into pdf failed: {e}')
         except Exception as e:
             _log_error('pdf_export_failed', 'platform.export_pdf raised',
                        exception=e)

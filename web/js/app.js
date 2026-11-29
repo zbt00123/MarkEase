@@ -2684,7 +2684,10 @@ async function handleImageDrop(dt) {
     // Linux：GTK 侧只在拖放过程中缓存路径，真正"松手"由页面 drop 事件触发，
     // 这样文件只是拖过窗口（没松手）不会误导入。
     try {
-        if (window.pywebview && window.pywebview.api &&
+        // 只有 Linux 走 GTK 原生拖放缓存；Windows/macOS 保持纯网页拖放，
+        // 平台差异都收在这类判断里，避免改一个平台影响另一个。
+        if (window.MKPlatform && window.MKPlatform.isLinux &&
+            window.pywebview && window.pywebview.api &&
             typeof window.pywebview.api.take_native_drop === 'function') {
             const native = await window.pywebview.api.take_native_drop();
             if (native && native.ok && Array.isArray(native.paths) &&
