@@ -2673,6 +2673,21 @@ function setupDragDrop() {
 }
 
 async function handleImageDrop(dt) {
+    // Linux：GTK 侧只在拖放过程中缓存路径，真正"松手"由页面 drop 事件触发，
+    // 这样文件只是拖过窗口（没松手）不会误导入。
+    try {
+        if (window.pywebview && window.pywebview.api &&
+            typeof window.pywebview.api.take_native_drop === 'function') {
+            const native = await window.pywebview.api.take_native_drop();
+            if (native && native.ok && Array.isArray(native.paths) &&
+                native.paths.length) {
+                console.log('[drag] native drop paths:', native.paths);
+                await importDroppedPaths(native.paths);
+                return;
+            }
+        }
+    } catch (e) { /* ignore */ }
+
     const uriList = dt.getData('text/uri-list');
     if (uriList) {
         const firstUrl = String(uriList).split(/\r?\n/)[0].trim();

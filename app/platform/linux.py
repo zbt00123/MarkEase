@@ -193,6 +193,22 @@ class LinuxPlatform(PlatformBase):
                   % (settings.get_property('gtk-im-module') if settings else '',
                      type(Gdk.Display.get_default()).__name__),
                   flush=True)
+            print('[MarkEase][ime-test] gi=%s Gtk=%d.%d.%d'
+                  % (getattr(gi, '__version__', '?'),
+                     Gtk.get_major_version(), Gtk.get_minor_version(),
+                     Gtk.get_micro_version()), flush=True)
+            for key in ('LD_LIBRARY_PATH', 'GI_TYPELIB_PATH',
+                        'GSETTINGS_SCHEMA_DIR', 'XDG_DATA_DIRS',
+                        'GTK_PATH', 'GTK_IM_MODULE', 'XMODIFIERS'):
+                print('[MarkEase][ime-test] env %s=%r'
+                      % (key, os.environ.get(key)), flush=True)
+            for mod_dir in glob.glob('/usr/lib/*/gtk-3.0/3.0.0/immodules'):
+                try:
+                    print('[MarkEase][ime-test] immodules(%s)=%r'
+                          % (mod_dir, sorted(os.listdir(mod_dir))), flush=True)
+                except OSError as e:
+                    print('[MarkEase][ime-test] immodules(%s) failed: %s'
+                          % (mod_dir, e), flush=True)
             win = Gtk.Window(title='MarkEase IME probe')
             win.set_default_size(420, 120)
             entry = Gtk.Entry()
@@ -207,16 +223,40 @@ class LinuxPlatform(PlatformBase):
             return 1
 
     def start_open_file_watcher(self, window, api):
-        """页面加载完成后安装原生拖放钩子。"""
-        self._install_native_drop(window)
+        """页面加载完成后：补窗口标题栏按钮 + 安装原生拖放钩子。"""
+        # 这个时机 window.native 已经就绪（on_webview_started 里可能还是 None）
+        self._apply_window_chrome(window)
+        self._install_native_drop(window, api)
         return None
 
-    def _install_native_drop(self, window):
+    def _apply_window_chrome(self, window):
+        if getattr(self, '_chrome_done', False):
+            return
+        w = self._resolve_gtk_window(window)
+        print('[MarkEase][linux] chrome: window=%r'
+              % (type(w).__name__ if w is not None else None), flush=True)
+        if w is None:
+            return
+        try:
+            from gi.repository import Gtk
+            header = Gtk.HeaderBar()
+            header.set_show_close_button(True)
+            header.set_title(w.get_title() or 'MarkEase')
+            w.set_titlebar(header)
+            w.set_resizable(True)
+            w.set_decorated(True)
+            self._chrome_done = True
+            print('[MarkEase][linux] installed HeaderBar', flush=True)
+        except Exception as e:
+            print('[MarkEase][linux] headerbar failed: %s' % e, flush=True)
+
+    def _install_native_drop(self, window, api=None):
         """把 GTK 的 drag-data-received 接到前端。
 
         WebKitGTK 某些版本的 HTML5 drop 事件既不填 dataTransfer.files，
-        也不填 text/uri-list，页面里拿不到任何路径。这里直接读 GTK 自己
-        收到的 URI 列表，绕开网页的拖放实现。
+        也不填 text/uri-list，页面里拿不到任何路径。这里只"收集"GTK 收到
+        的 URI，真正触发导入由页面自己的 drop 事件决定 —— 否则文件拖过
+        窗口（没松手）也会被导入。
         """
         if getattr(self, '_drop_hooked', False):
             return
@@ -229,6 +269,10 @@ class LinuxPlatform(PlatformBase):
                       flush=True)
                 return
             self._drop_hooked = True
+
+            def _clear():
+                if api is not None:
+                    api._pending_drop_paths = []
 
             def _on_drag_data(_widget, _ctx, _x, _y, data, _info, _time):
                 uris = []
@@ -244,30 +288,24 @@ class LinuxPlatform(PlatformBase):
                         path = unquote(uri[7:])
                         if os.path.exists(path):
                             paths.append(path)
-                print('[MarkEase][linux] drop: uris=%r paths=%r'
+                print('[MarkEase][linux] drop-capture: uris=%r paths=%r'
                       % (uris, paths), flush=True)
-                if not paths:
-                    return
+                if api is not None and paths:
+                    api._pending_drop_paths = paths
 
-                # ★ 不能在 drag-data-received 的栈里（也不能在 GTK 主线程的
-                #   idle 回调里）调 evaluate_js：它会阻塞等 WebKit 回结果，
-                #   而 WebKit 又在等主线程 → 死锁，表现是"拖完就无响应"。
-                #   放到独立线程里调用，主循环继续跑。
-                def _dispatch(_paths=tuple(paths)):
-                    try:
-                        window.evaluate_js(
-                            'window.onNativeFileDrop && '
-                            'window.onNativeFileDrop(%s)'
-                            % json.dumps(list(_paths), ensure_ascii=False))
-                    except Exception as e:
-                        print('[MarkEase][linux] native drop dispatch failed: %s'
-                              % e, flush=True)
+            def _on_drag_leave(_widget, _ctx, _time):
+                _clear()
 
-                threading.Thread(target=_dispatch, daemon=True,
-                                 name='MarkEaseLinuxDrop').start()
-                return True
+            def _on_drag_drop(_widget, _ctx, _x, _y, _time):
+                # 只记录"松手"这一步；真正的导入由页面的 drop 事件调
+                # api.take_native_drop() 触发，避免两次导入。
+                print('[MarkEase][linux] drop-commit: cached=%r'
+                      % (getattr(api, '_pending_drop_paths', None),), flush=True)
+                return False
 
             wv.connect('drag-data-received', _on_drag_data)
+            wv.connect('drag-leave', _on_drag_leave)
+            wv.connect('drag-drop', _on_drag_drop)
             print('[MarkEase][linux] native file-drop hook installed',
                   flush=True)
         except Exception as e:
