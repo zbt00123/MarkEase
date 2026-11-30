@@ -701,12 +701,9 @@ class LinuxPlatform(PlatformBase):
         margin_x, margin_y = 89.86, 72.0
         try:
             doc = pymupdf.open(pdf_path)
-            if doc.page_count:
-                first = doc[0].rect
-                if abs(first.width - page_w) <= 2 and abs(first.height - page_h) <= 2:
-                    # 打印引擎已经按 A4 + 我们的边距排版，别再缩放一次
-                    doc.close()
-                    return
+            if doc.page_count == 0:
+                doc.close()
+                return
         except Exception as e:
             print(f'[MarkEase][linux] normalize open failed: {e}')
             return

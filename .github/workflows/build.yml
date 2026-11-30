@@ -275,6 +275,12 @@ jobs:
             exit 1
           fi
           test -s /tmp/markease-test.pdf
+          dist/MarkEase/MarkEase --pdf-check /tmp/markease-test.pdf \
+            2>&1 | tee /tmp/markease-pdf-check.log
+          grep -q '"ok": true' /tmp/markease-pdf-check.log || {
+            echo "::error::PDF layout check failed (A4 + Word margins)"
+            exit 1
+          }
 
       - name: PDF smoke test (macOS)
         if: runner.os == 'macOS'
@@ -290,6 +296,13 @@ jobs:
             exit 1
           fi
           test -s /tmp/markease-test.pdf
+          dist/MarkEase.app/Contents/MacOS/MarkEase \
+            --pdf-check /tmp/markease-test.pdf \
+            2>&1 | tee /tmp/markease-pdf-check.log
+          grep -q '"ok": true' /tmp/markease-pdf-check.log || {
+            echo "::error::PDF layout check failed (A4 + Word margins)"
+            exit 1
+          }
 
       - name: Close/quit smoke test (macOS)
         if: runner.os == 'macOS'

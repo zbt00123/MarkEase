@@ -1173,7 +1173,76 @@ def _start_open_file_test(window, path):
                      name='MarkEaseOpenFileTest').start()
 
 
+def _run_pdf_check(pdf_path):
+    """校验导出的 PDF 是否符合统一的 A4 + Word 边距。"""
+    import json as _json
+
+    target_w, target_h = 595.28, 841.89
+    target_left, target_top = 89.86, 72.0
+    tol = 5.0
+    result = {'ok': False, 'path': pdf_path}
+    try:
+        import pymupdf
+    except Exception as e:
+        result['error'] = f'pymupdf unavailable: {e}'
+        print('[MarkEase][pdf-check] ' + _json.dumps(result, ensure_ascii=False))
+        return 2
+    try:
+        doc = pymupdf.open(pdf_path)
+        if doc.page_count == 0:
+            result['error'] = 'empty pdf'
+            print('[MarkEase][pdf-check] ' + _json.dumps(result, ensure_ascii=False))
+            return 1
+        page = doc[0]
+        rects = []
+        for b in page.get_text('blocks'):
+            rects.append(pymupdf.Rect(b[0], b[1], b[2], b[3]))
+        for info in page.get_image_info():
+            if info.get('bbox'):
+                rects.append(pymupdf.Rect(info['bbox']))
+        if not rects:
+            result['error'] = 'no content on first page'
+            print('[MarkEase][pdf-check] ' + _json.dumps(result, ensure_ascii=False))
+            return 1
+        box = rects[0]
+        for r in rects[1:]:
+            box |= r
+        measured = {
+            'width': round(page.rect.width, 2),
+            'height': round(page.rect.height, 2),
+            'left': round(box.x0, 2),
+            'top': round(box.y0, 2),
+            'right': round(page.rect.width - box.x1, 2),
+            'pages': doc.page_count,
+        }
+        result.update(measured)
+        problems = []
+        if abs(measured['width'] - target_w) > tol:
+            problems.append('page width')
+        if abs(measured['height'] - target_h) > tol:
+            problems.append('page height')
+        if abs(measured['left'] - target_left) > tol:
+            problems.append('left margin')
+        if abs(measured['top'] - target_top) > tol:
+            problems.append('top margin')
+        if problems:
+            result['error'] = 'mismatch: ' + ', '.join(problems)
+        else:
+            result['ok'] = True
+        print('[MarkEase][pdf-check] ' + _json.dumps(result, ensure_ascii=False))
+        return 0 if result['ok'] else 1
+    except Exception as e:
+        result['error'] = str(e)
+        print('[MarkEase][pdf-check] ' + _json.dumps(result, ensure_ascii=False))
+        return 1
+
+
 def main():
+    if '--pdf-check' in sys.argv:
+        _idx = sys.argv.index('--pdf-check')
+        _path = (sys.argv[_idx + 1] if len(sys.argv) > _idx + 1 else '')
+        sys.exit(_run_pdf_check(_path))
+
     _log_event('main_enter', 'main() started',
                argv_count=len(sys.argv))
 

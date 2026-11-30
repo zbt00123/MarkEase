@@ -2222,12 +2222,15 @@ body.pdf-mode #toc { display: none !important; }
    让三平台的换行/分页基于同一宽度计算。 */
 body.pdf-mode #preview-container {
     display: block !important;
-    width: 554px !important;
+    /* WKWebView createPDF 的 1px == 1pt，这里直接用 A4 正文宽 415.56pt 渲染，
+       字号按 12px（16px * 415.56/554）保证换行与其他平台一致。 */
+    width: 415.56px !important;
     overflow: visible !important;
 }
 body.pdf-mode #preview {
-    width: 554px !important;
-    max-width: 554px !important;
+    width: 415.56px !important;
+    max-width: 415.56px !important;
     margin: 0 !important;
     padding: 0 !important;
+    font-size: 12px !important;
 }
