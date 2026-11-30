@@ -645,6 +645,12 @@ class MacPlatform(PlatformBase):
     def _pdf_page_size(self, window):
         """用打印版式的 preview 宽高（CSS 像素）作为 createPDF 的 rect。"""
         try:
+            # pdf-mode 里预览是 554px 布局 + zoom 0.75，
+            # 真实可视尺寸要按 zoom 换算（1px == 1pt 的 createPDF 才能对齐 A4 正文宽）
+            rect = window.evaluate_js(
+                'window.__mkPdfRect ? window.__mkPdfRect() : null')
+            if isinstance(rect, dict) and rect.get('w'):
+                return max(float(rect['w']), 320.0), max(float(rect['h']), 600.0)
             width = float(window.evaluate_js(
                 "(document.getElementById('preview') || {})."
                 "getBoundingClientRect().width || 720"))

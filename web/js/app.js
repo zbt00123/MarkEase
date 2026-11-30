@@ -931,6 +931,18 @@ window.MKSetPdfZoom = function (enable) {
 };
 
 // createPDF / 原生打印导出时使用：浅色、无查找窗口/高亮/选区的打印版式
+window.__mkPdfRect = function () {
+    const p = document.getElementById('preview');
+    if (!p) return null;
+    const r = p.getBoundingClientRect();
+    const layoutW = p.offsetWidth || r.width || 1;
+    const scale = layoutW ? (r.width / layoutW) : 1;
+    return {
+        w: r.width,
+        h: (p.scrollHeight || p.offsetHeight || 0) * scale,
+    };
+};
+
 window.MKSetPdfMode = function (enable) {
     try {
         let style = document.getElementById('mk-pdf-mode-style');
@@ -961,14 +973,14 @@ window.MKSetPdfMode = function (enable) {
                 '  transform: none !important; }',
                 'html.mk-pdf-mode .mk-vscroll { display: none !important; }',
                 'html.mk-pdf-mode #preview-container { display: block !important;',
-                '  overflow: visible !important; width: 415.56px !important;',
+                '  overflow: visible !important; width: 554px !important;',
                 '  height: auto !important; background: #fff !important; }',
-                'html.mk-pdf-mode #preview { width: 415.56px !important;',
-                '  max-width: 415.56px !important; margin: 0 !important;',
+                'html.mk-pdf-mode #preview { width: 554px !important;',
+                '  max-width: 554px !important; margin: 0 !important;',
                 '  padding: 0 !important; box-sizing: border-box !important;',
-                '  font-size: 12px !important; background: #fff !important; }',
+                '  zoom: 0.75 !important; background: #fff !important; }',
                 'html.mk-pdf-mode body, html.mk-pdf-mode #app {',
-                '  width: 415.56px !important; background: #fff !important;',
+                '  width: 554px !important; background: #fff !important;',
                 '  color: #000 !important; overflow: visible !important;',
                 '  height: auto !important; }',
                 'html.mk-pdf-mode .markdown-body {',
