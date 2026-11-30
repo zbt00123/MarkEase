@@ -2344,6 +2344,15 @@ class Api:
     def get_settings(self):
         return self._settings.get_all()
 
+    def set_zoom(self, pct):
+        """平台原生缩放，避免 CSS zoom 在 WKWebView 下破坏滚动高度。"""
+        try:
+            factor = max(0.1, min(4.0, float(pct) / 100.0))
+            ok = platform.set_zoom(self._window, factor)
+            return {'ok': bool(ok), 'factor': factor}
+        except Exception as e:
+            return {'ok': False, 'error': str(e)}
+
     def set_setting(self, key, value):
         self._settings.set(key, value)
         return True

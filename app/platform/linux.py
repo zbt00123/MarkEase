@@ -124,6 +124,18 @@ class LinuxPlatform(PlatformBase):
             os.environ['GTK_IM_MODULE_FILE'] = cache
         return None
 
+    def set_zoom(self, window, factor):
+        """WebKitGTK 原生缩放（1.0 = 100%）。"""
+        try:
+            wv = self._webkit_webview(window)
+            if wv is None:
+                return False
+            wv.set_zoom_level(float(factor))
+            return True
+        except Exception as e:
+            print(f'[MarkEase][linux] set_zoom failed: {e}', flush=True)
+            return False
+
     def on_webview_started(self, window=None):
         """GUI 启动后修窗口装饰 + 记录输入法状态。"""
         w = self._resolve_gtk_window(window)
@@ -520,6 +532,16 @@ class LinuxPlatform(PlatformBase):
                     settings.set_printer('Print to File')
                 except Exception:
                     pass
+                # ★ Print to File 后端读的是 PrintSettings 里的纸张/边距，
+                #   只设 PageSetup 不生效（这就是之前边距仍为默认值的原因）。
+                try:
+                    settings.set_paper_size(paper)
+                    settings.set_top_margin(2.54, Gtk.Unit.CM)
+                    settings.set_bottom_margin(2.54, Gtk.Unit.CM)
+                    settings.set_left_margin(3.17, Gtk.Unit.CM)
+                    settings.set_right_margin(3.17, Gtk.Unit.CM)
+                except Exception as e:
+                    print(f'[MarkEase][linux] print margins on settings failed: {e}')
                 settings.set('output-file-format', 'pdf')
                 settings.set('output-uri', 'file://' + quote(pdf_path))
                 op.set_print_settings(settings)
@@ -639,6 +661,12 @@ class LinuxPlatform(PlatformBase):
         margin_x, margin_y = 89.86, 72.0
         try:
             doc = pymupdf.open(pdf_path)
+            if doc.page_count:
+                first = doc[0].rect
+                if abs(first.width - page_w) <= 2 and abs(first.height - page_h) <= 2:
+                    # 打印引擎已经按 A4 + 我们的边距排版，别再缩放一次
+                    doc.close()
+                    return
         except Exception as e:
             print(f'[MarkEase][linux] normalize open failed: {e}')
             return

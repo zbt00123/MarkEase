@@ -431,6 +431,18 @@ class MacPlatform(PlatformBase):
         except Exception:
             return None
 
+    def set_zoom(self, window, factor):
+        """WKWebView 原生缩放（pageZoom）。"""
+        try:
+            wv = self._wkwebview(window)
+            if wv is None:
+                return False
+            wv.setPageZoom_(float(factor))
+            return True
+        except Exception as e:
+            print(f'[MarkEase][mac] set_zoom failed: {e}', flush=True)
+            return False
+
     def export_pdf(self, window, pdf_path):
         wv = self._wkwebview(window)
         if wv is None:

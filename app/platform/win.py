@@ -387,17 +387,60 @@ class WindowsPlatform(PlatformBase):
     is_windows = True
 
     # ---------- 启动 / 窗口 ----------
-    def child_window_position(self, window, width, height):
-        """用主窗口在屏幕上的矩形，算出子窗口居中位置。"""
+    def set_zoom(self, window, factor):
+        """WebView2 原生缩放（ZoomFactor）。"""
         try:
             native = getattr(window, 'native', None)
-            if native is None or not hasattr(native, 'Bounds'):
+            ctrl = getattr(native, 'webview', None)
+            if ctrl is None:
+                ctrl = getattr(getattr(native, 'browser', None), 'webview', None)
+            if ctrl is None:
+                return False
+            ctrl.ZoomFactor = float(factor)
+            return True
+        except Exception as e:
+            print(f'[MarkEase][win] set_zoom failed: {e}', flush=True)
+            return False
+
+    def child_window_position(self, window, width, height):
+        """用 Win32 GetWindowRect 拿主窗口屏幕坐标，算出子窗口中心。"""
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            native = getattr(window, 'native', None)
+            if native is None:
                 return None
-            b = native.Bounds
-            x = int(b.X + (b.Width - width) / 2)
-            y = int(b.Y + (b.Height - height) / 2)
-            return x, y
-        except Exception:
+            cands = [native, getattr(native, 'window', None),
+                     getattr(native, 'form', None),
+                     getattr(native, 'webview', None),
+                     getattr(getattr(native, 'browser', None), 'webview', None)]
+            hwnd = None
+            for cand in cands:
+                if cand is None:
+                    continue
+                for attr in ('Handle', 'handle'):
+                    try:
+                        value = getattr(cand, attr)
+                    except Exception:
+                        continue
+                    if value:
+                        hwnd = int(value)
+                        break
+                if hwnd:
+                    break
+            if not hwnd:
+                return None
+            rect = wintypes.RECT()
+            if not ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+                return None
+            w = rect.right - rect.left
+            h = rect.bottom - rect.top
+            return (rect.left + (w - width) // 2,
+                    rect.top + (h - height) // 2)
+        except Exception as e:
+            print(f'[MarkEase][win] child_window_position failed: {e}',
+                  flush=True)
             return None
 
     def install_ui_thread_dialogs(self, window):

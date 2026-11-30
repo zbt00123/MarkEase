@@ -1180,8 +1180,24 @@ async function onSetLanguage(lang) {
         }
     }
 
+    // 持久化到设置，否则重启后回到"跟随系统"
+    try {
+        if (window.pywebview && window.pywebview.api &&
+            typeof window.pywebview.api.set_setting === 'function') {
+            await window.pywebview.api.set_setting('language', currentLangChoice);
+        }
+    } catch (e) { /* ignore */ }
+
     if (window.MenuBar && window.MenuBar.refreshI18n) {
         window.MenuBar.refreshI18n();
+    }
+    // 刷新后再显式设置勾选，避免被 i18n 重绘覆盖
+    if (window.MenuBar && window.MenuBar.setChecked) {
+        document.querySelectorAll('.menu-entry[data-action^="lang_"]')
+            .forEach(el => el.classList.remove('checked'));
+        const action = currentLangChoice === 'system'
+            ? 'lang_system' : ('lang_' + currentLangChoice);
+        window.MenuBar.setChecked(action, true);
     }
     if (window.Toolbar && window.Toolbar.refreshI18n) {
         window.Toolbar.refreshI18n();
@@ -1258,33 +1274,39 @@ function onLanguageChanged() {
 }
 
 // ---------------- 缩放 ----------------
+function _applyCssZoom(scale) {
+    if (mainEl) mainEl.style.zoom = String(scale);
+    if (tocEl) tocEl.style.zoom = String(1 / scale);
+}
+
 function applyZoomValue(pct) {
     zoomLevel = pct;
     const scale = pct / 100;
-    if (mainEl) {
-        mainEl.style.zoom = String(scale);
-        // ★ CSS zoom < 1 时 100% 宽高会被缩成一小块，滚动区高度也跟着变小，
-        //   WKWebView 上表现为"只显示顶部几行"。按比例放大布局尺寸补偿。
-        if (scale < 1) {
-            mainEl.style.width = (100 / scale) + '%';
-            mainEl.style.height = (100 / scale) + '%';
-        } else {
-            mainEl.style.width = '';
-            mainEl.style.height = '';
+
+    // ★ 优先用平台原生缩放（WebView2 ZoomFactor / WKWebView pageZoom /
+    //   WebKitGTK zoom_level）。CSS zoom 在 WKWebView 下会让滚动高度失真，
+    //   小比例时只显示顶部几行；原生缩放没有这个问题。
+    let called = false;
+    try {
+        if (window.pywebview && window.pywebview.api &&
+            typeof window.pywebview.api.set_zoom === 'function') {
+            called = true;
+            window.pywebview.api.set_zoom(pct).then((r) => {
+                if (r && r.ok) {
+                    if (mainEl) {
+                        mainEl.style.zoom = '';
+                        mainEl.style.width = '';
+                        mainEl.style.height = '';
+                    }
+                    if (tocEl) tocEl.style.zoom = '';
+                } else {
+                    _applyCssZoom(scale);
+                }
+            }).catch(() => _applyCssZoom(scale));
         }
-    }
-    if (tocEl) tocEl.style.zoom = String(1 / scale);
-    // ★ WKWebView 在小比例 CSS zoom 下会让 CodeMirror 的滚动高度失真，
-    //   底部出现空白/裁断。缩放后强制重新测量一次。
-    setTimeout(() => {
-        try {
-            if (editorView) {
-                editorView.requestMeasure();
-                editorView.dispatch({});
-            }
-            window.dispatchEvent(new Event('resize'));
-        } catch (e) { /* ignore */ }
-    }, 60);
+    } catch (e) { /* ignore */ }
+
+    if (!called) _applyCssZoom(scale);
 }
 
 function initZoomBar() {

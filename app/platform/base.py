@@ -77,6 +77,10 @@ class PlatformBase:
         """pywebview 内置菜单（如 macOS 编辑菜单）的本地化文案。"""
         return {}
 
+    def set_zoom(self, window, factor):
+        """设置 WebView 原生缩放；返回 False 表示平台不支持。"""
+        return False
+
     def child_window_position(self, window, width, height):
         """子窗口（如插入图片）放在父窗口正中；None 表示交给系统。"""
         return None
