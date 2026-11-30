@@ -1457,12 +1457,24 @@ class Api:
                       f'/web/image_picker.html')
         # 子窗口尽量放在主窗口正中（Windows 默认会跑到屏幕左上角）
         picker_x = picker_y = None
-        try:
-            pos = platform.child_window_position(self._window, 960, 640)
-            if pos:
-                picker_x, picker_y = pos
-        except Exception:
-            picker_x = picker_y = None
+        # 优先用页面里的 screenX/screenY（真实屏幕坐标，自动适配 DPI）
+        if getattr(platform, 'is_windows', False):
+            try:
+                info = self._window.evaluate_js(
+                    '({x: window.screenX, y: window.screenY,'
+                    ' w: window.outerWidth, h: window.outerHeight})')
+                if isinstance(info, dict) and info.get('w'):
+                    picker_x = int(info['x'] + (info['w'] - 960) / 2)
+                    picker_y = int(info['y'] + (info['h'] - 640) / 2)
+            except Exception:
+                picker_x = picker_y = None
+        if picker_x is None:
+            try:
+                pos = platform.child_window_position(self._window, 960, 640)
+                if pos:
+                    picker_x, picker_y = pos
+            except Exception:
+                picker_x = picker_y = None
 
         try:
             picker_kwargs = dict(

@@ -451,6 +451,16 @@ async function startMarkEase() {
         initEditor();
         window.__mkInitStage = 'editor';
         initMenubarByHandlers();
+        // ★ 启动时按设置里的语言勾选（localStorage 在 private_mode 下可能为空）
+        try {
+            if (window.MenuBar && window.MenuBar.setChecked) {
+                document.querySelectorAll('.menu-entry[data-action^="lang_"]')
+                    .forEach(el => el.classList.remove('checked'));
+                const act = (!currentLangChoice || currentLangChoice === 'system')
+                    ? 'lang_system' : ('lang_' + currentLangChoice);
+                window.MenuBar.setChecked(act, true);
+            }
+        } catch (e) { /* ignore */ }
         initToolbarByHandlers();
         window.__mkInitStage = 'toolbar';
         if (window.FindBar) window.FindBar.init(editorView);
@@ -1279,7 +1289,16 @@ function applyZoomValue(pct) {
     const scale = pct / 100;
     // 只缩放编辑区 / 预览区（#main 的子项），菜单、工具栏、目录、状态栏保持不变。
     // 不用平台原生缩放：那是整页缩放，会把主窗口所有部件一起放大。
-    if (mainEl) mainEl.style.zoom = String(scale);
+    if (mainEl) {
+        mainEl.style.zoom = String(scale);
+        // ★ CSS zoom < 1 时布局高度仍是 100%，缩放后只剩一小条，
+        //   WKWebView 上表现为只显示顶部几行。补偿高度让它仍占满窗口。
+        if (scale < 1) {
+            mainEl.style.height = (100 / scale) + '%';
+        } else {
+            mainEl.style.height = '';
+        }
+    }
     if (tocEl) tocEl.style.zoom = String(1 / scale);
 }
 

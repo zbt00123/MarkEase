@@ -5,6 +5,8 @@
     let view = null;
 
     let _matches = [];
+// 文档编辑时只刷新高亮，不把光标拽到匹配处
+let _keepCaret = false;
     let _currentIdx = -1;
 
     let _bar = null;
@@ -860,7 +862,7 @@ body.dark .cm-search-match-current {
 
         updateCount();
         updateHighlight();
-        if (_currentIdx >= 0) scrollToMatch(_currentIdx);
+        if (_currentIdx >= 0 && !_keepCaret) scrollToMatch(_currentIdx);
     }
 
     function updateCount() {
@@ -1196,7 +1198,12 @@ body.dark .cm-search-match-current {
     // ---------------- 外部调用 ----------------
     function refresh() {
         if (!isOpen()) return;
-        runSearch(false);
+        _keepCaret = true;
+        try {
+            runSearch(false);
+        } finally {
+            _keepCaret = false;
+        }
     }
 
     // ---------------- Toast 提示 ----------------

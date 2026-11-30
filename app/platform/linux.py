@@ -482,7 +482,6 @@ class LinuxPlatform(PlatformBase):
     def export_pdf(self, window, pdf_path):
         # 首选：本机 Chrome/Chromium 无头打印（分页/打印样式最稳定）
         if self._export_pdf_chrome(window, pdf_path):
-            self._normalize_pdf_layout(pdf_path)
             return {'ok': True}
 
         try:
@@ -601,7 +600,6 @@ class LinuxPlatform(PlatformBase):
                     return {'ok': False, 'error': 'WebKit2 未输出有效 PDF'}
         except Exception as e:
             return {'ok': False, 'error': str(e)}
-        self._normalize_pdf_layout(pdf_path)
         return {'ok': True}
 
     @staticmethod
