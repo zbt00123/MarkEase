@@ -951,16 +951,24 @@ window.MKSetPdfMode = function (enable) {
                 'html.mk-pdf-mode .modal-overlay { display: none !important; }',
                 'html.mk-pdf-mode #main { display: block !important;',
                 '  overflow: visible !important; zoom: 1 !important;',
-                '  width: 720px !important; }',
+                '  transform: none !important; width: auto !important;',
+                '  height: auto !important; flex: initial !important; }',
+                'html.mk-pdf-mode .mk-zoom-host { display: block !important;',
+                '  height: auto !important; overflow: visible !important;',
+                '  flex: initial !important; position: static !important; }',
+                'html.mk-pdf-mode .mk-zoom-host > * { position: static !important;',
+                '  width: auto !important; height: auto !important;',
+                '  transform: none !important; }',
+                'html.mk-pdf-mode .mk-vscroll { display: none !important; }',
                 'html.mk-pdf-mode #preview-container { display: block !important;',
-                '  overflow: visible !important; width: 720px !important;',
+                '  overflow: visible !important; width: 415.56px !important;',
                 '  height: auto !important; background: #fff !important; }',
-                'html.mk-pdf-mode #preview { width: 720px !important;',
-                '  max-width: 720px !important; margin: 0 !important;',
+                'html.mk-pdf-mode #preview { width: 415.56px !important;',
+                '  max-width: 415.56px !important; margin: 0 !important;',
                 '  padding: 0 !important; box-sizing: border-box !important;',
-                '  background: #fff !important; }',
+                '  font-size: 12px !important; background: #fff !important; }',
                 'html.mk-pdf-mode body, html.mk-pdf-mode #app {',
-                '  width: 720px !important; background: #fff !important;',
+                '  width: 415.56px !important; background: #fff !important;',
                 '  color: #000 !important; overflow: visible !important;',
                 '  height: auto !important; }',
                 'html.mk-pdf-mode .markdown-body {',
@@ -1323,6 +1331,8 @@ function initOverlayScrollbars() {
             thumb.style.transform = 'translateY(' + Math.round(max * p) + 'px)';
         };
 
+        // 用捕获阶段监听 host 内所有滚动（CodeMirror 可能替换 scroller 节点）
+        host.addEventListener('scroll', update, { capture: true, passive: true });
         scroller.addEventListener('scroll', update, { passive: true });
         if (window.ResizeObserver) {
             try {

@@ -1219,6 +1219,23 @@ def _run_pdf_check(pdf_path):
         box = rects[0]
         for r in rects[1:]:
             box |= r
+        # 逐页确认不是空白（文字或图片至少有一项）
+        empty_pages = []
+        for idx in range(doc.page_count):
+            pg = doc[idx]
+            chars = 0
+            try:
+                chars = len((pg.get_text('text') or '').strip())
+            except Exception:
+                chars = 0
+            imgs = 0
+            try:
+                imgs = len(pg.get_image_info() or [])
+            except Exception:
+                imgs = 0
+            if chars == 0 and imgs == 0:
+                empty_pages.append(idx + 1)
+
         measured = {
             'width': round(page.rect.width, 2),
             'height': round(page.rect.height, 2),
@@ -1237,6 +1254,8 @@ def _run_pdf_check(pdf_path):
             problems.append('left margin')
         if abs(measured['top'] - target_top) > tol:
             problems.append('top margin')
+        if empty_pages:
+            problems.append('blank pages %s' % empty_pages)
         if problems:
             result['error'] = 'mismatch: ' + ', '.join(problems)
         else:
