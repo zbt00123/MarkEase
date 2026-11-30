@@ -510,10 +510,11 @@ class LinuxPlatform(PlatformBase):
                     'iso_a4_markease', 'A4', 595, 842, Gtk.Unit.POINTS)
                 setup = Gtk.PageSetup()
                 setup.set_paper_size(paper)
-                setup.set_top_margin(2.54, Gtk.Unit.CM)
-                setup.set_bottom_margin(2.54, Gtk.Unit.CM)
-                setup.set_left_margin(3.17, Gtk.Unit.CM)
-                setup.set_right_margin(3.17, Gtk.Unit.CM)
+                # GTK 没有 Gtk.Unit.CM（曾因此抛异常 → 边距退回默认值），用毫米
+                setup.set_top_margin(25.4, Gtk.Unit.MM)
+                setup.set_bottom_margin(25.4, Gtk.Unit.MM)
+                setup.set_left_margin(31.7, Gtk.Unit.MM)
+                setup.set_right_margin(31.7, Gtk.Unit.MM)
                 try:
                     op.set_page_setup(setup)
                 except Exception:
