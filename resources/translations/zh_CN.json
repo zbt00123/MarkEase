@@ -236,5 +236,9 @@
   "export_pdf_done": "PDF 导出完成",
   "export_html_done": "HTML 导出完成",
   "export_pdf_success": "PDF 导出成功",
-  "pdf_embedded_suffix": "，已嵌入 Markdown 源"
+  "pdf_embedded_suffix": "，已嵌入 Markdown 源",
+  "unsupported_file_type": "不支持的文件类型",
+  "unsupported_image_url": "不支持的图片地址",
+  "unsupported_link_scheme": "不支持此链接协议",
+  "no_format_in_code": "代码块内不支持格式操作"
 }

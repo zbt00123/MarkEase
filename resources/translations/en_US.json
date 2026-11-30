@@ -236,5 +236,9 @@
   "export_pdf_done": "PDF exported",
   "export_html_done": "HTML exported",
   "export_pdf_success": "PDF exported",
-  "pdf_embedded_suffix": ", Markdown source embedded"
+  "pdf_embedded_suffix": ", Markdown source embedded",
+  "unsupported_file_type": "Unsupported file type",
+  "unsupported_image_url": "Unsupported image URL",
+  "unsupported_link_scheme": "Unsupported link scheme",
+  "no_format_in_code": "Formatting is not available inside code blocks"
 }

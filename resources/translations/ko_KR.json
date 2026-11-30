@@ -236,5 +236,9 @@
   "export_pdf_done": "PDF 내보내기 완료",
   "export_html_done": "HTML 내보내기 완료",
   "export_pdf_success": "PDF 내보내기 성공",
-  "pdf_embedded_suffix": ", Markdown 원본 포함"
+  "pdf_embedded_suffix": ", Markdown 원본 포함",
+  "unsupported_file_type": "지원하지 않는 파일 형식",
+  "unsupported_image_url": "지원하지 않는 이미지 URL",
+  "unsupported_link_scheme": "지원하지 않는 링크 형식",
+  "no_format_in_code": "코드 블록 안에서는 서식 지정을 사용할 수 없습니다"
 }

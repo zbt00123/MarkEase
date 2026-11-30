@@ -236,5 +236,9 @@
   "export_pdf_done": "PDF の書き出し完了",
   "export_html_done": "HTML の書き出し完了",
   "export_pdf_success": "PDF の書き出しに成功しました",
-  "pdf_embedded_suffix": "（Markdown ソースを埋め込み済み）"
+  "pdf_embedded_suffix": "（Markdown ソースを埋め込み済み）",
+  "unsupported_file_type": "未対応のファイル形式",
+  "unsupported_image_url": "未対応の画像 URL",
+  "unsupported_link_scheme": "未対応のリンク形式",
+  "no_format_in_code": "コードブロック内では書式設定できません"
 }

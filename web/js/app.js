@@ -2990,7 +2990,7 @@ async function handleImageDrop(dt) {
                 await importDroppedLocalFile(f);
                 continue;
             }
-            setStatus('不支持的文件类型: ' + (f.name || ''));
+            setStatus(T('unsupported_file_type','不支持的文件类型') + ': ' + (f.name || ''));
         }
         return;
     }
@@ -3371,7 +3371,7 @@ async function importDroppedPath(path) {
             return;
         }
 
-        setStatus('不支持的文件类型: ' + name);
+        setStatus(T('unsupported_file_type','不支持的文件类型') + ': ' + name);
     } catch (e) {
         setStatus('导入异常: ' + (e && e.message ? e.message : e));
     }
@@ -3450,7 +3450,7 @@ async function importDroppedUrl(url) {
     }
 
     if (!/^https?:\/\//i.test(cleanUrl)) {
-        setStatus('不支持的图片地址: ' + cleanUrl.slice(0, 60));
+        setStatus(T('unsupported_image_url','不支持的图片地址') + ': ' + cleanUrl.slice(0, 60));
         return;
     }
 
@@ -3781,7 +3781,7 @@ function setupPreviewEditing() {
                     setStatus('无法打开外部链接：pywebview.api 未就绪');
                 }
             } else {
-                setStatus('不支持此链接协议：' + href);
+                setStatus(T('unsupported_link_scheme','不支持此链接协议') + ': ' + href);
             }
         }, 250);
     }, true);
@@ -4374,7 +4374,7 @@ function previewFormat(kind) {
 
     const tag = (el.tagName || '').toLowerCase();
     if (tag === 'pre') {
-        setStatus('代码块内不支持格式操作');
+        setStatus(T('no_format_in_code','代码块内不支持格式操作'));
         return false;
     }
 
