@@ -832,7 +832,19 @@ ul.contains-task-list, ol.contains-task-list {{
     word-break: normal;
     tab-size: 4;
 }}
+@page {{
+    size: A4;
+    margin: 2.54cm 3.17cm;
+}}
+
 @media print {{
+    html, body, .markdown-body {{
+        margin: 0 !important;
+        padding: 0 !important;
+        max-width: none !important;
+        background: #ffffff !important;
+        color: #1f2328 !important;
+    }}
     .markdown-body pre.md-code-wrap {{ overflow: visible; }}
     .markdown-body pre.md-code-wrap .md-code-line {{
         padding-left: calc(var(--md-code-indent, 0) * 1ch + 2ch);
