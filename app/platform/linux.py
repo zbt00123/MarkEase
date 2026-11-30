@@ -540,12 +540,9 @@ class LinuxPlatform(PlatformBase):
                     settings.set_printer('Print to File')
                 except Exception:
                     pass
-                # PrintSettings 只设置纸张（它没有 set_*_margin 方法，边距由
-                # PageSetup 提供）
-                try:
-                    settings.set_paper_size(paper)
-                except Exception as e:
-                    print(f'[MarkEase][linux] print paper on settings failed: {e}')
+                # 不再往 PrintSettings 里塞纸张：CI 的 “Print to File”
+                # 在无打印机环境下会因此报 Printer not found (500)。
+                # 纸张/边距统一由 PageSetup 提供。
                 settings.set('output-file-format', 'pdf')
                 settings.set('output-uri', 'file://' + quote(pdf_path))
                 op.set_print_settings(settings)
