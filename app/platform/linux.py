@@ -506,17 +506,14 @@ class LinuxPlatform(PlatformBase):
                     pass
 
                 # A4 + Word 默认页边距（上下 2.54cm、左右 3.17cm）
-                paper = None
-                for ctor in ('new', 'get_paper_size'):
-                    try:
-                        paper = getattr(Gtk.PaperSize, ctor)('iso_a4')
-                    except Exception:
-                        paper = None
-                    if paper is not None:
-                        break
-                if paper is None:
+                # 用标准 PWG 名称 iso_a4，Print to File 才能识别
+                try:
                     paper = Gtk.PaperSize.new_custom(
-                        'iso_a4_markease', 'A4', 595, 842, Gtk.Unit.POINTS)
+                        'iso_a4', 'A4', 210, 297, Gtk.Unit.MM)
+                except Exception as e:
+                    print(f'[MarkEase][linux] paper setup failed: {e}')
+                    paper = Gtk.PaperSize.new_custom(
+                        'na_letter', 'Letter', 612, 792, Gtk.Unit.POINTS)
                 setup = Gtk.PageSetup()
                 setup.set_paper_size(paper)
                 # GTK 没有 Gtk.Unit.CM（曾因此抛异常 → 边距退回默认值），用毫米
