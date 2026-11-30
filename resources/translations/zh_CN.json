@@ -234,5 +234,7 @@
   "ok": "确定",
   "exporting_pdf": "正在导出 PDF...",
   "export_pdf_done": "PDF 导出完成",
-  "export_html_done": "HTML 导出完成"
+  "export_html_done": "HTML 导出完成",
+  "export_pdf_success": "PDF 导出成功",
+  "pdf_embedded_suffix": "，已嵌入 Markdown 源"
 }

@@ -1460,6 +1460,10 @@ function applyZoomValue(pct) {
         tocEl.style.zoom = '';
     }
     updateOverlayScrollbars();
+    // 缩放改变了正文宽度 → 换行位置变化，滚动同步锚点必须重建
+    setTimeout(() => {
+        try { updateSyncAnchors(); } catch (e) { /* ignore */ }
+    }, 120);
 }
 
 function initZoomBar() {
@@ -5541,6 +5545,7 @@ async function onImportPdf() {
 }
 
 let _exportProgressTimer = null;
+let _exporting = false;
 
 function showExportProgress(label) {
     const box = document.getElementById('export-progress');
@@ -5573,21 +5578,33 @@ function failExportProgress(label) {
 
 async function onExportPdf() {
     commitActivePreviewEdit();
-    setStatus('正在导出 PDF...');
+    _exporting = true;
     showExportProgress(T('exporting_pdf', '正在导出 PDF...'));
-    const result = await window.pywebview.api.export_pdf(getContent());
-    if (!result.ok) {
-        if (!result.cancelled) {
-            setStatus('PDF 导出失败: ' + (result.error || ''));
-            failExportProgress();
+    try {
+        const result = await window.pywebview.api.export_pdf(getContent());
+        if (!result || !result.ok) {
+            if (result && result.cancelled) {
+                setStatus(T('ready', '就绪'));
+            } else {
+                setStatus(T('export_pdf_failed', 'PDF 导出失败') + ': ' +
+                          ((result && result.error) || ''));
+            }
+            return;
         }
-        return;
+        finishExportProgress(T('export_pdf_done', 'PDF 导出完成'));
+        // 状态栏只留一行：不显示文件路径
+        let msg = T('export_pdf_success', 'PDF 导出成功');
+        if (result.embedded) msg += T('pdf_embedded_suffix', '，已嵌入 Markdown 源');
+        setStatus(msg);
+    } catch (e) {
+        setStatus(T('export_pdf_failed', 'PDF 导出失败') + ': ' + e);
+    } finally {
+        _exporting = false;
+        if (!document.getElementById('export-progress')) return;
+        // 取消/失败时进度条不应残留
+        const box = document.getElementById('export-progress');
+        if (box && !box.classList.contains('done')) failExportProgress();
     }
-    finishExportProgress(T('export_pdf_done', 'PDF 导出完成'));
-    // 状态栏只留一行：不显示文件路径，避免挤压其它元素
-    let msg = T('export_pdf_success', 'PDF 导出成功');
-    if (result.embedded) msg += T('pdf_embedded_suffix', '，已嵌入 Markdown 源');
-    setStatus(msg);
 }
 
 // ============================================================
@@ -5598,7 +5615,7 @@ async function onExportHtml() {
     if (!editorView) return;
 
     commitActivePreviewEdit();
-    setStatus(T('exporting_html', '正在导出 HTML...'));
+    _exporting = true;
     showExportProgress(T('exporting_html', '正在导出 HTML...'));
 
     try {
@@ -6418,4 +6435,11 @@ window.onCloseRequested = async function () {
     }
 };
 
-function setStatus(text) { statusEl.textContent = text; }
+function setStatus(text) {
+    if (!_exporting) {
+        const box = document.getElementById('export-progress');
+        if (box && !box.classList.contains('hidden') && !box.classList.contains('done')) {
+            box.classList.add('hidden');
+            box.classList.remove('done');
+        }
+    } statusEl.textContent = text; }

@@ -234,5 +234,7 @@
   "ok": "OK",
   "exporting_pdf": "Exporting PDF...",
   "export_pdf_done": "PDF exported",
-  "export_html_done": "HTML exported"
+  "export_html_done": "HTML exported",
+  "export_pdf_success": "PDF exported",
+  "pdf_embedded_suffix": ", Markdown source embedded"
 }

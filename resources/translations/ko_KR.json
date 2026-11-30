@@ -234,5 +234,7 @@
   "ok": "확인",
   "exporting_pdf": "PDF 내보내는 중...",
   "export_pdf_done": "PDF 내보내기 완료",
-  "export_html_done": "HTML 내보내기 완료"
+  "export_html_done": "HTML 내보내기 완료",
+  "export_pdf_success": "PDF 내보내기 성공",
+  "pdf_embedded_suffix": ", Markdown 원본 포함"
 }

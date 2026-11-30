@@ -234,5 +234,7 @@
   "ok": "OK",
   "exporting_pdf": "PDF を書き出し中...",
   "export_pdf_done": "PDF の書き出し完了",
-  "export_html_done": "HTML の書き出し完了"
+  "export_html_done": "HTML の書き出し完了",
+  "export_pdf_success": "PDF の書き出しに成功しました",
+  "pdf_embedded_suffix": "（Markdown ソースを埋め込み済み）"
 }
