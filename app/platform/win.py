@@ -578,7 +578,24 @@ class WindowsPlatform(PlatformBase):
                 if core is None:
                     error_holder[0] = '无法获取 CoreWebView2'
                     return
-                task_holder[0] = core.PrintToPdfAsync(pdf_path, None)
+                settings = None
+                try:
+                    env = core.Environment
+                    settings = env.CreatePrintSettings()
+                    settings.ShouldPrintBackgrounds = True
+                    settings.ShouldPrintHeaderAndFooter = False
+                    # A4 + Word 默认页边距（英寸）
+                    settings.PageWidth = 8.27
+                    settings.PageHeight = 11.69
+                    settings.MarginTop = 1.0
+                    settings.MarginBottom = 1.0
+                    settings.MarginLeft = 1.25
+                    settings.MarginRight = 1.25
+                except Exception as e:  # noqa: BLE001
+                    print(f'[MarkEase][win] print settings failed: {e}',
+                          flush=True)
+                    settings = None
+                task_holder[0] = core.PrintToPdfAsync(pdf_path, settings)
             except Exception as e:
                 error_holder[0] = str(e)
                 import traceback

@@ -771,6 +771,28 @@ body.dark .markdown-body {
         overflow: visible !important;
         /* 导出 PDF 始终按 100% 缩放，忽略界面缩放 */
         zoom: 1 !important;
+        transform: none !important;
+        width: auto !important;
+        height: auto !important;
+        flex: initial !important;
+        position: static !important;
+    }
+
+    /* 导出时必须与屏幕缩放无关（transform / zoom 都还原） */
+    #editor-container,
+    #preview-container,
+    #toc,
+    #editor,
+    #preview,
+    .cm-editor,
+    .cm-scroller {
+        zoom: 1 !important;
+        transform: none !important;
+    }
+    #editor-container,
+    #preview-container {
+        height: auto !important;
+        width: auto !important;
     }
     #preview-container {
         display: block !important;
@@ -2167,4 +2189,45 @@ body.dark #preview li > ol > li[data-md-editable="1"]:hover {
         background: transparent !important;
         outline: none !important;
     }
+}
+
+
+/* PDF 导出模式（WKWebView createPDF 走的是屏幕渲染，靠这个 class 还原缩放） */
+body.pdf-mode #main {
+    display: block !important;
+    overflow: visible !important;
+    zoom: 1 !important;
+    transform: none !important;
+    width: auto !important;
+    height: auto !important;
+    flex: initial !important;
+}
+body.pdf-mode #editor-container,
+body.pdf-mode #preview-container,
+body.pdf-mode #toc,
+body.pdf-mode #editor,
+body.pdf-mode #preview,
+body.pdf-mode .cm-editor,
+body.pdf-mode .cm-scroller {
+    zoom: 1 !important;
+    transform: none !important;
+    height: auto !important;
+    width: auto !important;
+}
+body.pdf-mode #editor-container,
+body.pdf-mode #toc { display: none !important; }
+
+
+/* PDF 导出：把预览宽度锁定为 A4 正文宽（415.56pt ≈ 554px），
+   让三平台的换行/分页基于同一宽度计算。 */
+body.pdf-mode #preview-container {
+    display: block !important;
+    width: 554px !important;
+    overflow: visible !important;
+}
+body.pdf-mode #preview {
+    width: 554px !important;
+    max-width: 554px !important;
+    margin: 0 !important;
+    padding: 0 !important;
 }
