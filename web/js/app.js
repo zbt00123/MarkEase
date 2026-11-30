@@ -5518,14 +5518,50 @@ async function onImportPdf() {
     _forceSaveAsNextTime = false;
 }
 
+let _exportProgressTimer = null;
+
+function showExportProgress(label) {
+    const box = document.getElementById('export-progress');
+    if (!box) return;
+    const text = box.querySelector('.ep-label');
+    box.classList.remove('hidden', 'done');
+    if (text) text.textContent = label || '正在导出...';
+}
+
+function finishExportProgress(label, autoHideMs) {
+    const box = document.getElementById('export-progress');
+    if (!box) return;
+    const text = box.querySelector('.ep-label');
+    box.classList.remove('hidden');
+    box.classList.add('done');
+    if (text) text.textContent = label || '导出完成';
+    if (_exportProgressTimer) clearTimeout(_exportProgressTimer);
+    _exportProgressTimer = setTimeout(() => {
+        box.classList.add('hidden');
+        box.classList.remove('done');
+    }, autoHideMs || 4000);
+}
+
+function failExportProgress(label) {
+    const box = document.getElementById('export-progress');
+    if (!box) return;
+    box.classList.add('hidden');
+    box.classList.remove('done');
+}
+
 async function onExportPdf() {
     commitActivePreviewEdit();
     setStatus('正在导出 PDF...');
+    showExportProgress(T('exporting_pdf', '正在导出 PDF...'));
     const result = await window.pywebview.api.export_pdf(getContent());
     if (!result.ok) {
-        if (!result.cancelled) setStatus('PDF 导出失败: ' + (result.error || ''));
+        if (!result.cancelled) {
+            setStatus('PDF 导出失败: ' + (result.error || ''));
+            failExportProgress();
+        }
         return;
     }
+    finishExportProgress(T('export_pdf_done', 'PDF 导出完成'));
     let msg = `PDF 导出成功: ${result.path}（${result.size} 字节）`;
     if (result.embedded) msg += '，已嵌入 Markdown 源';
     setStatus(msg);
@@ -5540,6 +5576,7 @@ async function onExportHtml() {
 
     commitActivePreviewEdit();
     setStatus(T('exporting_html', '正在导出 HTML...'));
+    showExportProgress(T('exporting_html', '正在导出 HTML...'));
 
     try {
         updatePreview();
@@ -5562,12 +5599,15 @@ async function onExportHtml() {
         if (!r || !r.ok) {
             if (r && r.cancelled) {
                 setStatus(T('ready', '就绪'));
+                failExportProgress();
                 return;
             }
             setStatus(T('export_html_failed', '导出失败') + ': ' +
                       ((r && r.error) || '未知错误'));
+            failExportProgress();
             return;
         }
+        finishExportProgress(T('export_html_done', 'HTML 导出完成'));
 
         const stats = r.stats || {};
         let msg = T('export_html_success', 'HTML 导出成功') + ': ' + r.path;
