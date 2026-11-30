@@ -505,16 +505,15 @@ class LinuxPlatform(PlatformBase):
                 except Exception:
                     pass
 
-                # 长卷打印：宽度 = A4 内容宽（595.28 - 2*89.86 ≈ 415.56pt），
-                # 高度给足，边距 0；导出后再按 A4 + Word 边距切片。
+                # A4 + Word 默认页边距（上下 2.54cm、左右 3.17cm）
                 paper = Gtk.PaperSize.new_custom(
-                    'mk_roll', 'MarkEase Roll', 415.56, 20000, Gtk.Unit.POINTS)
+                    'iso_a4_markease', 'A4', 595, 842, Gtk.Unit.POINTS)
                 setup = Gtk.PageSetup()
                 setup.set_paper_size(paper)
-                setup.set_top_margin(0, Gtk.Unit.POINTS)
-                setup.set_bottom_margin(0, Gtk.Unit.POINTS)
-                setup.set_left_margin(0, Gtk.Unit.POINTS)
-                setup.set_right_margin(0, Gtk.Unit.POINTS)
+                setup.set_top_margin(2.54, Gtk.Unit.CM)
+                setup.set_bottom_margin(2.54, Gtk.Unit.CM)
+                setup.set_left_margin(3.17, Gtk.Unit.CM)
+                setup.set_right_margin(3.17, Gtk.Unit.CM)
                 try:
                     op.set_page_setup(setup)
                 except Exception:
@@ -531,16 +530,12 @@ class LinuxPlatform(PlatformBase):
                     settings.set_printer('Print to File')
                 except Exception:
                     pass
-                # ★ Print to File 后端读的是 PrintSettings 里的纸张/边距，
-                #   只设 PageSetup 不生效（这就是之前边距仍为默认值的原因）。
+                # PrintSettings 只设置纸张（它没有 set_*_margin 方法，边距由
+                # PageSetup 提供）
                 try:
                     settings.set_paper_size(paper)
-                    settings.set_top_margin(0, Gtk.Unit.POINTS)
-                    settings.set_bottom_margin(0, Gtk.Unit.POINTS)
-                    settings.set_left_margin(0, Gtk.Unit.POINTS)
-                    settings.set_right_margin(0, Gtk.Unit.POINTS)
                 except Exception as e:
-                    print(f'[MarkEase][linux] print margins on settings failed: {e}')
+                    print(f'[MarkEase][linux] print paper on settings failed: {e}')
                 settings.set('output-file-format', 'pdf')
                 settings.set('output-uri', 'file://' + quote(pdf_path))
                 op.set_print_settings(settings)
@@ -602,7 +597,6 @@ class LinuxPlatform(PlatformBase):
                     return {'ok': False, 'error': 'WebKit2 未输出有效 PDF'}
         except Exception as e:
             return {'ok': False, 'error': str(e)}
-        self._slice_long_pdf(pdf_path)
         return {'ok': True}
 
     def _slice_long_pdf(self, pdf_path):
