@@ -1,62 +1,174 @@
-# 忽略 Python 缓存
+# ============================================================
+#  MarkEase .gitignore
+#
+#  原则：仓库里只保留"源代码 + 必要资源 + 发布脚本"。
+#  一切运行时缓存、日志、构建产物、本机配置、凭据、以及可能带
+#  开发者本地路径/隐私的临时文件，都不允许进入仓库。
+#
+#  新增规则时请归到对应的分区，并在提交前跑一次：
+#      git status --short
+#      git ls-files | git check-ignore --stdin   # 检查已跟踪文件是否命中忽略
+# ============================================================
+
+# ------------------------------------------------------------
+#  运行时数据（应用自己写的日志 / 缓存 / WebView2 档案）
+# ------------------------------------------------------------
+logs/
+*.log
+*.log.[0-9]*
+webview2/
+.markease/
+.marketase/
+
+# 崩溃与转储
+*.crash
+*.ips
+*.dmp
+*.stackdump
+fatal_crash.log
+
+# ------------------------------------------------------------
+# Python 缓存 / 虚拟环境 / 测试产物
+# ------------------------------------------------------------
 __pycache__/
 *.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.coverage
+.coverage.*
+htmlcov/
 
-# 忽略虚拟环境
 venv/
+.venv/
 env/
-logs/
-# 忽略打包输出
-dist/
-build/
-out/
-*.spec
-# ★ 精确放行：三平台打包 spec 必须纳入版本管理
-!MarkEase.spec
-!packaging/*.spec
+ENV/
+virtualenv/
 
-# 本地验证 / 权限修复临时产物
+# ------------------------------------------------------------
+# 构建 / 打包 / 发布产物
+# ------------------------------------------------------------
+build/
+dist/
+out/
+release/
 _verify_dist/
 _verify_build/
 _build_check/
-_acl_reports/
-
-# 忽略发布文件（已存在于 GitHub Releases）
-release/
-*.7z
-
-# 忽略日志
-logs/
-
-# 根目录误存的 CI 运行日志（GitHub Actions runner 输出，含 runner 绝对路径，无保留价值）
-_*.log
-
-# 一次性临时推送脚本（绕过 git 直接调 GitHub API 时产生，不属于项目代码）
-_api_push*.py
-
-# 忽略开发文档
-开发手册/
-
-# 忽略脚本目录，仅精确放行发布相关脚本
-scripts/*
-!scripts/1.一键打包.py
-
-*.pyc
-*.pyo
-.venv/
-
-# 输入法/第三方工具在本目录留下的日志
-debug.log
-
-tree.txt
-# CI 下载的临时产物
 _ci_linux/
-
-
 _ci_mac_arm/
 _ci_mac_x64/
 
+# PyInstaller / 平台构建产物
+*.spec
+!MarkEase.spec
+!packaging/*.spec
+*.app/
+*.dmg
+*.deb
+*.rpm
+*.AppImage
+*.snap
+*.tar.gz
+*.tgz
+*.zip
+*.7z
+*.exe
+*.msi
 
-# 本地 PDF 导出测试产物
+# 打包中间文件
+*.pkg
+*.toc
+*.pyz
+win32_version_info.txt
+build_info.txt
+
+# 首次运行/冒烟测试留下的临时产物
 _pdf_test.pdf
+_*.log
+_api_push*.py
+_acl_reports/
 
+# ------------------------------------------------------------
+# 本机配置 / 凭据 / 隐私
+# ------------------------------------------------------------
+.env
+.env.*
+*.env
+secrets.*
+credentials*.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.token
+id_rsa*
+id_ed25519*
+.ssh/
+
+# 本机覆盖配置（不同机器路径/账号差异）
+*.local
+*.local.*
+*_local.py
+.local.env
+
+# 开发工具的截图 / 录屏 / 临时文件（常含本地路径甚至账号）
+PixPin_*
+Screenshot_*
+screenshot_*
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+*~
+
+# 编辑器 / IDE
+.vscode/
+.idea/
+*.iml
+*.swp
+*.swo
+.history/
+.directory
+.project
+.pydevproject
+
+# 依赖目录
+node_modules/
+
+# ------------------------------------------------------------
+# 操作系统杂项
+# ------------------------------------------------------------
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+.fseventsd
+Thumbs.db
+ehthumbs.db
+desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# ------------------------------------------------------------
+# 项目内约定：本地文档/脚本默认不提交
+# ------------------------------------------------------------
+# 开发过程记录（含本地路径、调试信息），仅保存在本机
+开发手册/
+
+# 脚本目录只放行一键打包脚本（上传脚本含账号相关逻辑，保持本地）
+scripts/*
+!scripts/1.一键打包.py
+
+# 根目录误存的 CI 日志
+_*.log
+
+tree.txt

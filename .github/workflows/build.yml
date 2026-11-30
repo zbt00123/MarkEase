@@ -680,3 +680,28 @@ jobs:
             out/*_legacy.deb
           if-no-files-found: error
           compression-level: 0
+
+  # ============================================================
+  #  仓库卫生：防止把 .gitignore 排除的产物 / 本地文件 / 敏感数据提交进来
+  # ============================================================
+
+  # ============================================================
+  #  仓库卫生：防止把 .gitignore 排除的产物 / 本地文件 / 敏感数据提交进来
+  # ============================================================
+  repo-hygiene:
+    name: repo hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Fail if tracked files match .gitignore
+        run: |
+          set -e
+          leaked=$(git ls-files | git check-ignore --stdin || true)
+          if [ -n "$leaked" ]; then
+            echo "::error::tracked files match .gitignore:"
+            echo "$leaked"
+            exit 1
+          fi
+          echo 'no ignored files are tracked'
