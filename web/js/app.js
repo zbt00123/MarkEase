@@ -661,11 +661,11 @@ async function openStartupFileIfAny() {
             }
 
             if (r.imported) {
-                setStatus('已从 PDF 导入');
+                setStatus(T('已从 PDF 导入', '已从 PDF 导入'));
             } else if (r.encoding && r.encoding !== 'utf-8') {
-                setStatus('已打开（编码: ' + r.encoding + '）');
+                setStatus(T('已打开（编码: ', '已打开（编码: ') + r.encoding + '）');
             } else {
-                setStatus('已打开');
+                setStatus(T('已打开', '已打开'));
             }
 
             try {
@@ -674,7 +674,7 @@ async function openStartupFileIfAny() {
 
             console.log('[startup] opened:', r.path, 'docDir:', currentDocDir);
         } else if (!r.ok && r.path && r.error) {
-            setStatus('打开启动文件失败: ' + r.error);
+            setStatus(T('打开启动文件失败: ', '打开启动文件失败: ') + r.error);
             console.warn('[startup] open failed:', r.error);
         }
     } catch (e) {
@@ -687,8 +687,7 @@ async function openStartupFileIfAny() {
 window.MKOpenStartupFile = async function () {
     try {
         if (isDirty) {
-            const ok = await showConfirm(
-                '打开新文件',
+            const ok = await showConfirm(T('打开新文件', '打开新文件'),
                 '当前文档有未保存的修改，仍要打开新文件吗？',
                 { okText: '打开', cancelText: '取消' }
             );
@@ -1039,10 +1038,10 @@ window.MKSetPdfMode = function (enable) {
 async function onSetDefaultProgram() {
     if (!(window.pywebview && window.pywebview.api &&
           window.pywebview.api.set_as_default_program)) {
-        setStatus('文件关联接口未就绪');
+        setStatus(T('文件关联接口未就绪', '文件关联接口未就绪'));
         return;
     }
-    setStatus('正在设置默认程序...');
+    setStatus(T('正在设置默认程序...', '正在设置默认程序...'));
     try {
         const r = await window.pywebview.api.set_as_default_program();
         setStatus(T('ready', '就绪'));
@@ -1074,10 +1073,10 @@ async function onSetDefaultProgram() {
 async function onRegisterShellNew() {
     if (!(window.pywebview && window.pywebview.api &&
           window.pywebview.api.register_shell_new)) {
-        setStatus('文件关联接口未就绪');
+        setStatus(T('文件关联接口未就绪', '文件关联接口未就绪'));
         return;
     }
-    setStatus('正在注册「新建」菜单...');
+    setStatus(T('正在注册「新建」菜单...', '正在注册「新建」菜单...'));
     try {
         const r = await window.pywebview.api.register_shell_new();
         setStatus(T('ready', '就绪'));
@@ -1265,7 +1264,7 @@ async function maybeRestartForLanguage() {
             try {
                 saved = await onSave();
             } catch (e) {
-                setStatus('保存失败: ' + (e && e.message ? e.message : e));
+                setStatus(T('保存失败: ', '保存失败: ') + (e && e.message ? e.message : e));
                 saved = false;
             }
             if (!saved) return;
@@ -1277,11 +1276,11 @@ async function maybeRestartForLanguage() {
             window.pywebview.api.restart_app) {
             const r = await window.pywebview.api.restart_app();
             if (r && !r.ok) {
-                setStatus('重启失败: ' + (r.error || ''));
+                setStatus(T('重启失败: ', '重启失败: ') + (r.error || ''));
             }
         }
     } catch (e) {
-        setStatus('重启失败: ' + (e && e.message ? e.message : e));
+        setStatus(T('重启失败: ', '重启失败: ') + (e && e.message ? e.message : e));
     }
 }
 
@@ -1461,9 +1460,14 @@ function applyZoomValue(pct) {
     }
     updateOverlayScrollbars();
     // 缩放改变了正文宽度 → 换行位置变化，滚动同步锚点必须重建
-    setTimeout(() => {
-        try { updateSyncAnchors(); } catch (e) { /* ignore */ }
-    }, 120);
+    if (window.__mkSyncAnchorTimer) clearTimeout(window.__mkSyncAnchorTimer);
+    window.__mkSyncAnchorTimer = setTimeout(() => {
+        window.__mkSyncAnchorTimer = null;
+        try {
+            updateSyncAnchors();
+            updateOverlayScrollbars();
+        } catch (e) { /* ignore */ }
+    }, 100);
 }
 
 function initZoomBar() {
@@ -2038,6 +2042,11 @@ function buildPreviewAnchors() {
 
     const scrollerRect = scroller.getBoundingClientRect();
     const scrollTop = scroller.scrollTop;
+    // 面板可能被 transform 缩放：rect 是视觉尺寸，scrollTop 是布局尺寸，
+    // 必须把视觉偏移换算回布局偏移，否则锚点和滚动位置不在同一坐标系。
+    const layoutH = scroller.clientHeight || scroller.offsetHeight || 0;
+    const visualH = scrollerRect.height || layoutH || 1;
+    const zoomScale = layoutH > 0 ? (layoutH / visualH) : 1;
     const doc = editorView.state.doc;
 
     const raw = [];
@@ -2063,7 +2072,7 @@ function buildPreviewAnchors() {
         if (pos < 0) continue;
 
         const r = el.getBoundingClientRect();
-        const top = r.top - scrollerRect.top + scrollTop;
+        const top = (r.top - scrollerRect.top) / zoomScale + scrollTop;
         raw.push({ pos, top, el });
     }
 
@@ -2499,7 +2508,7 @@ function setupEditorCtrlClick() {
                 const key = dm[3];
                 const jumpPos = findFirstFootnoteRefPos(doc, key);
                 if (jumpPos == null) {
-                    setStatus('未找到脚注 [^' + key + '] 的引用');
+                    setStatus(T('未找到脚注 [^', '未找到脚注 [^') + key + '] 的引用');
                     return;
                 }
                 e.preventDefault();
@@ -2523,7 +2532,7 @@ function setupEditorCtrlClick() {
                     } catch (err) { /* ignore */ }
                 });
 
-                setStatus('已回到脚注 [^' + key + '] 引用位置');
+                setStatus(T('已回到脚注 [^', '已回到脚注 [^') + key + '] 引用位置');
                 return;
             }
         }
@@ -2553,7 +2562,7 @@ function setupEditorCtrlClick() {
         }
 
         if (targetLineNum < 0) {
-            setStatus('未找到脚注 [^' + matchedKey + '] 的定义');
+            setStatus(T('未找到脚注 [^', '未找到脚注 [^') + matchedKey + '] 的定义');
             return;
         }
 
@@ -2578,7 +2587,7 @@ function setupEditorCtrlClick() {
             } catch (err) { /* ignore */ }
         });
 
-        setStatus('已跳转到脚注 [^' + matchedKey + ']');
+        setStatus(T('已跳转到脚注 [^', '已跳转到脚注 [^') + matchedKey + ']');
     }, true);
 }
 
@@ -3000,7 +3009,7 @@ async function handleImageDrop(dt) {
         return;
     }
 
-    setStatus('未能识别拖入内容');
+    setStatus(T('未能识别拖入内容', '未能识别拖入内容'));
 }
 
 async function _handleDroppedPdf(file) {
@@ -3015,41 +3024,41 @@ async function _handleDroppedPdf(file) {
     const path = file.path || '';
 
     if (path) {
-        setStatus('正在导入 PDF...');
+        setStatus(T('正在导入 PDF...', '正在导入 PDF...'));
         try {
             const r = await window.pywebview.api.import_dropped_pdf(path);
             if (!r || !r.ok) {
-                setStatus('PDF 导入失败: ' + ((r && r.error) || '未知错误'));
+                setStatus(T('PDF 导入失败: ', 'PDF 导入失败: ') + ((r && r.error) || '未知错误'));
                 return;
             }
             await _applyDroppedPdfResult(r, path);
         } catch (e) {
-            setStatus('PDF 导入异常: ' + (e && e.message ? e.message : e));
+            setStatus(T('PDF 导入异常: ', 'PDF 导入异常: ') + (e && e.message ? e.message : e));
         }
         return;
     }
 
-    setStatus('正在读取 PDF...');
+    setStatus(T('正在读取 PDF...', '正在读取 PDF...'));
     let buf;
     try {
         buf = await file.arrayBuffer();
     } catch (e) {
-        setStatus('读取 PDF 失败: ' + (e && e.message ? e.message : e));
+        setStatus(T('读取 PDF 失败: ', '读取 PDF 失败: ') + (e && e.message ? e.message : e));
         return;
     }
     if (!buf || buf.byteLength === 0) {
-        setStatus('PDF 文件为空');
+        setStatus(T('PDF 文件为空', 'PDF 文件为空'));
         return;
     }
 
     const sizeKB = Math.round(buf.byteLength / 1024);
-    setStatus('正在解析 PDF（' + sizeKB + ' KB）...');
+    setStatus(T('正在解析 PDF（', '正在解析 PDF（') + sizeKB + ' KB）...');
 
     let b64;
     try {
         b64 = arrayBufferToBase64(buf);
     } catch (e) {
-        setStatus('PDF 编码失败: ' + (e && e.message ? e.message : e));
+        setStatus(T('PDF 编码失败: ', 'PDF 编码失败: ') + (e && e.message ? e.message : e));
         return;
     }
 
@@ -3057,12 +3066,12 @@ async function _handleDroppedPdf(file) {
         const r = await window.pywebview.api.import_dropped_pdf_bytes(
             file.name || 'dropped.pdf', b64);
         if (!r || !r.ok) {
-            setStatus('PDF 导入失败: ' + ((r && r.error) || '未知错误'));
+            setStatus(T('PDF 导入失败: ', 'PDF 导入失败: ') + ((r && r.error) || '未知错误'));
             return;
         }
         await _applyDroppedPdfResult(r, '');
     } catch (e) {
-        setStatus('PDF 导入异常: ' + (e && e.message ? e.message : e));
+        setStatus(T('PDF 导入异常: ', 'PDF 导入异常: ') + (e && e.message ? e.message : e));
     }
 }
 
@@ -3083,7 +3092,7 @@ async function _applyDroppedPdfResult(r, path) {
     syncGlobalFileState();
     setContent(r.content);
     setFilePathDisplay('', T('imported_from_pdf', '（来自 PDF）'));
-    setStatus('PDF 导入完成');
+    setStatus(T('PDF 导入完成', 'PDF 导入完成'));
     try { await window.pywebview.api.set_current_file(''); } catch (e) {}
 
     _openedOriginalContent = getContent();
@@ -3148,7 +3157,7 @@ async function _handleDroppedHtml(file) {
         try {
             text = await file.text();
         } catch (e) {
-            setStatus('无法读取 HTML 文件');
+            setStatus(T('无法读取 HTML 文件', '无法读取 HTML 文件'));
             return;
         }
 
@@ -3192,7 +3201,7 @@ async function _handleDroppedHtml(file) {
 
         let content = convertHtmlToMarkdown(text);
         if (content == null) {
-            setStatus('HTML 解析失败：无法提取内容');
+            setStatus(T('HTML 解析失败：无法提取内容', 'HTML 解析失败：无法提取内容'));
             return;
         }
 
@@ -3231,16 +3240,16 @@ async function _handleDroppedHtml(file) {
         return;
     }
 
-    setStatus('正在导入 HTML...');
+    setStatus(T('正在导入 HTML...', '正在导入 HTML...'));
     try {
         const r = await window.pywebview.api.import_dropped_html(path);
         if (!r || !r.ok) {
-            setStatus('HTML 导入失败: ' + ((r && r.error) || '未知错误'));
+            setStatus(T('HTML 导入失败: ', 'HTML 导入失败: ') + ((r && r.error) || '未知错误'));
             return;
         }
         await _applyImportedHtmlResult(r, /* dirtyChecked */ true);
     } catch (e) {
-        setStatus('HTML 导入异常: ' + (e && e.message ? e.message : e));
+        setStatus(T('HTML 导入异常: ', 'HTML 导入异常: ') + (e && e.message ? e.message : e));
     }
 }
 
@@ -3261,7 +3270,7 @@ async function _handleDroppedMarkdown(file) {
     try {
         content = await file.text();
     } catch (e) {
-        setStatus('读取文件失败: ' + (e && e.message ? e.message : e));
+        setStatus(T('读取文件失败: ', '读取文件失败: ') + (e && e.message ? e.message : e));
         return;
     }
 
@@ -3276,7 +3285,7 @@ async function _handleDroppedMarkdown(file) {
     } else {
         setFilePathDisplay('', '（来自拖拽）');
     }
-    setStatus('已打开');
+    setStatus(T('已打开', '已打开'));
 
     try {
         await window.pywebview.api.set_current_file(currentFile || '');
@@ -3323,10 +3332,10 @@ async function importDroppedPath(path) {
 
     try {
         if (name.endsWith('.pdf')) {
-            setStatus('正在导入 PDF...');
+            setStatus(T('正在导入 PDF...', '正在导入 PDF...'));
             const r = await window.pywebview.api.import_dropped_pdf(path);
             if (!r || !r.ok) {
-                setStatus('PDF 导入失败: ' + ((r && r.error) || '未知错误'));
+                setStatus(T('PDF 导入失败: ', 'PDF 导入失败: ') + ((r && r.error) || '未知错误'));
                 return;
             }
             await _applyDroppedPdfResult(r, path);
@@ -3334,10 +3343,10 @@ async function importDroppedPath(path) {
         }
 
         if (name.endsWith('.html') || name.endsWith('.htm')) {
-            setStatus('正在导入 HTML...');
+            setStatus(T('正在导入 HTML...', '正在导入 HTML...'));
             const r = await window.pywebview.api.import_dropped_html(path);
             if (!r || !r.ok) {
-                setStatus('HTML 导入失败: ' + ((r && r.error) || '未知错误'));
+                setStatus(T('HTML 导入失败: ', 'HTML 导入失败: ') + ((r && r.error) || '未知错误'));
                 return;
             }
             await _applyImportedHtmlResult(r, true);
@@ -3345,7 +3354,7 @@ async function importDroppedPath(path) {
         }
 
         if (/\.(png|jpe?g|gif|webp|svg|bmp|ico)$/i.test(name)) {
-            setStatus('正在导入本地图片...');
+            setStatus(T('正在导入本地图片...', '正在导入本地图片...'));
             const r = await window.pywebview.api.import_dropped_file(path);
             if (r && r.conflict) {
                 showDragConflictModal(r);
@@ -3353,18 +3362,18 @@ async function importDroppedPath(path) {
             }
             if (r && r.ok) {
                 insertImageMarkdown(r.md_path, r.unsaved);
-                if (r.reused) setStatus('图片内容相同，已复用 assets 中的文件');
+                if (r.reused) setStatus(T('图片内容相同，已复用 assets 中的文件', '图片内容相同，已复用 assets 中的文件'));
                 return;
             }
-            setStatus('导入失败: ' + ((r && r.error) || '未知错误'));
+            setStatus(T('导入失败: ', '导入失败: ') + ((r && r.error) || '未知错误'));
             return;
         }
 
         if (/\.(md|markdown|txt)$/i.test(name)) {
-            setStatus('正在打开 Markdown...');
+            setStatus(T('正在打开 Markdown...', '正在打开 Markdown...'));
             const r = await window.pywebview.api.read_markdown_file(path);
             if (!r || !r.ok) {
-                setStatus('打开失败: ' + ((r && r.error) || '未知错误'));
+                setStatus(T('打开失败: ', '打开失败: ') + ((r && r.error) || '未知错误'));
                 return;
             }
             _openMarkdownFromPath(r.path || path, r.content || '');
@@ -3373,7 +3382,7 @@ async function importDroppedPath(path) {
 
         setStatus(T('unsupported_file_type','不支持的文件类型') + ': ' + name);
     } catch (e) {
-        setStatus('导入异常: ' + (e && e.message ? e.message : e));
+        setStatus(T('导入异常: ', '导入异常: ') + (e && e.message ? e.message : e));
     }
 }
 
@@ -3384,7 +3393,7 @@ function _openMarkdownFromPath(path, content) {
     syncGlobalFileState();
     setContent(content);
     if (path) setFilePathDisplay(path);
-    setStatus('已打开');
+    setStatus(T('已打开', '已打开'));
     try { window.pywebview.api.set_current_file(currentFile || ''); }
     catch (e) { /* ignore */ }
     _openedOriginalContent = getContent();
@@ -3394,7 +3403,7 @@ function _openMarkdownFromPath(path, content) {
 }
 
 async function importDroppedLocalFile(file) {
-    setStatus('正在导入本地图片...');
+    setStatus(T('正在导入本地图片...', '正在导入本地图片...'));
 
     const path = file.path || '';
     if (path) {
@@ -3409,7 +3418,7 @@ async function importDroppedLocalFile(file) {
                 return;
             }
             if (r && r.error) {
-                setStatus('导入失败: ' + r.error);
+                setStatus(T('导入失败: ', '导入失败: ') + r.error);
                 return;
             }
         } catch (e) {
@@ -3428,19 +3437,19 @@ async function importDroppedLocalFile(file) {
         if (r && r.ok) {
             insertImageMarkdown(r.md_path, r.unsaved);
             if (r.reused) {
-                setStatus('图片内容相同，已复用 assets 中的文件');
+                setStatus(T('图片内容相同，已复用 assets 中的文件', '图片内容相同，已复用 assets 中的文件'));
             }
         } else {
-            setStatus('导入失败: ' + ((r && r.error) || '未知错误'));
+            setStatus(T('导入失败: ', '导入失败: ') + ((r && r.error) || '未知错误'));
         }
     } catch (e) {
-        setStatus('导入异常: ' + (e && e.message ? e.message : e));
+        setStatus(T('导入异常: ', '导入异常: ') + (e && e.message ? e.message : e));
     }
 }
 
 async function importDroppedUrl(url) {
     if (!url) {
-        setStatus('未能识别拖入内容');
+        setStatus(T('未能识别拖入内容', '未能识别拖入内容'));
         return;
     }
 
@@ -3455,7 +3464,7 @@ async function importDroppedUrl(url) {
     }
 
     insertImageMarkdown(cleanUrl, false);
-    setStatus('已插入网络图片链接');
+    setStatus(T('已插入网络图片链接', '已插入网络图片链接'));
 }
 
 function insertImageMarkdown(mdPath, unsaved) {
@@ -3484,9 +3493,9 @@ function insertImageMarkdown(mdPath, unsaved) {
     updatePreview();
 
     if (unsaved) {
-        setStatus('图片已插入（文档未保存，使用绝对路径）');
+        setStatus(T('图片已插入（文档未保存，使用绝对路径）', '图片已插入（文档未保存，使用绝对路径）'));
     } else {
-        setStatus('图片已插入');
+        setStatus(T('图片已插入', '图片已插入'));
     }
 }
 
@@ -3585,13 +3594,13 @@ async function resolveDragConflict(action) {
             bumpAssetVersion();   // 覆盖了同名文件，让预览强制重新拉图
             insertImageMarkdown(r.md_path, r.unsaved);
         } else if (r && r.cancelled) {
-            setStatus('已取消');
+            setStatus(T('已取消', '已取消'));
         } else {
-            setStatus('操作失败: ' + ((r && r.error) || '未知错误'));
+            setStatus(T('操作失败: ', '操作失败: ') + ((r && r.error) || '未知错误'));
         }
     } catch (e) {
         hideDragConflictModal();
-        setStatus('操作异常: ' + (e && e.message ? e.message : e));
+        setStatus(T('操作异常: ', '操作异常: ') + (e && e.message ? e.message : e));
     }
 }
 
@@ -3778,7 +3787,7 @@ function setupPreviewEditing() {
                     window.pywebview.api.open_external_url) {
                     window.pywebview.api.open_external_url(href).catch(() => {});
                 } else {
-                    setStatus('无法打开外部链接：pywebview.api 未就绪');
+                    setStatus(T('无法打开外部链接：pywebview.api 未就绪', '无法打开外部链接：pywebview.api 未就绪'));
                 }
             } else {
                 setStatus(T('unsupported_link_scheme','不支持此链接协议') + ': ' + href);
@@ -4148,18 +4157,18 @@ async function pasteIntoEditor() {
     try {
         const text = await readClipboardText();
         if (text == null) {
-            setStatus('无法读取剪贴板内容');
+            setStatus(T('无法读取剪贴板内容', '无法读取剪贴板内容'));
             return;
         }
         if (text.length === 0) {
-            setStatus('剪贴板为空');
+            setStatus(T('剪贴板为空', '剪贴板为空'));
             return;
         }
         insertTextIntoEditor(text);
-        setStatus('已粘贴');
+        setStatus(T('已粘贴', '已粘贴'));
     } catch (e) {
         console.warn('[paste] editor', e);
-        setStatus('粘贴失败: ' + (e && e.message ? e.message : e));
+        setStatus(T('粘贴失败: ', '粘贴失败: ') + (e && e.message ? e.message : e));
     }
 }
 
@@ -4185,11 +4194,11 @@ async function pasteIntoPreviewEditable() {
     try {
         const text = await readClipboardText();
         if (text == null) {
-            setStatus('无法读取剪贴板内容');
+            setStatus(T('无法读取剪贴板内容', '无法读取剪贴板内容'));
             return;
         }
         if (text.length === 0) {
-            setStatus('剪贴板为空');
+            setStatus(T('剪贴板为空', '剪贴板为空'));
             return;
         }
 
@@ -4222,17 +4231,17 @@ async function pasteIntoPreviewEditable() {
             ok = insertPlainTextAtSelection(normalized);
         }
         if (!ok) {
-            setStatus('粘贴失败：未找到插入位置');
+            setStatus(T('粘贴失败：未找到插入位置', '粘贴失败：未找到插入位置'));
             return;
         }
 
         markPreviewEditDirty();
         try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { /* ignore */ }
         savePreviewSelection();
-        setStatus('已粘贴');
+        setStatus(T('已粘贴', '已粘贴'));
     } catch (e) {
         console.warn('[paste] preview', e);
-        setStatus('粘贴失败: ' + (e && e.message ? e.message : e));
+        setStatus(T('粘贴失败: ', '粘贴失败: ') + (e && e.message ? e.message : e));
     }
 }
 
@@ -4393,7 +4402,7 @@ function previewFormat(kind) {
     }
 
     if (!ok) {
-        setStatus('格式操作未生效（请先选中文字）');
+        setStatus(T('格式操作未生效（请先选中文字）', '格式操作未生效（请先选中文字）'));
         return false;
     }
 
@@ -4523,11 +4532,11 @@ function applyTableCellEdit(cell) {
     const tableSrc = md.slice(tableStart, tableEnd);
     const parsed = parseMarkdownTable(tableSrc);
     if (!parsed) {
-        setStatus('表格解析失败，已放弃本次同步');
+        setStatus(T('表格解析失败，已放弃本次同步', '表格解析失败，已放弃本次同步'));
         return;
     }
     if (rowIdx >= parsed.rows.length || colIdx >= parsed.rows[rowIdx].length) {
-        setStatus('表格单元格越界，已放弃本次同步');
+        setStatus(T('表格单元格越界，已放弃本次同步', '表格单元格越界，已放弃本次同步'));
         return;
     }
 
@@ -4551,7 +4560,7 @@ function applyTableCellEdit(cell) {
     isSyncing = false;
     syncingFromPreview = false;
 
-    setStatus('表格编辑已同步到 Markdown');
+    setStatus(T('表格编辑已同步到 Markdown', '表格编辑已同步到 Markdown'));
 }
 
 function splitTableRow(line) {
@@ -4685,7 +4694,7 @@ function setupPreviewCopy() {
                 }
                 e.clipboardData.setData('text/html', wrap.innerHTML);
                 e.preventDefault();
-                setStatus('已复制选中内容（Markdown 格式）');
+                setStatus(T('已复制选中内容（Markdown 格式）', '已复制选中内容（Markdown 格式）'));
             }
         } catch (err) {
             console.warn('[preview copy]', err);
@@ -4871,19 +4880,19 @@ function setupFilePathClick() {
     filePathEl.addEventListener('click', async () => {
         const p = filePathEl.dataset.path || '';
         if (!p) {
-            setStatus('当前文档尚未保存，无法定位所在位置');
+            setStatus(T('当前文档尚未保存，无法定位所在位置', '当前文档尚未保存，无法定位所在位置'));
             return;
         }
         if (!(window.pywebview && window.pywebview.api &&
               window.pywebview.api.reveal_in_explorer)) {
-            setStatus('文件管理器接口未就绪');
+            setStatus(T('文件管理器接口未就绪', '文件管理器接口未就绪'));
             return;
         }
         try {
             const r = await window.pywebview.api.reveal_in_explorer(p);
-            if (r && !r.ok) setStatus('无法打开目录: ' + (r.error || ''));
+            if (r && !r.ok) setStatus(T('无法打开目录: ', '无法打开目录: ') + (r.error || ''));
         } catch (e) {
-            setStatus('打开目录失败: ' + (e && e.message ? e.message : e));
+            setStatus(T('打开目录失败: ', '打开目录失败: ') + (e && e.message ? e.message : e));
         }
     });
 }
@@ -5221,13 +5230,13 @@ function applyPreviewEdit(el) {
     if (isLi) {
         // 防护 1：内容膨胀
         if (oldText && newText.length > oldText.length * 3 + 100) {
-            setStatus('预览编辑异常（内容膨胀），已放弃本次同步');
+            setStatus(T('预览编辑异常（内容膨胀），已放弃本次同步', '预览编辑异常（内容膨胀），已放弃本次同步'));
             return;
         }
         // 防护 2：跨行污染（原本单行，现在跨行且行数过多）
         if (oldText.indexOf('\n') < 0 && newText.indexOf('\n') >= 0) {
             if (newText.split('\n').length > 3) {
-                setStatus('预览编辑异常（跨行），已放弃本次同步');
+                setStatus(T('预览编辑异常（跨行），已放弃本次同步', '预览编辑异常（跨行），已放弃本次同步'));
                 return;
             }
         }
@@ -5248,12 +5257,12 @@ function applyPreviewEdit(el) {
 
     if (start !== end) {
         if (md.slice(start, end) !== oldText) {
-            setStatus('预览编辑与源文本已不一致，已放弃本次同步');
+            setStatus(T('预览编辑与源文本已不一致，已放弃本次同步', '预览编辑与源文本已不一致，已放弃本次同步'));
             return;
         }
     } else {
         if (start < 0 || start > md.length) {
-            setStatus('预览编辑位置越界，已放弃本次同步');
+            setStatus(T('预览编辑位置越界，已放弃本次同步', '预览编辑位置越界，已放弃本次同步'));
             return;
         }
     }
@@ -5280,7 +5289,7 @@ function applyPreviewEdit(el) {
     el.setAttribute('data-md-end', String(newEnd));
 
     updateStats();
-    setStatus('预览编辑已同步到 Markdown');
+    setStatus(T('预览编辑已同步到 Markdown', '预览编辑已同步到 Markdown'));
 }
 
 // ---------------- 文件 ----------------
@@ -5298,7 +5307,7 @@ async function onNew() {
             try {
                 saved = await onSave();
             } catch (e) {
-                setStatus('保存失败: ' + (e && e.message ? e.message : e));
+                setStatus(T('保存失败: ', '保存失败: ') + (e && e.message ? e.message : e));
                 saved = false;
             }
             if (!saved) return;
@@ -5311,7 +5320,7 @@ async function onNew() {
 
     setContent('');
     setFilePathDisplay('');
-    setStatus('新建文档');
+    setStatus(T('新建文档', '新建文档'));
     try { await window.pywebview.api.set_current_file(''); } catch (e) {}
 
     _openedOriginalContent = '';
@@ -5323,7 +5332,7 @@ async function onOpen() {
     commitActivePreviewEdit();
     const result = await window.pywebview.api.open_file_dialog();
     if (!result.ok) {
-        if (!result.cancelled) setStatus('打开失败: ' + (result.error || ''));
+        if (!result.cancelled) setStatus(T('打开失败: ', '打开失败: ') + (result.error || ''));
         return;
     }
 
@@ -5348,9 +5357,9 @@ async function onOpen() {
         setFilePathDisplay('');
     }
     if (result.imported) {
-        setStatus('已从 PDF 导入');
+        setStatus(T('已从 PDF 导入', '已从 PDF 导入'));
     } else {
-        setStatus('已打开');
+        setStatus(T('已打开', '已打开'));
     }
     try { await window.pywebview.api.set_current_file(currentFile || ''); } catch (e) {}
 
@@ -5370,7 +5379,7 @@ async function onSave() {
 
     const result = await window.pywebview.api.save_file(getContent());
     if (!result.ok) {
-        if (!result.cancelled) setStatus('保存失败: ' + (result.error || ''));
+        if (!result.cancelled) setStatus(T('保存失败: ', '保存失败: ') + (result.error || ''));
         return false;
     }
     if (result.path && result.path.toLowerCase().endsWith('.pdf')) {
@@ -5378,7 +5387,7 @@ async function onSave() {
         currentDocDir = '';
         syncGlobalFileState();
         setFilePathDisplay('', '（已导出 PDF）');
-        setStatus('已导出 PDF：' + result.path);
+        setStatus(T('已导出 PDF：', '已导出 PDF：') + result.path);
         return false;
     }
 
@@ -5391,9 +5400,9 @@ async function onSave() {
         setDirty(false);
         const mig = result.migrated_images || 0;
         if (mig > 0) {
-            setStatus('已保存（迁移 ' + mig + ' 张图片到 assets/）');
+            setStatus(T('已保存（迁移 ', '已保存（迁移 ') + mig + ' 张图片到 assets/）');
         } else {
-            setStatus('已保存');
+            setStatus(T('已保存', '已保存'));
         }
         _openedOriginalContent = getContent();
         _openedFilePath = currentFile || '';
@@ -5405,7 +5414,7 @@ async function onSave() {
     currentDocDir = result.path.replace(/[\\/][^\\/]+$/, '');
     syncGlobalFileState();
     setFilePathDisplay(result.path);
-    setStatus('已保存');
+    setStatus(T('已保存', '已保存'));
     setDirty(false);
     _openedOriginalContent = getContent();
     _openedFilePath = currentFile || '';
@@ -5418,7 +5427,7 @@ async function onSaveAs() {
     commitActivePreviewEdit();
     const result = await window.pywebview.api.save_file_as(getContent());
     if (!result.ok) {
-        if (!result.cancelled) setStatus('保存失败: ' + (result.error || ''));
+        if (!result.cancelled) setStatus(T('保存失败: ', '保存失败: ') + (result.error || ''));
         return false;
     }
     if (result.path && result.path.toLowerCase().endsWith('.pdf')) {
@@ -5426,7 +5435,7 @@ async function onSaveAs() {
         currentDocDir = '';
         syncGlobalFileState();
         setFilePathDisplay('', '（已导出 PDF）');
-        setStatus('已导出 PDF：' + result.path);
+        setStatus(T('已导出 PDF：', '已导出 PDF：') + result.path);
         return false;
     }
 
@@ -5439,9 +5448,9 @@ async function onSaveAs() {
         setDirty(false);
         const mig = result.migrated_images || 0;
         if (mig > 0) {
-            setStatus('已另存为（迁移 ' + mig + ' 张图片到 assets/）');
+            setStatus(T('已另存为（迁移 ', '已另存为（迁移 ') + mig + ' 张图片到 assets/）');
         } else {
-            setStatus('已另存为');
+            setStatus(T('已另存为', '已另存为'));
         }
         _openedOriginalContent = getContent();
         _openedFilePath = currentFile || '';
@@ -5454,7 +5463,7 @@ async function onSaveAs() {
     currentDocDir = result.path.replace(/[\\/][^\\/]+$/, '');
     syncGlobalFileState();
     setFilePathDisplay(result.path);
-    setStatus('已另存为');
+    setStatus(T('已另存为', '已另存为'));
     setDirty(false);
     _openedOriginalContent = getContent();
     _openedFilePath = currentFile || '';
@@ -5467,18 +5476,18 @@ async function onSaveAs() {
 async function onInsertImage() {
     // ★ v2.1.3：预览编辑态禁止插入图片等复杂操作
     if (isPreviewEditingActive()) {
-        setStatus('请先结束预览编辑（点击空白处或按 Esc），再插入图片');
+        setStatus(T('请先结束预览编辑（点击空白处或按 Esc），再插入图片', '请先结束预览编辑（点击空白处或按 Esc），再插入图片'));
         return;
     }
     try {
         const result = await window.pywebview.api.open_image_picker();
         if (!result || !result.ok) {
-            setStatus('打开图片选择器失败: ' + ((result && result.error) || '未知错误'));
+            setStatus(T('打开图片选择器失败: ', '打开图片选择器失败: ') + ((result && result.error) || '未知错误'));
         } else {
-            setStatus('请选择图片...');
+            setStatus(T('请选择图片...', '请选择图片...'));
         }
     } catch (e) {
-        setStatus('打开图片选择器异常: ' + (e && e.message ? e.message : e));
+        setStatus(T('打开图片选择器异常: ', '打开图片选择器异常: ') + (e && e.message ? e.message : e));
     }
 }
 
@@ -5521,10 +5530,10 @@ function insertImageMarkdown_fromText(mdText, unsaved) {
 // ---------------- PDF ----------------
 async function onImportPdf() {
     commitActivePreviewEdit();
-    setStatus('正在导入 PDF...');
+    setStatus(T('正在导入 PDF...', '正在导入 PDF...'));
     const result = await window.pywebview.api.import_pdf_dialog();
     if (!result.ok) {
-        if (!result.cancelled) setStatus('PDF 导入失败: ' + (result.error || ''));
+        if (!result.cancelled) setStatus(T('PDF 导入失败: ', 'PDF 导入失败: ') + (result.error || ''));
         return;
     }
 
@@ -5536,7 +5545,7 @@ async function onImportPdf() {
 
     setContent(result.content);
     setFilePathDisplay('', '（来自 PDF）');
-    setStatus('PDF 导入完成');
+    setStatus(T('PDF 导入完成', 'PDF 导入完成'));
     try { await window.pywebview.api.set_current_file(''); } catch (e) {}
 
     _openedOriginalContent = getContent();
@@ -6422,7 +6431,7 @@ window.onCloseRequested = async function () {
             try {
                 saved = await onSave();
             } catch (e) {
-                setStatus('保存失败: ' + (e && e.message ? e.message : e));
+                setStatus(T('保存失败: ', '保存失败: ') + (e && e.message ? e.message : e));
                 saved = false;
             }
             if (!saved) return;
