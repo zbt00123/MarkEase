@@ -506,7 +506,14 @@ class LinuxPlatform(PlatformBase):
                     pass
 
                 # A4 + Word 默认页边距（上下 2.54cm、左右 3.17cm）
-                paper = Gtk.PaperSize.get_paper_size('iso_a4')
+                paper = None
+                for ctor in ('new', 'get_paper_size'):
+                    try:
+                        paper = getattr(Gtk.PaperSize, ctor)('iso_a4')
+                    except Exception:
+                        paper = None
+                    if paper is not None:
+                        break
                 if paper is None:
                     paper = Gtk.PaperSize.new_custom(
                         'iso_a4_markease', 'A4', 595, 842, Gtk.Unit.POINTS)
