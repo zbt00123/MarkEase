@@ -387,6 +387,52 @@ class WindowsPlatform(PlatformBase):
     is_windows = True
 
     # ---------- 启动 / 窗口 ----------
+    def install_ui_thread_dialogs(self, window):
+        """让 create_file_dialog 在 WinForms UI 线程上执行。
+
+        JS API 回调跑在工作线程里，直接 ShowDialog 拿不到主窗口 owner，
+        Windows 会把对话框放到屏幕左上角。这里用 Control.Invoke 切回
+        UI 线程，owner 就是主窗口，对话框自然居中。
+        """
+        try:
+            import threading
+
+            import clr  # noqa: F401
+            from System import Action
+
+            native = getattr(window, 'native', None)
+            if native is None or not hasattr(native, 'Invoke'):
+                return
+            original = window.create_file_dialog
+
+            def wrapped(*args, **kwargs):
+                holder = {}
+                done = threading.Event()
+
+                def _do():
+                    try:
+                        holder['value'] = original(*args, **kwargs)
+                    except Exception as exc:  # noqa: BLE001
+                        holder['error'] = exc
+                    finally:
+                        done.set()
+
+                try:
+                    native.Invoke(Action(_do))
+                except Exception as e:  # noqa: BLE001
+                    print(f'[MarkEase][win] dialog Invoke failed: {e}')
+                    return original(*args, **kwargs)
+                done.wait(300)
+                if 'error' in holder:
+                    raise holder['error']
+                return holder.get('value')
+
+            window.create_file_dialog = wrapped
+            print('[MarkEase][win] file dialogs bound to UI thread', flush=True)
+        except Exception as e:  # noqa: BLE001
+            print(f'[MarkEase][win] install_ui_thread_dialogs failed: {e}',
+                  flush=True)
+
     def prepare_webview_env(self):
         try:
             self._storage_path = _setup_windows_webview_env()

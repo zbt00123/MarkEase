@@ -77,6 +77,10 @@ class PlatformBase:
         """pywebview 内置菜单（如 macOS 编辑菜单）的本地化文案。"""
         return {}
 
+    def install_ui_thread_dialogs(self, window):
+        """平台默认：对话框直接用 pywebview 的实现。"""
+        return None
+
     def on_webview_started(self, window=None):
         """GUI 启动后的平台补充动作（macOS 用于调整菜单顺序）。"""
         return None

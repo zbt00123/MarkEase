@@ -705,3 +705,16 @@ jobs:
             exit 1
           fi
           echo 'no ignored files are tracked'
+
+      - name: Warn on platform conditionals in shared code
+        run: |
+          hits=$(grep -rn -E "sys\.platform|os\.name *== *['\"](nt|posix)|platform\.system\(\)" \
+            main.py app/api.py web/js/*.js 2>/dev/null \
+            | grep -v 'app/logging_setup.py' || true)
+          if [ -n "$hits" ]; then
+            echo "::warning::platform conditionals found in shared code:"
+            echo "$hits"
+          else
+            echo 'no platform conditionals in shared code'
+          fi
+

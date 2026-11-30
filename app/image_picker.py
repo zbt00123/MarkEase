@@ -172,9 +172,31 @@ class ImagePickerApi:
             return f'http://127.0.0.1:{self._main_api._asset_port}'
         return ''
 
+    def _resolve_language(self):
+        lang = ''
+        try:
+            main = self._main_api
+            if main is not None and hasattr(main, '_settings'):
+                lang = str(main._settings.get('language', 'system') or 'system')
+                if lang == 'system' and hasattr(main, '_resolve_system_language'):
+                    lang = main._resolve_system_language()
+        except Exception:
+            pass
+        low = (lang or '').lower().replace('-', '_')
+        if low.startswith(('zh_tw', 'zh_hk', 'zh_hant')):
+            return 'zh_TW'
+        if low.startswith('ja'):
+            return 'ja_JP'
+        if low.startswith('ko'):
+            return 'ko_KR'
+        if low.startswith('en'):
+            return 'en_US'
+        return 'zh_CN'
+
     def get_initial_state(self):
         return {
             'ok': True,
+            'language': self._resolve_language(),
             'starting_folder': self._get_starting_folder(),
             'shortcuts': _list_shortcuts(),
             'drives': _list_drives(),

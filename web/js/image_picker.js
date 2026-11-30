@@ -60,7 +60,12 @@
     const conflictKeepBoth = document.getElementById('conflict-keep-both');
     const conflictReplace = document.getElementById('conflict-replace');
 
-    // ---------- 工具函数 ----------
+    // 文案：统一走 picker-i18n.js
+function t(key, fallback) {
+    return window.PickerI18N ? window.PickerI18N.t(key, fallback) : (fallback || key);
+}
+
+// ---------- 工具函数 ----------
     function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
             '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -96,16 +101,16 @@
     }
 
     function getFileType(ext) {
-        if (!ext) return '文件';
+        if (!ext) return t('kindFile', '文件');
         const e = ext.toLowerCase();
-        if (e === '.png') return 'PNG 图片';
-        if (e === '.jpg' || e === '.jpeg') return 'JPEG 图片';
-        if (e === '.gif') return 'GIF 图片';
-        if (e === '.webp') return 'WebP 图片';
-        if (e === '.svg') return 'SVG 图片';
-        if (e === '.bmp') return 'BMP 图片';
-        if (e === '.ico') return '图标';
-        return (e.slice(1).toUpperCase() || '文件') + ' 文件';
+        if (e === '.png') return 'PNG';
+        if (e === '.jpg' || e === '.jpeg') return 'JPEG';
+        if (e === '.gif') return 'GIF';
+        if (e === '.webp') return 'WebP';
+        if (e === '.svg') return 'SVG';
+        if (e === '.bmp') return 'BMP';
+        if (e === '.ico') return t('kindIcon', '图标');
+        return (e.slice(1).toUpperCase() || t('kindFile', '文件'));
     }
 
     const FOLDER_SVG =
@@ -207,7 +212,7 @@
         if (!path) return;
         const result = await api.list_directory(path);
         if (!result.ok) {
-            setStatus(localSelected, '无法打开: ' + (result.error || ''), 'error');
+            setStatus(localSelected, t('openFail', '无法打开: ') + (result.error || ''), 'error');
             return;
         }
 
@@ -237,7 +242,7 @@
         renderSidebarActive();
         updateNavButtons();
         updateConfirm();
-        localSelected.textContent = '未选择';
+        localSelected.textContent = t('none', '未选择');
         localSelected.classList.remove('error');
     }
 
@@ -298,7 +303,7 @@
             const empty = document.createElement('div');
             empty.style.cssText =
                 'grid-column:1/-1;text-align:center;color:#999;padding:40px;';
-            empty.textContent = '此目录下没有文件夹或图片';
+            empty.textContent = t('emptyDir', '此目录下没有文件夹或图片');
             grid.appendChild(empty);
         }
 
@@ -324,7 +329,7 @@
         el.innerHTML =
             `<div class="thumb"><span class="icon">${FOLDER_SVG}</span></div>` +
             `<div class="name" title="${esc(folder.name)}">${esc(folder.name)}</div>` +
-            `<div class="type">文件夹</div>` +
+            `<div class="type">${t('kindFolder', '文件夹')}</div>` +
             `<div class="size"></div>`;
         el.addEventListener('click', () => {
             selectCell(el, { path: folder.path, name: folder.name, isFolder: true });
@@ -363,8 +368,8 @@
         cellEl.classList.add('selected');
         nav.selected = info;
         localSelected.textContent = info.isFolder
-            ? '文件夹: ' + info.name
-            : '图片: ' + info.name;
+            ? t('labelFolder', '文件夹: ') + info.name
+            : t('labelImage', '图片: ') + info.name;
         localSelected.classList.remove('error');
         updateConfirm();
     }
@@ -505,13 +510,13 @@
             if (!r || !r.ok) {
                 if (!(r && r.cancelled)) {
                     localSelected.textContent =
-                        '选择失败: ' + ((r && r.error) || '未知错误');
+                        t('selectFail', '选择失败: ') + ((r && r.error) || t('unknownError', '未知错误'));
                     localSelected.classList.add('error');
                 }
                 btnLocalConfirm.disabled = false;
             }
         } catch (e) {
-            localSelected.textContent = '异常: ' + (e && e.message ? e.message : e);
+            localSelected.textContent = t('exception', '异常: ') + (e && e.message ? e.message : e);
             localSelected.classList.add('error');
             btnLocalConfirm.disabled = false;
         }
@@ -551,7 +556,7 @@
             } else {
                 hideConflictModal();
                 localSelected.textContent =
-                    '操作失败: ' + ((r && r.error) || '未知错误');
+                    t('opFail', '操作失败: ') + ((r && r.error) || t('unknownError', '未知错误'));
                 localSelected.classList.add('error');
             }
         } catch (e) {
@@ -570,25 +575,25 @@
     async function onRemoteImport() {
         const url = remoteUrl.value.trim();
         if (!url) {
-            setStatus(remoteStatus, '请输入图片 URL', 'error');
+            setStatus(remoteStatus, t('needUrl', '请输入图片 URL'), 'error');
             return;
         }
         if (!/^https?:\/\//i.test(url)) {
-            setStatus(remoteStatus, '仅支持 http/https 链接', 'error');
+            setStatus(remoteStatus, t('onlyHttp', '仅支持 http/https 链接'), 'error');
             return;
         }
         btnRemoteImport.disabled = true;
-        setStatus(remoteStatus, '正在下载...', '');
+        setStatus(remoteStatus, t('downloading', '正在下载...'), '');
         try {
             const r = await api.import_network_image(url, remoteTitle ? remoteTitle.value : '');
             if (!r || !r.ok) {
                 setStatus(remoteStatus,
-                    '导入失败: ' + ((r && r.error) || '未知错误'), 'error');
+                    t('opFail', '导入失败: ') + ((r && r.error) || t('unknownError', '未知错误')), 'error');
                 btnRemoteImport.disabled = false;
             }
         } catch (e) {
             setStatus(remoteStatus,
-                '导入异常: ' + (e && e.message ? e.message : e), 'error');
+                t('exception', '导入异常: ') + (e && e.message ? e.message : e), 'error');
             btnRemoteImport.disabled = false;
         }
     }
@@ -605,8 +610,12 @@
         loadPreferences();
 
         const state = await api.get_initial_state();
+    if (window.PickerI18N) {
+        window.PickerI18N.init(state && state.language);
+        window.PickerI18N.apply(document);
+    }
         if (!state || !state.ok) {
-            localSelected.textContent = '初始化失败';
+            localSelected.textContent = t('initFail', '初始化失败');
             localSelected.classList.add('error');
             return;
         }

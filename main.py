@@ -1264,6 +1264,13 @@ def main():
         raise
 
     api.set_window(window)
+
+    # Windows: 文件对话框切回 UI 线程执行（否则跑到屏幕左上角）
+    try:
+        platform.install_ui_thread_dialogs(window)
+    except Exception as e:
+        print(f'[MarkEase] install_ui_thread_dialogs failed: {e}')
+
     _log_event('window_created', 'pywebview window created')
 
     # macOS 使用系统原生菜单栏；Windows / Linux 返回 None，继续用应用内 HTML 菜单
