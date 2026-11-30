@@ -1455,8 +1455,17 @@ class Api:
         #   只有这里用了文件路径，所以只有"插入图片"窗口会白。
         picker_url = (f'http://127.0.0.1:{self._asset_port}'
                       f'/web/image_picker.html')
+        # 子窗口尽量放在主窗口正中（Windows 默认会跑到屏幕左上角）
+        picker_x = picker_y = None
         try:
-            picker_window = webview.create_window(
+            pos = platform.child_window_position(self._window, 960, 640)
+            if pos:
+                picker_x, picker_y = pos
+        except Exception:
+            picker_x = picker_y = None
+
+        try:
+            picker_kwargs = dict(
                 title='插入图片',
                 url=picker_url,
                 js_api=picker_api,
@@ -1464,6 +1473,10 @@ class Api:
                 height=640,
                 min_size=(720, 480),
             )
+            if picker_x is not None and picker_y is not None:
+                picker_kwargs['x'] = picker_x
+                picker_kwargs['y'] = picker_y
+            picker_window = webview.create_window(**picker_kwargs)
             picker_api.set_window(picker_window)
             self._picker_windows.append(picker_window)
             return {'ok': True}

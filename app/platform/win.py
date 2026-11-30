@@ -387,6 +387,19 @@ class WindowsPlatform(PlatformBase):
     is_windows = True
 
     # ---------- 启动 / 窗口 ----------
+    def child_window_position(self, window, width, height):
+        """用主窗口在屏幕上的矩形，算出子窗口居中位置。"""
+        try:
+            native = getattr(window, 'native', None)
+            if native is None or not hasattr(native, 'Bounds'):
+                return None
+            b = native.Bounds
+            x = int(b.X + (b.Width - width) / 2)
+            y = int(b.Y + (b.Height - height) / 2)
+            return x, y
+        except Exception:
+            return None
+
     def install_ui_thread_dialogs(self, window):
         """让 create_file_dialog 在 WinForms UI 线程上执行。
 

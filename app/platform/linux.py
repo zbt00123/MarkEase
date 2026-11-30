@@ -470,6 +470,7 @@ class LinuxPlatform(PlatformBase):
     def export_pdf(self, window, pdf_path):
         # 首选：本机 Chrome/Chromium 无头打印（分页/打印样式最稳定）
         if self._export_pdf_chrome(window, pdf_path):
+            self._normalize_pdf_layout(pdf_path)
             return {'ok': True}
 
         try:
@@ -578,7 +579,112 @@ class LinuxPlatform(PlatformBase):
                     return {'ok': False, 'error': 'WebKit2 未输出有效 PDF'}
         except Exception as e:
             return {'ok': False, 'error': str(e)}
+        self._normalize_pdf_layout(pdf_path)
         return {'ok': True}
+
+    @staticmethod
+    def _pdf_content_bbox(page):
+        """估算一页里实际内容的包围盒（忽略铺满整页的背景）。"""
+        try:
+            import pymupdf
+        except Exception:
+            return None
+        rects = []
+        try:
+            for b in page.get_text('blocks'):
+                rects.append(pymupdf.Rect(b[0], b[1], b[2], b[3]))
+        except Exception:
+            pass
+        try:
+            for info in page.get_image_info():
+                bbox = info.get('bbox')
+                if bbox:
+                    rects.append(pymupdf.Rect(bbox))
+        except Exception:
+            pass
+        try:
+            page_area = abs(page.rect.width * page.rect.height) or 1.0
+            for d in page.get_drawings():
+                r = d.get('rect')
+                if r is None:
+                    continue
+                # 铺满整页的底色/边框不算内容
+                if abs(r.width * r.height) > page_area * 0.9:
+                    continue
+                rects.append(pymupdf.Rect(r))
+        except Exception:
+            pass
+        if not rects:
+            return None
+        box = rects[0]
+        for r in rects[1:]:
+            box |= r
+        if box.width <= 1 or box.height <= 1:
+            return None
+        return box
+
+    def _normalize_pdf_layout(self, pdf_path):
+        """把导出结果统一成 A4 + Word 默认页边距。
+
+        不同打印引擎对 CSS @page 的遵守程度不一样（Chromium 与 WebKit2
+        就有差别），这里按每页实际内容包围盒重新排到 A4 上，保证三平台
+        导出的页边距一致。
+        """
+        try:
+            import pymupdf
+        except Exception as e:
+            print(f'[MarkEase][linux] pymupdf unavailable: {e}')
+            return
+        page_w, page_h = 595.28, 841.89
+        margin_x, margin_y = 89.86, 72.0
+        try:
+            doc = pymupdf.open(pdf_path)
+        except Exception as e:
+            print(f'[MarkEase][linux] normalize open failed: {e}')
+            return
+        out = None
+        tmp = pdf_path + '.tmp'
+        try:
+            out = pymupdf.open()
+            for src in doc:
+                clip = self._pdf_content_bbox(src)
+                if clip is None:
+                    continue
+                cw = page_w - margin_x * 2
+                ch = page_h - margin_y * 2
+                scale = min(cw / clip.width, ch / clip.height)
+                w = clip.width * scale
+                h = clip.height * scale
+                x = margin_x + (cw - w) / 2
+                y = margin_y + (ch - h) / 2
+                new = out.new_page(width=page_w, height=page_h)
+                new.show_pdf_page(
+                    pymupdf.Rect(x, y, x + w, y + h), doc, src.number,
+                    clip=clip)
+            if out.page_count == 0:
+                return
+            out.save(tmp, garbage=3, deflate=True)
+            out.close()
+            out = None
+            os.replace(tmp, pdf_path)
+            print('[MarkEase][linux] pdf normalized to A4 + Word margins')
+        except Exception as e:
+            print(f'[MarkEase][linux] normalize failed: {e}')
+        finally:
+            try:
+                if out is not None:
+                    out.close()
+            except Exception:
+                pass
+            try:
+                if os.path.exists(tmp):
+                    os.remove(tmp)
+            except Exception:
+                pass
+            try:
+                doc.close()
+            except Exception:
+                pass
 
     # ---------- 文件关联（.desktop + xdg-mime） ----------
     def _applications_dir(self):

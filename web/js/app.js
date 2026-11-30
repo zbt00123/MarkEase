@@ -1261,7 +1261,18 @@ function onLanguageChanged() {
 function applyZoomValue(pct) {
     zoomLevel = pct;
     const scale = pct / 100;
-    if (mainEl) mainEl.style.zoom = String(scale);
+    if (mainEl) {
+        mainEl.style.zoom = String(scale);
+        // ★ CSS zoom < 1 时 100% 宽高会被缩成一小块，滚动区高度也跟着变小，
+        //   WKWebView 上表现为"只显示顶部几行"。按比例放大布局尺寸补偿。
+        if (scale < 1) {
+            mainEl.style.width = (100 / scale) + '%';
+            mainEl.style.height = (100 / scale) + '%';
+        } else {
+            mainEl.style.width = '';
+            mainEl.style.height = '';
+        }
+    }
     if (tocEl) tocEl.style.zoom = String(1 / scale);
     // ★ WKWebView 在小比例 CSS zoom 下会让 CodeMirror 的滚动高度失真，
     //   底部出现空白/裁断。缩放后强制重新测量一次。

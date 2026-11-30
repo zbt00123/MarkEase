@@ -582,3 +582,34 @@ body.dark .conflict-size { color: #999; }
 #local-footer .title-input:focus {
     border-color: #3b82f6;
 }
+
+
+/* footer layout v2：标题框固定宽度，不随选中文件名跳动 */
+#local-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: flex-start;
+}
+
+#local-footer .footer-title-label {
+    flex: 0 0 auto;
+}
+
+#local-footer .title-input {
+    flex: 0 0 240px;
+    width: 240px;
+    min-width: 240px;
+}
+
+#local-selected {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+    text-align: right;
+}
+
+#local-footer .footer-actions {
+    flex: 0 0 auto;
+    margin-left: auto;
+}

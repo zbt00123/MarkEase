@@ -77,6 +77,10 @@ class PlatformBase:
         """pywebview 内置菜单（如 macOS 编辑菜单）的本地化文案。"""
         return {}
 
+    def child_window_position(self, window, width, height):
+        """子窗口（如插入图片）放在父窗口正中；None 表示交给系统。"""
+        return None
+
     def install_ui_thread_dialogs(self, window):
         """平台默认：对话框直接用 pywebview 的实现。"""
         return None

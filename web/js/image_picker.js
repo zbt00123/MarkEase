@@ -242,7 +242,7 @@ function t(key, fallback) {
         renderSidebarActive();
         updateNavButtons();
         updateConfirm();
-        localSelected.textContent = t('none', '未选择');
+        localSelected.textContent = '';
         localSelected.classList.remove('error');
     }
 
