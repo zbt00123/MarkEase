@@ -361,88 +361,50 @@ class ImagePickerApi:
             return {'ok': False, 'error': str(e)}
 
     # ---------- 网络图片 ----------
-    def import_network_image(self, url):
+    def import_network_image(self, url, title=''):
+        """网络图片：只做格式校验，然后直接把 URL 写进 Markdown。
+
+        不下载、不落盘 —— 预览端先直连，失败再自动走服务器代理，
+        这样既不会因为 SSL/防盗链失败，也不会把用户文档变成"半本地化"。
+        """
         if not url or not isinstance(url, str):
             return {'ok': False, 'error': '空 URL'}
         url = url.strip()
         parsed = urlparse(url)
         if parsed.scheme not in ('http', 'https'):
             return {'ok': False, 'error': '仅支持 http/https 链接'}
+        if not parsed.netloc:
+            return {'ok': False, 'error': 'URL 缺少主机名'}
 
-        try:
-            req = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})
-            resp = urllib.request.urlopen(req, timeout=30)
+        # alt 取 URL 最后一段文件名（去掉扩展名和查询参数）
+        name = os.path.basename(parsed.path.rstrip('/'))
+        name = unquote(name)
+        alt = os.path.splitext(name)[0]
+        alt = re.sub(r'[\[\]<>]', '', alt)[:80]
+
+        title = (title or '').strip().replace('"', '').replace('\n', ' ')[:120]
+        md_url = url
+        if re.search(r'[\s()]', md_url):
+            md_url = '<' + md_url + '>'
+        md = '![%s](%s%s)' % (
+            alt, md_url, (' "%s"' % title) if title else '')
+
+        _log('import_network_image:', url, 'title=', title)
+        return self._emit_md(md, unsaved=False, alt_text=alt)
+
+    def _emit_md(self, md, unsaved=False, alt_text=''):
+        """把拼好的 Markdown 交给主窗口。"""
+        if self._main_api is not None and getattr(self._main_api, '_window', None) is not None:
             try:
-                ctype = (resp.headers.get('Content-Type') or '').lower()
-                data = resp.read(MAX_IMAGE_SIZE + 1)
-            finally:
-                resp.close()
-        except urllib.error.HTTPError as e:
-            return {'ok': False, 'error': f'HTTP {e.code}'}
-        except urllib.error.URLError as e:
-            return {'ok': False, 'error': f'网络错误: {e.reason}'}
-        except Exception as e:
-            return {'ok': False, 'error': str(e)}
-
-        if len(data) > MAX_IMAGE_SIZE:
-            return {'ok': False,
-                    'error': f'图片超过 {MAX_IMAGE_SIZE // 1024 // 1024}MB'}
-
-        head = data[:64].lstrip().lower()
-        if head.startswith(b'<html') or head.startswith(b'<!doctype html'):
-            return {'ok': False, 'error': '该链接是网页，不是图片'}
-
-        is_image_ctype = ctype.startswith('image/')
-        is_image_magic = (
-            data[:8].startswith(b'\x89PNG') or
-            data[:3] == b'\xff\xd8\xff' or
-            data[:6] in (b'GIF87a', b'GIF89a') or
-            data[:4] == b'RIFF' or
-            data[:2] == b'BM'
-        )
-        if not is_image_ctype and not is_image_magic:
-            return {'ok': False,
-                    'error': f'该链接不是图片（Content-Type: {ctype or "unknown"}）'}
-
-        ext = mimetypes.guess_extension(ctype.split(';')[0].strip()) or ''
-        if ext == '.jpe':
-            ext = '.jpg'
-        if ext not in IMAGE_EXTS:
-            ext = os.path.splitext(parsed.path)[1].lower()
-        if ext not in IMAGE_EXTS:
-            ext = '.png'
-
-        base_name = os.path.splitext(os.path.basename(parsed.path))[0]
-        base_name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_', base_name)[:50] or 'image'
-
-        try:
-            if self._doc_path:
-                doc_dir = os.path.dirname(os.path.abspath(self._doc_path))
-                assets_dir = os.path.join(doc_dir, 'assets')
-                os.makedirs(assets_dir, exist_ok=True)
-
-                candidate = os.path.join(assets_dir, base_name + ext)
-                counter = 1
-                while os.path.exists(candidate):
-                    candidate = os.path.join(assets_dir, f'{base_name}-{counter}{ext}')
-                    counter += 1
-
-                with open(candidate, 'wb') as f:
-                    f.write(data)
-                md_path = os.path.relpath(candidate, doc_dir).replace('\\', '/')
-                return self._confirm_pick(md_path, base_name, unsaved=False)
-            else:
-                # ★ 未保存文档：临时目录随机、文件名保留原样。
-                #   用 mkstemp 会因为 tmpXXXX 的随机名写进 Markdown，
-                #   保存时按文件名迁移到 assets/ 后变成随机文件名。
-                folder = tempfile.mkdtemp(prefix='markease_img_')
-                tmp = os.path.join(folder, (base_name or 'image') + ext)
-                with open(tmp, 'wb') as f:
-                    f.write(data)
-                return self._confirm_pick(tmp.replace('\\', '/'),
-                                          base_name, unsaved=True)
-        except Exception as e:
-            return {'ok': False, 'error': str(e)}
+                payload = json.dumps({'md': md, 'unsaved': bool(unsaved)},
+                                     ensure_ascii=False)
+                self._main_api._window.evaluate_js(
+                    f'window.onImagePickerResult && window.onImagePickerResult({payload});'
+                )
+            except Exception as e:
+                return {'ok': False, 'error': str(e)}
+        self.close_window()
+        return {'ok': True, 'unsaved': unsaved}
 
     # ---------- 结果回传 ----------
     def _confirm_pick(self, md_path, alt_text='', unsaved=False):

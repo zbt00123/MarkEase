@@ -43,6 +43,7 @@
     const localSelected = document.getElementById('local-selected');
 
     const remoteUrl = document.getElementById('remote-url');
+    const remoteTitle = document.getElementById('remote-title');
     const remoteStatus = document.getElementById('remote-status');
     const btnRemoteCancel = document.getElementById('btn-remote-cancel');
     const btnRemoteImport = document.getElementById('btn-remote-import');
@@ -380,10 +381,12 @@
         const parts = normalized.split('/').filter(Boolean);
         if (parts.length === 0) return;
 
+        const isAbsolute = normalized.startsWith('/');
+        const prefix = isAbsolute ? '/' : '';
         const first = parts[0];
         const rest = parts.slice(1);
 
-        const rootPath = first + '/';
+        const rootPath = prefix + first + '/';
         const rootCrumb = document.createElement('span');
         rootCrumb.className = 'crumb' + (rest.length === 0 ? ' last' : '');
         rootCrumb.textContent = first + '/';
@@ -400,7 +403,7 @@
             sep.textContent = '›';
             breadcrumb.appendChild(sep);
 
-            const crumbPath = [first].concat(rest.slice(0, idx + 1)).join('/');
+            const crumbPath = prefix + [first].concat(rest.slice(0, idx + 1)).join('/');
 
             const crumb = document.createElement('span');
             crumb.className = 'crumb' + (isLast ? ' last' : '');
@@ -576,7 +579,7 @@
         btnRemoteImport.disabled = true;
         setStatus(remoteStatus, '正在下载...', '');
         try {
-            const r = await api.import_network_image(url);
+            const r = await api.import_network_image(url, remoteTitle ? remoteTitle.value : '');
             if (!r || !r.ok) {
                 setStatus(remoteStatus,
                     '导入失败: ' + ((r && r.error) || '未知错误'), 'error');

@@ -146,7 +146,9 @@
         if (baseUrl && src.indexOf(baseUrl) === 0) return src;
 
         if (/^https?:/i.test(src)) {
-            return _toProxyUrl(src);
+            // 默认直连：不需要代理的图片走直连更快，也能避开代理的证书问题；
+            // 加载失败时由 image-fallback.js 自动改走 /proxy 重试。
+            return src;
         }
 
         if (src.indexOf('base64') !== -1 || src.indexOf('[图片') !== -1) return src;

@@ -58,6 +58,30 @@ MIME_OVERRIDES = {
 }
 
 
+def _maybe_convert_image(data, content_type):
+    """把浏览器不支持的图片格式（AVIF / HEIC）转成 PNG。
+
+    WebKitGTK 不支持 AVIF，而同样的地址在 Windows(Chromium) 能显示，
+    代理层统一转一下，三平台表现一致。
+    """
+    ct = (content_type or '').lower()
+    head = data[:64] if data else b''
+    if 'avif' not in ct and 'heic' not in ct and b'ftypavif' not in head \
+            and b'ftypheic' not in head and b'ftypmif1' not in head:
+        return data, content_type
+    try:
+        import io as _io
+        from PIL import Image
+        img = Image.open(_io.BytesIO(data))
+        img.load()
+        out = _io.BytesIO()
+        img.convert('RGBA').save(out, format='PNG')
+        return out.getvalue(), 'image/png'
+    except Exception as e:
+        print('[asset_server] avif/heic convert failed: %s' % e)
+        return data, content_type
+
+
 def _mime_for(path):
     ext = os.path.splitext(path)[1].lower()
     if ext in MIME_OVERRIDES:
@@ -218,6 +242,7 @@ class AssetServer:
 
                 try:
                     data, ct = _proxy_download(url)
+                    data, ct = _maybe_convert_image(data, ct)
                 except Exception as e:
                     try:
                         from app import logging_setup

@@ -135,7 +135,8 @@ html.dark .splash-text.error { color: #f85149; }
 
 #preview-container { overflow: auto; }
 #preview {
-    padding: 24px 32px;
+    /* 左右边距按 Word A4 默认页边距（3.17cm / 21cm ≈ 15%）换算 */
+    padding: 24px 7.5%;
     max-width: 980px;
     margin: 0 auto;
 }
@@ -750,6 +751,12 @@ body.dark .markdown-body {
    PDF 导出（@media print）
    ============================================================ */
 @media print {
+    @page {
+        size: A4;
+        /* Word A4 默认页边距：上下 2.54cm，左右 3.17cm */
+        margin: 2.54cm 3.17cm;
+    }
+
     #menubar,
     #toolbar,
     #statusbar,
@@ -820,8 +827,29 @@ body.dark .markdown-body {
     /* ★ v2.1.5：打印时展开滚动区并保持换行，超长代码不再被裁断 / 截页 */
     #preview pre {
         overflow: visible !important;
-        page-break-inside: auto !important;
-        break-inside: auto !important;
+        /* 尽量整块不拆页；真的超过一页时允许拆，但背景在每页顶部/底部续上 */
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+        -webkit-box-decoration-break: clone;
+        box-decoration-break: clone;
+    }
+    /* 表格：整表尽量不拆，拆也只从行之间断开，不拆单行里的多行文字 */
+    #preview table {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+    #preview tr {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+    #preview h1, #preview h2, #preview h3,
+    #preview h4, #preview h5, #preview h6 {
+        break-after: avoid;
+        page-break-after: avoid;
+    }
+    #preview p, #preview li, #preview blockquote {
+        orphans: 3;
+        widows: 3;
     }
     #preview pre.md-code-wrap {
         white-space: normal !important;

@@ -56,6 +56,14 @@
 
         delete img.dataset.mefFallback;
 
+        // 第一次重试：网络图片改走服务器代理（解决防盗链 / 证书 / AVIF）
+        if (tries === 0 && /^https?:\/\//i.test(original) &&
+            window.__assetBaseUrl) {
+            img.dataset.mefUsedProxy = '1';
+            img.src = window.__assetBaseUrl + '/proxy?url=' +
+                encodeURIComponent(original);
+            return;
+        }
         const sep = original.includes('?') ? '&' : '?';
         // 加时间戳绕过缓存
         img.src = original + sep + '_r=' + Date.now();

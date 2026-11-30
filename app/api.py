@@ -1476,6 +1476,20 @@ class Api:
             return {'ok': False, 'error': str(e)}
 
     # ---------- 拖拽导入 ----------
+    def read_markdown_file(self, path):
+        """拖入 .md 时直接读取内容并打开（Linux 拖放只有路径）。"""
+        try:
+            if not path or not os.path.isfile(path):
+                return {'ok': False, 'error': '文件不存在'}
+            ext = os.path.splitext(path)[1].lower()
+            if ext not in ('.md', '.markdown', '.mdown', '.mkd', '.txt'):
+                return {'ok': False, 'error': '不是 Markdown 文件'}
+            with open(path, 'r', encoding='utf-8', errors='replace') as f:
+                content = f.read()
+            return {'ok': True, 'path': path, 'content': content}
+        except Exception as e:
+            return {'ok': False, 'error': str(e)}
+
     def take_native_drop(self):
         """取走 Linux GTK 侧缓存的文件路径。
 
@@ -1940,6 +1954,21 @@ class Api:
 
         time.sleep(0.2)
 
+    def _default_export_name(self, ext, content=''):
+        """导出默认文件名：优先沿用当前文档名；未保存过则取第一行文字。"""
+        base = ''
+        if self._current_file:
+            base = os.path.splitext(os.path.basename(self._current_file))[0]
+        if not base:
+            for line in (content or '').splitlines():
+                text = re.sub(r'^[#>*\-+\s`]+', '', line).strip()
+                text = re.sub(r'[*_~`\[\]()<>]', '', text)
+                text = re.sub(r'[\\/:*?"|]', '_', text).strip()
+                if text:
+                    base = text[:60]
+                    break
+        return (base or '未命名') + ext
+
     def _export_pdf_to_path(self, content, pdf_path):
         if self._window is None:
             return {'ok': False, 'error': '窗口未就绪'}
@@ -2034,10 +2063,7 @@ class Api:
         if not platform.supports_pdf_export():
             return {'ok': False, 'error': '当前系统缺少 PDF 导出组件'}
 
-        default_name = '未命名.pdf'
-        if self._current_file:
-            base = os.path.splitext(os.path.basename(self._current_file))[0]
-            default_name = base + '.pdf'
+        default_name = self._default_export_name('.pdf', content)
 
         result = self._window.create_file_dialog(
             _SAVE_DIALOG,
@@ -2067,10 +2093,7 @@ class Api:
             if not html:
                 return {'ok': False, 'error': '无内容可导出'}
 
-            default_name = 'document.html'
-            if self._current_file:
-                base = os.path.splitext(os.path.basename(self._current_file))[0]
-                default_name = base + '.html'
+            default_name = self._default_export_name('.html', markdown)
 
             result = self._window.create_file_dialog(
                 _SAVE_DIALOG,

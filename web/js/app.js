@@ -2667,6 +2667,8 @@ function setupDragDrop() {
         el.addEventListener('drop', async (e) => {
             if (!e.dataTransfer) return;
             e.preventDefault();
+            // 三个容器可能是嵌套关系，事件会冒泡到多个监听器 → 只处理一次
+            e.stopPropagation();
             await handleImageDrop(e.dataTransfer);
         });
     });
@@ -3163,8 +3165,13 @@ async function importDroppedPath(path) {
         }
 
         if (/\.(md|markdown|txt)$/i.test(name)) {
-            // 纯路径拖入拿不到内容，提示用"文件 → 打开"或先拖到编辑器外
-            setStatus('请用「文件 → 打开」打开 Markdown，或把文件拖到编辑器区域');
+            setStatus('正在打开 Markdown...');
+            const r = await window.pywebview.api.read_markdown_file(path);
+            if (!r || !r.ok) {
+                setStatus('打开失败: ' + ((r && r.error) || '未知错误'));
+                return;
+            }
+            _openMarkdownFromPath(r.path || path, r.content || '');
             return;
         }
 
@@ -3172,6 +3179,22 @@ async function importDroppedPath(path) {
     } catch (e) {
         setStatus('导入异常: ' + (e && e.message ? e.message : e));
     }
+}
+
+// 以"路径 + 内容"打开 Markdown（供拖拽 .md 使用）
+function _openMarkdownFromPath(path, content) {
+    currentFile = path || '';
+    currentDocDir = path ? path.replace(/[\\/][^\\/]+$/, '') : '';
+    syncGlobalFileState();
+    setContent(content);
+    if (path) setFilePathDisplay(path);
+    setStatus('已打开');
+    try { window.pywebview.api.set_current_file(currentFile || ''); }
+    catch (e) { /* ignore */ }
+    _openedOriginalContent = getContent();
+    _openedFilePath = currentFile || '';
+    _forceSaveAsNextTime = false;
+    isDirty = false;
 }
 
 async function importDroppedLocalFile(file) {
