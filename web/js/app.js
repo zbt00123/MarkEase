@@ -5584,8 +5584,9 @@ async function onExportPdf() {
         return;
     }
     finishExportProgress(T('export_pdf_done', 'PDF 导出完成'));
-    let msg = `PDF 导出成功: ${result.path}（${result.size} 字节）`;
-    if (result.embedded) msg += '，已嵌入 Markdown 源';
+    // 状态栏只留一行：不显示文件路径，避免挤压其它元素
+    let msg = T('export_pdf_success', 'PDF 导出成功');
+    if (result.embedded) msg += T('pdf_embedded_suffix', '，已嵌入 Markdown 源');
     setStatus(msg);
 }
 
@@ -5632,7 +5633,7 @@ async function onExportHtml() {
         finishExportProgress(T('export_html_done', 'HTML 导出完成'));
 
         const stats = r.stats || {};
-        let msg = T('export_html_success', 'HTML 导出成功') + ': ' + r.path;
+        let msg = T('export_html_success', 'HTML 导出成功');
         const details = [];
         if (stats.embedded) details.push('内嵌图片 ' + stats.embedded);
         if (stats.transcoded) details.push('转码 ' + stats.transcoded);

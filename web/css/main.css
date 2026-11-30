@@ -2361,3 +2361,66 @@ body.pdf-mode .mk-vscroll { display: none !important; }
 }
 body.dark #export-progress { color: #adbac7; }
 body.dark #export-progress .ep-bar { background: rgba(255, 255, 255, 0.18); }
+
+
+/* 覆盖式滚动条 v2 —— 固定宽度、始终存在、位于未缩放层 */
+.mk-vscroll {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 12px;
+    z-index: 6;
+    background: transparent;
+    user-select: none;
+}
+.mk-vscroll-thumb {
+    position: absolute;
+    right: 3px;
+    width: 6px;
+    border-radius: 3px;
+    background: rgba(127, 127, 127, 0.45);
+}
+.mk-vscroll-thumb:hover,
+.mk-vscroll.dragging .mk-vscroll-thumb {
+    background: rgba(127, 127, 127, 0.8);
+}
+
+/* 彻底隐藏原生滚动条（含深色主题下的 10px 规则） */
+#editor-container .cm-scroller::-webkit-scrollbar,
+#editor .cm-scroller::-webkit-scrollbar,
+#preview-container::-webkit-scrollbar {
+    width: 0 !important;
+    height: 0 !important;
+    display: none !important;
+    background: transparent !important;
+}
+#editor-container .cm-scroller::-webkit-scrollbar-thumb,
+#editor .cm-scroller::-webkit-scrollbar-thumb,
+#preview-container::-webkit-scrollbar-thumb {
+    display: none !important;
+}
+#editor-container .cm-scroller,
+#editor .cm-scroller,
+#preview-container {
+    scrollbar-width: none !important;
+}
+
+/* 状态栏必须单行 */
+#statusbar {
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    flex-wrap: nowrap !important;
+}
+#statusbar > span,
+#statusbar > div,
+#statusbar #export-progress,
+#statusbar #export-progress .ep-label {
+    white-space: nowrap !important;
+}
+#statusbar #status-text {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
