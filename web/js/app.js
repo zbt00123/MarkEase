@@ -978,7 +978,7 @@ window.MKSetPdfMode = function (enable) {
                 'html.mk-pdf-mode #preview { width: 554px !important;',
                 '  max-width: 554px !important; margin: 0 !important;',
                 '  padding: 0 !important; box-sizing: border-box !important;',
-                '  zoom: 0.75 !important; background: #fff !important; }',
+                '  background: #fff !important; }',
                 'html.mk-pdf-mode body, html.mk-pdf-mode #app {',
                 '  width: 554px !important; background: #fff !important;',
                 '  color: #000 !important; overflow: visible !important;',
