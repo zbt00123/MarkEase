@@ -23,6 +23,9 @@
 
         img.dataset.mefFallback = '1';
         img.dataset.mefOriginal = src;
+        if (img.title && !img.dataset.mefTitle) {
+            img.dataset.mefTitle = img.title;
+        }
 
         img.src = FALLBACK_SVG;
 
@@ -77,9 +80,24 @@
         _markFailed(img);
     }
 
+    function _onImgLoad(e) {
+        const img = e.target;
+        if (!img || img.tagName !== 'IMG') return;
+        if (img.src && img.src.startsWith('data:image/svg+xml')) return;
+        if (img.dataset.mefFallback === '1') {
+            // 重试成功：恢复原始 title，并允许下次失败继续走提醒流程
+            if (img.dataset.mefTitle) {
+                img.title = img.dataset.mefTitle;
+            }
+            delete img.dataset.mefFallback;
+            delete img.dataset.mefRetryCount;
+        }
+    }
+
     function _setup() {
         // 捕获阶段监听所有 img 的 error 事件
         document.addEventListener('error', _onImgError, true);
+        document.addEventListener('load', _onImgLoad, true);
         // ★ 不再使用 setInterval 定时重试
     }
 

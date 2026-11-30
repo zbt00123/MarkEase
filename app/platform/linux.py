@@ -494,15 +494,15 @@ class LinuxPlatform(PlatformBase):
                 except Exception:
                     pass
 
-                # 与 Windows PrintToPdfAsync 默认一致：Letter + 0.4 inch
+                # A4 + Word 默认页边距（上下 2.54cm、左右 3.17cm）
                 paper = Gtk.PaperSize.new_custom(
-                    'na_letter', 'Letter', 612, 792, Gtk.Unit.POINTS)
+                    'iso_a4_markease', 'A4', 595, 842, Gtk.Unit.POINTS)
                 setup = Gtk.PageSetup()
                 setup.set_paper_size(paper)
-                setup.set_top_margin(0.4, Gtk.Unit.INCH)
-                setup.set_bottom_margin(0.4, Gtk.Unit.INCH)
-                setup.set_left_margin(0.4, Gtk.Unit.INCH)
-                setup.set_right_margin(0.4, Gtk.Unit.INCH)
+                setup.set_top_margin(2.54, Gtk.Unit.CM)
+                setup.set_bottom_margin(2.54, Gtk.Unit.CM)
+                setup.set_left_margin(3.17, Gtk.Unit.CM)
+                setup.set_right_margin(3.17, Gtk.Unit.CM)
                 try:
                     op.set_page_setup(setup)
                 except Exception:

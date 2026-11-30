@@ -120,33 +120,54 @@ def _proxy_download(url):
     # 用 URL 的域名作为 Referer（很多图床 / CDN 用 Referer 防盗链）
     referer = f'{parsed.scheme}://{parsed.netloc}/'
 
-    req = urllib.request.Request(url, headers={
-        'User-Agent': _PROXY_UA,
-        'Referer': referer,
-        'Accept': _PROXY_ACCEPT,
-        'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
-        'Accept-Encoding': 'identity',
-    })
+    def _build(ref):
+        headers = {
+            'User-Agent': _PROXY_UA,
+            'Accept': _PROXY_ACCEPT,
+            'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
+            'Accept-Encoding': 'identity',
+        }
+        if ref:
+            headers['Referer'] = ref
+        return urllib.request.Request(url, headers=headers)
 
-    # 显式禁用系统代理，避免 VPN 干扰；CA 使用 certifi（macOS 必需）
+    host = (parsed.netloc or '').lower()
+    site_referer = None
+    if 'bilibili.com' in host or 'hdslb.com' in host:
+        site_referer = 'https://www.bilibili.com/'
+
+    # 依次尝试：站点 Referer → 域名 Referer → 不带 Referer
+    attempts = []
+    if site_referer:
+        attempts.append(site_referer)
+    attempts.append(referer)
+    attempts.append(None)
+
     from app import net_utils
-    with net_utils.build_opener().open(req, timeout=_PROXY_TIMEOUT) as resp:
-        # 分块读取，限制最大字节数
-        chunks = []
-        total = 0
-        while True:
-            chunk = resp.read(65536)
-            if not chunk:
-                break
-            total += len(chunk)
-            if total > _PROXY_MAX_BYTES:
-                raise ValueError(
-                    'image too large (>{:.0f}MB)'.format(
-                        _PROXY_MAX_BYTES / 1024 / 1024))
-            chunks.append(chunk)
-        data = b''.join(chunks)
-        ct = resp.headers.get('Content-Type', 'image/png')
-        return data, ct
+    last_error = None
+    for ref in attempts:
+        try:
+            with net_utils.build_opener().open(
+                    _build(ref), timeout=_PROXY_TIMEOUT) as resp:
+                chunks = []
+                total = 0
+                while True:
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > _PROXY_MAX_BYTES:
+                        raise ValueError(
+                            'image too large (>{:.0f}MB)'.format(
+                                _PROXY_MAX_BYTES / 1024 / 1024))
+                    chunks.append(chunk)
+                data = b''.join(chunks)
+                ct = resp.headers.get('Content-Type', 'image/png')
+                return data, ct
+        except Exception as e:
+            last_error = e
+            continue
+    raise last_error if last_error is not None else RuntimeError('proxy failed')
 
 
 class AssetServer:

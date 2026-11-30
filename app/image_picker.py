@@ -257,7 +257,7 @@ class ImagePickerApi:
             return {'ok': False, 'error': str(e)}
 
     # ---------- 本地图片：统一入口 ----------
-    def select_local_image(self, path, action='probe'):
+    def select_local_image(self, path, action='probe', title=''):
         """
         action:
             'probe'     —— 默认。检查冲突；无冲突直接确认；有冲突返回冲突信息
@@ -283,7 +283,7 @@ class ImagePickerApi:
         if not self._doc_path:
             md_path = os.path.abspath(path).replace('\\', '/')
             alt = os.path.splitext(os.path.basename(path))[0]
-            return self._confirm_pick(md_path, alt, unsaved=True)
+            return self._confirm_pick(md_path, alt, unsaved=True, title=title)
 
         doc_dir = os.path.dirname(os.path.abspath(self._doc_path))
         assets_dir = os.path.join(doc_dir, 'assets')
@@ -306,7 +306,7 @@ class ImagePickerApi:
                 if os.path.samefile(path, target):
                     md_path = os.path.relpath(target, doc_dir).replace('\\', '/')
                     alt = os.path.splitext(os.path.basename(path))[0]
-                    return self._confirm_pick(md_path, alt, unsaved=False)
+                    return self._confirm_pick(md_path, alt, unsaved=False, title=title)
             except Exception:
                 pass
 
@@ -319,7 +319,7 @@ class ImagePickerApi:
                     return {'ok': False, 'error': str(e)}
                 md_path = os.path.relpath(target, doc_dir).replace('\\', '/')
                 alt = os.path.splitext(os.path.basename(path))[0]
-                return self._confirm_pick(md_path, alt, unsaved=False)
+                return self._confirm_pick(md_path, alt, unsaved=False, title=title)
 
             # 冲突
             try:
@@ -356,7 +356,7 @@ class ImagePickerApi:
                 md_path = os.path.relpath(new_target, doc_dir).replace('\\', '/')
 
             alt = os.path.splitext(os.path.basename(path))[0]
-            return self._confirm_pick(md_path, alt, unsaved=False)
+            return self._confirm_pick(md_path, alt, unsaved=False, title=title)
         except Exception as e:
             return {'ok': False, 'error': str(e)}
 
@@ -407,7 +407,8 @@ class ImagePickerApi:
         return {'ok': True, 'unsaved': unsaved}
 
     # ---------- 结果回传 ----------
-    def _confirm_pick(self, md_path, alt_text='', unsaved=False):
+    def _confirm_pick(self, md_path, alt_text='', unsaved=False,
+                      title=''):
         md_path = (md_path or '').strip()
         if not md_path:
             return {'ok': False, 'error': '空路径'}
@@ -415,7 +416,8 @@ class ImagePickerApi:
         src = md_path
         if re.search(r'[\s()<>]', src) and not src.startswith('<'):
             src = '<' + src + '>'
-        md = f'![{alt_text or ""}]({src})'
+        title = (title or '').strip().replace('"', '').replace('\n', ' ')[:120]
+        md = f'![{alt_text or ""}]({src}{(" \"%s\"" % title) if title else ""})'
 
         if self._main_api is not None and getattr(self._main_api, '_window', None) is not None:
             try:

@@ -1263,6 +1263,17 @@ function applyZoomValue(pct) {
     const scale = pct / 100;
     if (mainEl) mainEl.style.zoom = String(scale);
     if (tocEl) tocEl.style.zoom = String(1 / scale);
+    // ★ WKWebView 在小比例 CSS zoom 下会让 CodeMirror 的滚动高度失真，
+    //   底部出现空白/裁断。缩放后强制重新测量一次。
+    setTimeout(() => {
+        try {
+            if (editorView) {
+                editorView.requestMeasure();
+                editorView.dispatch({});
+            }
+            window.dispatchEvent(new Event('resize'));
+        } catch (e) { /* ignore */ }
+    }, 60);
 }
 
 function initZoomBar() {

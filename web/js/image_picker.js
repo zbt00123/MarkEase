@@ -40,6 +40,7 @@
     const sortSelect = document.getElementById('sort-select');
     const btnLocalCancel = document.getElementById('btn-local-cancel');
     const btnLocalConfirm = document.getElementById('btn-local-confirm');
+    const localTitle = document.getElementById('local-title');
     const localSelected = document.getElementById('local-selected');
 
     const remoteUrl = document.getElementById('remote-url');
@@ -495,7 +496,7 @@
         if (!nav.selected || nav.selected.isFolder) return;
         btnLocalConfirm.disabled = true;
         try {
-            const r = await api.select_local_image(nav.selected.path, 'probe');
+            const r = await api.select_local_image(nav.selected.path, 'probe', localTitle ? localTitle.value : '');
             console.log('[image_picker] probe result:', r);
             if (r && r.conflict) {
                 showConflictModal(r);
@@ -541,7 +542,7 @@
         conflictKeepBoth.disabled = true;
         conflictReplace.disabled = true;
         try {
-            const r = await api.select_local_image(src, action);
+            const r = await api.select_local_image(src, action, localTitle ? localTitle.value : '');
             console.log('[image_picker] resolve result:', r);
             if (r && r.ok) {
                 hideConflictModal();

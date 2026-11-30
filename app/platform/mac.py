@@ -522,10 +522,12 @@ class MacPlatform(PlatformBase):
         """把 createPDF 的长页按 Letter 尺寸切片，尽量避开文字行。"""
         import pymupdf
 
-        page_w, page_h = 612.0, 792.0
-        margin = 28.8
-        content_w = page_w - margin * 2
-        content_h = page_h - margin * 2
+        # A4（595.28 x 841.89 pt）+ Word 默认页边距：
+        # 上下 2.54cm = 72pt，左右 3.17cm ≈ 89.86pt
+        page_w, page_h = 595.28, 841.89
+        margin_x, margin_y = 89.86, 72.0
+        content_w = page_w - margin_x * 2
+        content_h = page_h - margin_y * 2
 
         src = pymupdf.open(source_path)
         out = pymupdf.open()
@@ -587,8 +589,8 @@ class MacPlatform(PlatformBase):
                     dest_h = slice_h * scale
                     page = out.new_page(width=page_w, height=page_h)
                     dest = pymupdf.Rect(
-                        margin, margin, margin + content_w,
-                        margin + min(dest_h, content_h))
+                        margin_x, margin_y, margin_x + content_w,
+                        margin_y + min(dest_h, content_h))
                     clip = pymupdf.Rect(0, y, width, target)
                     page.show_pdf_page(dest, src, src_page.number, clip=clip)
                     y = target
