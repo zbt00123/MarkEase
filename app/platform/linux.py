@@ -480,8 +480,10 @@ class LinuxPlatform(PlatformBase):
             return False
 
     def export_pdf(self, window, pdf_path):
-        # 先用 WebKit 长页打印（页边距完全可控），Chrome 仅作兜底
-        use_chrome = os.environ.get('MK_PDF_USE_CHROME') == '1'
+        # 首选本机 Chrome/Chromium 无头打印，失败再走 WebKit
+        if self._export_pdf_chrome(window, pdf_path):
+            self._normalize_pdf_layout(pdf_path)
+            return {'ok': True}
 
         try:
             Gtk, GLib, webkit = self._gtk_modules()
@@ -505,22 +507,16 @@ class LinuxPlatform(PlatformBase):
                 except Exception:
                     pass
 
-                # A4 + Word 默认页边距（上下 2.54cm、左右 3.17cm）
-                # 用标准 PWG 名称 iso_a4，Print to File 才能识别
-                try:
-                    paper = Gtk.PaperSize.new_custom(
-                        'iso_a4', 'A4', 210, 297, Gtk.Unit.MM)
-                except Exception as e:
-                    print(f'[MarkEase][linux] paper setup failed: {e}')
-                    paper = Gtk.PaperSize.new_custom(
-                        'na_letter', 'Letter', 612, 792, Gtk.Unit.POINTS)
+                # WebKit 兜底路径：Letter + 0.4in（与 CI 环境兼容），
+                # 导出后再统一重排成 A4 + Word 边距。
+                paper = Gtk.PaperSize.new_custom(
+                    'na_letter', 'Letter', 612, 792, Gtk.Unit.POINTS)
                 setup = Gtk.PageSetup()
                 setup.set_paper_size(paper)
-                # GTK 没有 Gtk.Unit.CM（曾因此抛异常 → 边距退回默认值），用毫米
-                setup.set_top_margin(25.4, Gtk.Unit.MM)
-                setup.set_bottom_margin(25.4, Gtk.Unit.MM)
-                setup.set_left_margin(31.7, Gtk.Unit.MM)
-                setup.set_right_margin(31.7, Gtk.Unit.MM)
+                setup.set_top_margin(0.4, Gtk.Unit.INCH)
+                setup.set_bottom_margin(0.4, Gtk.Unit.INCH)
+                setup.set_left_margin(0.4, Gtk.Unit.INCH)
+                setup.set_right_margin(0.4, Gtk.Unit.INCH)
                 try:
                     op.set_page_setup(setup)
                 except Exception:
@@ -537,9 +533,7 @@ class LinuxPlatform(PlatformBase):
                     settings.set_printer('Print to File')
                 except Exception:
                     pass
-                # 不再往 PrintSettings 里塞纸张：CI 的 “Print to File”
-                # 在无打印机环境下会因此报 Printer not found (500)。
-                # 纸张/边距统一由 PageSetup 提供。
+                # 纸张/边距由 PageSetup 提供
                 settings.set('output-file-format', 'pdf')
                 settings.set('output-uri', 'file://' + quote(pdf_path))
                 op.set_print_settings(settings)
@@ -587,11 +581,12 @@ class LinuxPlatform(PlatformBase):
             return {'ok': False, 'error': f'GTK 主线程调度失败: {e}'}
 
         if not done.wait(180):
-            if use_chrome or self._export_pdf_chrome(window, pdf_path):
+            if self._export_pdf_chrome(window, pdf_path):
+                self._normalize_pdf_layout(pdf_path)
                 return {'ok': True}
             return {'ok': False, 'error': '导出 PDF 超时（180 秒）'}
 
-        if holder.get('error') is not None:
+        if holder.get('error') is not None and not os.path.exists(pdf_path):
             return {'ok': False, 'error': str(holder['error'])}
         if not os.path.exists(pdf_path):
             return {'ok': False, 'error': '未生成 PDF 文件'}
@@ -601,6 +596,7 @@ class LinuxPlatform(PlatformBase):
                     return {'ok': False, 'error': 'WebKit2 未输出有效 PDF'}
         except Exception as e:
             return {'ok': False, 'error': str(e)}
+        self._normalize_pdf_layout(pdf_path)
         return {'ok': True}
 
     def _slice_long_pdf(self, pdf_path):
