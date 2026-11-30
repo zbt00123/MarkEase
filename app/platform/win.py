@@ -582,7 +582,7 @@ class WindowsPlatform(PlatformBase):
                 try:
                     env = core.Environment
                     settings = env.CreatePrintSettings()
-                    settings.ShouldPrintBackgrounds = True
+                    settings.ShouldPrintBackgrounds = False
                     settings.ShouldPrintHeaderAndFooter = False
                     # A4 + Word 默认页边距（英寸）
                     settings.PageWidth = 8.27

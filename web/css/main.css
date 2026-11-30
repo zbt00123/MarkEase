@@ -2280,3 +2280,42 @@ body.pdf-mode .mk-zoom-host > #preview-container {
     width: 100% !important;
     height: 100% !important;
 }
+
+
+/* 导出时缩放壳必须还原成普通块：壳是 flex/overflow:hidden 且高度依赖 flex，
+   在 print / pdf-mode 的 display:block 布局下高度会变成 0，导致整页空白。 */
+@media print {
+    .mk-zoom-host {
+        display: block !important;
+        height: auto !important;
+        overflow: visible !important;
+        flex: initial !important;
+        position: static !important;
+    }
+    .mk-zoom-host > * {
+        position: static !important;
+        width: auto !important;
+        height: auto !important;
+        transform: none !important;
+    }
+    .mk-host-editor-container,
+    .mk-zoom-host > #editor-container { display: none !important; }
+    .mk-vscroll { display: none !important; }
+}
+
+body.pdf-mode .mk-zoom-host {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    flex: initial !important;
+    position: static !important;
+}
+body.pdf-mode .mk-zoom-host > * {
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    transform: none !important;
+}
+body.pdf-mode .mk-host-editor-container,
+body.pdf-mode .mk-zoom-host > #editor-container { display: none !important; }
+body.pdf-mode .mk-vscroll { display: none !important; }

@@ -486,6 +486,7 @@ async function startMarkEase() {
 
         await loadSettings(settings);
         initZoomHosts();
+    initOverlayScrollbars();
     initZoomBar();
 
         await openStartupFileIfAny();
@@ -1286,6 +1287,108 @@ function onLanguageChanged() {
 }
 
 // ---------------- 缩放 ----------------
+function initOverlayScrollbars() {
+    const pairs = [
+        ['editor-container', () => {
+            const pane = document.getElementById('editor-container');
+            return pane ? pane.querySelector('.cm-scroller') : null;
+        }],
+        ['preview-container', () => document.getElementById('preview-container')],
+    ];
+    pairs.forEach(([id, getScroller]) => {
+        const pane = document.getElementById(id);
+        if (!pane) return;
+        const host = pane.parentElement;
+        if (!host || !host.classList.contains('mk-zoom-host')) return;
+        const scroller = getScroller();
+        if (!scroller) return;
+        if (host.querySelector('.mk-vscroll')) return;
+
+        const track = document.createElement('div');
+        track.className = 'mk-vscroll mk-vscroll-' + id;
+        const thumb = document.createElement('div');
+        thumb.className = 'mk-vscroll-thumb';
+        track.appendChild(thumb);
+        host.appendChild(track);
+
+        const update = () => {
+            const ch = scroller.clientHeight || 1;
+            const sh = scroller.scrollHeight || 1;
+            const trackH = track.clientHeight || 1;
+            const ratio = Math.min(1, ch / sh);
+            const th = Math.max(24, Math.round(trackH * ratio));
+            thumb.style.height = th + 'px';
+            const max = Math.max(0, trackH - th);
+            const p = sh > ch ? scroller.scrollTop / (sh - ch) : 0;
+            thumb.style.transform = 'translateY(' + Math.round(max * p) + 'px)';
+        };
+
+        scroller.addEventListener('scroll', update, { passive: true });
+        if (window.ResizeObserver) {
+            try {
+                new ResizeObserver(update).observe(scroller);
+                new ResizeObserver(update).observe(host);
+            } catch (e) { /* ignore */ }
+        }
+        window.addEventListener('resize', update);
+
+        // 拖动滑块
+        let dragging = false;
+        let startY = 0;
+        let startTop = 0;
+        track.addEventListener('pointerdown', (e) => {
+            const rect = track.getBoundingClientRect();
+            const thumbRect = thumb.getBoundingClientRect();
+            if (e.target === thumb) {
+                dragging = true;
+                startY = e.clientY;
+                startTop = scroller.scrollTop;
+                track.classList.add('dragging');
+                track.setPointerCapture(e.pointerId);
+                e.preventDefault();
+            } else {
+                const p = (e.clientY - rect.top) / rect.height;
+                scroller.scrollTop = p * (scroller.scrollHeight - scroller.clientHeight);
+            }
+        });
+        track.addEventListener('pointermove', (e) => {
+            if (!dragging) return;
+            const ch = scroller.clientHeight || 1;
+            const sh = scroller.scrollHeight || 1;
+            const trackH = track.clientHeight || 1;
+            const th = thumb.getBoundingClientRect().height;
+            const max = Math.max(1, trackH - th);
+            const dy = e.clientY - startY;
+            const delta = (dy / max) * (sh - ch);
+            scroller.scrollTop = startTop + delta;
+        });
+        const stop = () => {
+            dragging = false;
+            track.classList.remove('dragging');
+        };
+        track.addEventListener('pointerup', stop);
+        track.addEventListener('pointercancel', stop);
+
+        // 内容变化时更新（CodeMirror 会不断重排）
+        if (window.MutationObserver) {
+            try {
+                new MutationObserver(update).observe(scroller, {
+                    childList: true, subtree: true, characterData: true,
+                });
+            } catch (e) { /* ignore */ }
+        }
+        if (!window.__mkScrollbarUpdaters) window.__mkScrollbarUpdaters = [];
+        window.__mkScrollbarUpdaters.push(update);
+        update();
+    });
+}
+
+function updateOverlayScrollbars() {
+    (window.__mkScrollbarUpdaters || []).forEach((fn) => {
+        try { fn(); } catch (e) { /* ignore */ }
+    });
+}
+
 function initZoomHosts() {
     // 给编辑区/预览区各包一层尺寸固定的壳：
     // 缩放只作用于面板本身，壳的宽高始终跟随窗口，不影响状态栏/目录/分栏宽度。
@@ -1334,6 +1437,7 @@ function applyZoomValue(pct) {
         tocEl.style.transform = '';
         tocEl.style.zoom = '';
     }
+    updateOverlayScrollbars();
 }
 
 function initZoomBar() {
