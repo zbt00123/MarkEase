@@ -750,13 +750,14 @@ body.dark .markdown-body {
 /* ============================================================
    PDF 导出（@media print）
    ============================================================ */
-@media print {
-    @page {
-        size: A4;
-        /* Word A4 默认页边距：上下 2.54cm，左右 3.17cm */
-        margin: 2.54cm 3.17cm;
-    }
+/* ★ @page 必须放在顶层：Chrome 的 --print-to-pdf 只认顶层 @page，
+   放进 @media print 里会被忽略（表现为输出 Letter + 默认边距）。 */
+@page {
+    size: A4;
+    margin: 2.54cm 3.17cm;
+}
 
+@media print {
     #menubar,
     #toolbar,
     #statusbar,
