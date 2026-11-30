@@ -432,6 +432,7 @@ async function startMarkEase() {
         }
         window.__mkInitStage = 'settings';
         currentLangChoice = settings.language || 'system';
+        window.__mkLangChoice = currentLangChoice;
         try {
             localStorage.setItem('markease_language', currentLangChoice);
         } catch (e) { /* ignore */ }
@@ -730,9 +731,8 @@ function initEditor() {
         if (update.docChanged || update.selectionSet || update.focusChanged) {
             if (window.Toolbar) window.Toolbar.refresh();
         }
-        if (update.docChanged && window.FindBar && window.FindBar.isOpen()) {
-            window.FindBar.refresh();
-        }
+        // ★ 编辑文档时不自动重跑查找：否则每次输入都会把光标拽到匹配处。
+        //   查找只在用户操作查找栏时触发（输入框 / 上一个 / 下一个 / 回车）。
     });
 
     editorView = new EditorView({
@@ -1178,6 +1178,7 @@ function onAbout() {
 async function onSetLanguage(lang) {
     const previousLang = currentLangChoice;
     currentLangChoice = lang || 'system';
+    window.__mkLangChoice = currentLangChoice;
     try {
         localStorage.setItem('markease_language', currentLangChoice);
     } catch (e) { /* ignore */ }
@@ -1287,18 +1288,19 @@ function onLanguageChanged() {
 function applyZoomValue(pct) {
     zoomLevel = pct;
     const scale = pct / 100;
-    // 只缩放编辑区 / 预览区（#main 的子项），菜单、工具栏、目录、状态栏保持不变。
-    // 不用平台原生缩放：那是整页缩放，会把主窗口所有部件一起放大。
-    if (mainEl) {
-        mainEl.style.zoom = String(scale);
-        // ★ CSS zoom < 1 时布局高度仍是 100%，缩放后只剩一小条，
-        //   WKWebView 上表现为只显示顶部几行。补偿高度让它仍占满窗口。
-        if (scale < 1) {
-            mainEl.style.height = (100 / scale) + '%';
-        } else {
-            mainEl.style.height = '';
-        }
-    }
+
+    // 只缩放编辑区 / 预览区两个面板，菜单、工具栏、目录、状态栏保持原样。
+    const panes = [
+        document.getElementById('editor-container'),
+        document.getElementById('preview-container'),
+    ];
+    panes.forEach((el) => {
+        if (!el) return;
+        el.style.zoom = String(scale);
+        // CSS zoom < 1 时布局高度仍是 100%，缩放后只剩一小条；
+        // 补偿高度让面板缩放后仍占满窗口（WKWebView 的关键修复）。
+        el.style.height = scale < 1 ? (100 / scale) + '%' : '';
+    });
     if (tocEl) tocEl.style.zoom = String(1 / scale);
 }
 
@@ -1432,12 +1434,7 @@ function updatePreview() {
         previewContainer.scrollTop = savedScrollTop;
     }
 
-    // ★ v2.1.6：重新渲染后恢复查找高亮（可能在预览编辑提交后触发）
-    if (window.FindBar && typeof window.FindBar.isOpen === 'function' &&
-        window.FindBar.isOpen() &&
-        typeof window.FindBar.refreshAfterRender === 'function') {
-        window.FindBar.refreshAfterRender();
-    }
+    // ★ 预览重渲染后不再自动重跑查找（同样会拽光标）；高亮由用户手动刷新
 }
 
 function updateStats() {

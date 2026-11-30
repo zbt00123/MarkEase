@@ -134,6 +134,8 @@
             const raw = localStorage.getItem('markease_language');
             if (raw) return raw;
         } catch (e) { /* ignore */ }
+        // private_mode 下 localStorage 重启即空，回退到应用当前选择
+        if (window.__mkLangChoice) return window.__mkLangChoice;
         return 'system';
     }
 

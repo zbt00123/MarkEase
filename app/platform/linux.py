@@ -480,9 +480,8 @@ class LinuxPlatform(PlatformBase):
             return False
 
     def export_pdf(self, window, pdf_path):
-        # 首选：本机 Chrome/Chromium 无头打印（分页/打印样式最稳定）
-        if self._export_pdf_chrome(window, pdf_path):
-            return {'ok': True}
+        # 先用 WebKit 长页打印（页边距完全可控），Chrome 仅作兜底
+        use_chrome = os.environ.get('MK_PDF_USE_CHROME') == '1'
 
         try:
             Gtk, GLib, webkit = self._gtk_modules()
@@ -506,15 +505,16 @@ class LinuxPlatform(PlatformBase):
                 except Exception:
                     pass
 
-                # A4 + Word 默认页边距（上下 2.54cm、左右 3.17cm）
+                # 长卷打印：宽度 = A4 内容宽（595.28 - 2*89.86 ≈ 415.56pt），
+                # 高度给足，边距 0；导出后再按 A4 + Word 边距切片。
                 paper = Gtk.PaperSize.new_custom(
-                    'iso_a4_markease', 'A4', 595, 842, Gtk.Unit.POINTS)
+                    'mk_roll', 'MarkEase Roll', 415.56, 20000, Gtk.Unit.POINTS)
                 setup = Gtk.PageSetup()
                 setup.set_paper_size(paper)
-                setup.set_top_margin(2.54, Gtk.Unit.CM)
-                setup.set_bottom_margin(2.54, Gtk.Unit.CM)
-                setup.set_left_margin(3.17, Gtk.Unit.CM)
-                setup.set_right_margin(3.17, Gtk.Unit.CM)
+                setup.set_top_margin(0, Gtk.Unit.POINTS)
+                setup.set_bottom_margin(0, Gtk.Unit.POINTS)
+                setup.set_left_margin(0, Gtk.Unit.POINTS)
+                setup.set_right_margin(0, Gtk.Unit.POINTS)
                 try:
                     op.set_page_setup(setup)
                 except Exception:
@@ -535,10 +535,10 @@ class LinuxPlatform(PlatformBase):
                 #   只设 PageSetup 不生效（这就是之前边距仍为默认值的原因）。
                 try:
                     settings.set_paper_size(paper)
-                    settings.set_top_margin(2.54, Gtk.Unit.CM)
-                    settings.set_bottom_margin(2.54, Gtk.Unit.CM)
-                    settings.set_left_margin(3.17, Gtk.Unit.CM)
-                    settings.set_right_margin(3.17, Gtk.Unit.CM)
+                    settings.set_top_margin(0, Gtk.Unit.POINTS)
+                    settings.set_bottom_margin(0, Gtk.Unit.POINTS)
+                    settings.set_left_margin(0, Gtk.Unit.POINTS)
+                    settings.set_right_margin(0, Gtk.Unit.POINTS)
                 except Exception as e:
                     print(f'[MarkEase][linux] print margins on settings failed: {e}')
                 settings.set('output-file-format', 'pdf')
@@ -588,6 +588,8 @@ class LinuxPlatform(PlatformBase):
             return {'ok': False, 'error': f'GTK 主线程调度失败: {e}'}
 
         if not done.wait(180):
+            if use_chrome or self._export_pdf_chrome(window, pdf_path):
+                return {'ok': True}
             return {'ok': False, 'error': '导出 PDF 超时（180 秒）'}
 
         if holder.get('error') is not None:
@@ -600,7 +602,53 @@ class LinuxPlatform(PlatformBase):
                     return {'ok': False, 'error': 'WebKit2 未输出有效 PDF'}
         except Exception as e:
             return {'ok': False, 'error': str(e)}
+        self._slice_long_pdf(pdf_path)
         return {'ok': True}
+
+    def _slice_long_pdf(self, pdf_path):
+        """把长卷 PDF 按 A4 + Word 默认边距切片。"""
+        try:
+            import pymupdf
+        except Exception as e:
+            print(f'[MarkEase][linux] pymupdf unavailable: {e}')
+            return
+        page_w, page_h = 595.28, 841.89
+        margin_x, margin_y = 89.86, 72.0
+        content_w = page_w - margin_x * 2
+        content_h = page_h - margin_y * 2
+        try:
+            doc = pymupdf.open(pdf_path)
+        except Exception as e:
+            print(f'[MarkEase][linux] slice open failed: {e}')
+            return
+        try:
+            if doc.page_count == 0:
+                return
+            first = doc[0].rect
+            if abs(first.width - content_w) > 3:
+                # 打印引擎没按长卷纸出图，保持原样（交给 Chrome/兜底）
+                return
+            out = pymupdf.open()
+            tmp = pdf_path + '.tmp'
+            for src in doc:
+                h = src.rect.height
+                y = 0.0
+                while y < h - 1:
+                    clip = pymupdf.Rect(0, y, content_w, min(y + content_h, h))
+                    page = out.new_page(width=page_w, height=page_h)
+                    page.show_pdf_page(
+                        pymupdf.Rect(margin_x, margin_y,
+                                     margin_x + content_w,
+                                     margin_y + clip.height),
+                        doc, src.number, clip=clip)
+                    y += content_h
+            out.save(tmp, garbage=3, deflate=True)
+            out.close()
+            doc.close()
+            os.replace(tmp, pdf_path)
+            print('[MarkEase][linux] pdf sliced to A4 + Word margins')
+        except Exception as e:
+            print(f'[MarkEase][linux] slice failed: {e}')
 
     @staticmethod
     def _pdf_content_bbox(page):
