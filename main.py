@@ -1200,6 +1200,18 @@ def _run_pdf_check(pdf_path):
         for info in page.get_image_info():
             if info.get('bbox'):
                 rects.append(pymupdf.Rect(info['bbox']))
+        # 代码块/表格背景等矢量的边界同样算内容（忽略铺满整页的底色）
+        try:
+            page_area = abs(page.rect.width * page.rect.height) or 1.0
+            for d in page.get_drawings():
+                r = d.get('rect')
+                if r is None:
+                    continue
+                if abs(r.width * r.height) > page_area * 0.9:
+                    continue
+                rects.append(pymupdf.Rect(r))
+        except Exception:
+            pass
         if not rects:
             result['error'] = 'no content on first page'
             print('[MarkEase][pdf-check] ' + _json.dumps(result, ensure_ascii=False))

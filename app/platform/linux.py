@@ -720,8 +720,8 @@ class LinuxPlatform(PlatformBase):
                 scale = min(cw / clip.width, ch / clip.height)
                 w = clip.width * scale
                 h = clip.height * scale
-                # 水平居中，垂直顶部对齐（垂直居中会让上下边距看起来过宽）
-                x = margin_x + (cw - w) / 2
+                # 左对齐 + 顶部对齐（居中会让每页左边距随内容宽度变化）
+                x = margin_x
                 y = margin_y
                 new = out.new_page(width=page_w, height=page_h)
                 new.show_pdf_page(
