@@ -2234,3 +2234,48 @@ body.pdf-mode #preview {
     padding: 0 !important;
     font-size: 12px !important;
 }
+
+
+/* 打印时所有容器背景强制白色（否则 WebView2 会把深色主题刷成黑底） */
+@media print {
+    html, body, #app, #main,
+    #editor-container, #preview-container,
+    #editor, #preview, .markdown-body,
+    .cm-editor, .cm-scroller, .cm-content {
+        background: #fff !important;
+        color: #000 !important;
+    }
+}
+
+/* 缩放容器：编辑/预览各自的外层壳，尺寸不随缩放变化 */
+.mk-zoom-host {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 100%;
+    overflow: hidden;
+    position: relative;
+}
+.mk-zoom-host > #editor-container,
+.mk-zoom-host > #preview-container {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+}
+
+/* 导出时缩放壳内也还原 */
+@media print {
+    .mk-zoom-host > #editor-container,
+    .mk-zoom-host > #preview-container {
+        transform: none !important;
+        width: 100% !important;
+        height: 100% !important;
+    }
+}
+body.pdf-mode .mk-zoom-host > #editor-container,
+body.pdf-mode .mk-zoom-host > #preview-container {
+    transform: none !important;
+    width: 100% !important;
+    height: 100% !important;
+}

@@ -482,7 +482,8 @@ class LinuxPlatform(PlatformBase):
     def export_pdf(self, window, pdf_path):
         # 首选本机 Chrome/Chromium 无头打印，失败再走 WebKit
         if self._export_pdf_chrome(window, pdf_path):
-            self._normalize_pdf_layout(pdf_path)
+            # Chrome 会遵守 CSS @page（A4 + 2.54/3.17cm），不要再缩放重排，
+            # 否则内容会整体缩小、每页底部空出一大块。
             return {'ok': True}
 
         try:

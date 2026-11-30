@@ -485,7 +485,8 @@ async function startMarkEase() {
         await flushEarlyErrors();
 
         await loadSettings(settings);
-        initZoomBar();
+        initZoomHosts();
+    initZoomBar();
 
         await openStartupFileIfAny();
         await restoreRecoveryStateIfAny();
@@ -1285,33 +1286,53 @@ function onLanguageChanged() {
 }
 
 // ---------------- 缩放 ----------------
+function initZoomHosts() {
+    // 给编辑区/预览区各包一层尺寸固定的壳：
+    // 缩放只作用于面板本身，壳的宽高始终跟随窗口，不影响状态栏/目录/分栏宽度。
+    ['editor-container', 'preview-container'].forEach((id) => {
+        const pane = document.getElementById(id);
+        if (!pane) return;
+        if (pane.parentElement &&
+            pane.parentElement.classList.contains('mk-zoom-host')) {
+            return;
+        }
+        const host = document.createElement('div');
+        host.className = 'mk-zoom-host';
+        pane.parentElement.insertBefore(host, pane);
+        host.appendChild(pane);
+        pane.style.position = 'absolute';
+        pane.style.left = '0';
+        pane.style.top = '0';
+        pane.style.width = '100%';
+        pane.style.height = '100%';
+    });
+}
+
 function applyZoomValue(pct) {
     zoomLevel = pct;
     const scale = pct / 100;
 
-    // 用 transform（而不是 zoom）实现缩放：
-    // - zoom 会改变布局，WKWebView 下会破坏 CodeMirror 的滚动高度与点击定位；
-    // - transform 只影响绘制，布局尺寸另外按 1/scale 放大补回来，
-    //   这样缩放后仍然铺满窗口，点击/滚动都能正确映射。
-    if (mainEl) {
+    ['editor-container', 'preview-container'].forEach((id) => {
+        const pane = document.getElementById(id);
+        if (!pane) return;
+        pane.style.transformOrigin = 'top left';
         if (scale === 1) {
-            mainEl.style.transform = '';
-            mainEl.style.transformOrigin = '';
-            mainEl.style.flex = '';
-            mainEl.style.width = '';
-            mainEl.style.height = '';
+            pane.style.transform = '';
+            pane.style.width = '100%';
+            pane.style.height = '100%';
         } else {
-            mainEl.style.transform = 'scale(' + scale + ')';
-            mainEl.style.transformOrigin = 'top left';
-            mainEl.style.flex = 'none';
-            mainEl.style.width = (100 / scale) + '%';
-            mainEl.style.height = (100 / scale) + '%';
+            pane.style.transform = 'scale(' + scale + ')';
+            // 布局尺寸按 1/scale 放大，缩放后正好铺满固定的壳；
+            // 滚动条属于面板内部，会跟着面板一起映射到壳的边缘。
+            pane.style.width = (100 / scale) + '%';
+            pane.style.height = (100 / scale) + '%';
         }
-    }
+    });
+
+    // 目录宽度与缩放无关
     if (tocEl) {
-        // 目录保持可读：反向缩放回来
-        tocEl.style.transform = scale === 1 ? '' : 'scale(' + (1 / scale) + ')';
-        tocEl.style.transformOrigin = 'top left';
+        tocEl.style.transform = '';
+        tocEl.style.zoom = '';
     }
 }
 
