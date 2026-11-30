@@ -1289,19 +1289,30 @@ function applyZoomValue(pct) {
     zoomLevel = pct;
     const scale = pct / 100;
 
-    // 只缩放编辑区 / 预览区两个面板，菜单、工具栏、目录、状态栏保持原样。
-    const panes = [
-        document.getElementById('editor-container'),
-        document.getElementById('preview-container'),
-    ];
-    panes.forEach((el) => {
-        if (!el) return;
-        el.style.zoom = String(scale);
-        // CSS zoom < 1 时布局高度仍是 100%，缩放后只剩一小条；
-        // 补偿高度让面板缩放后仍占满窗口（WKWebView 的关键修复）。
-        el.style.height = scale < 1 ? (100 / scale) + '%' : '';
-    });
-    if (tocEl) tocEl.style.zoom = String(1 / scale);
+    // 用 transform（而不是 zoom）实现缩放：
+    // - zoom 会改变布局，WKWebView 下会破坏 CodeMirror 的滚动高度与点击定位；
+    // - transform 只影响绘制，布局尺寸另外按 1/scale 放大补回来，
+    //   这样缩放后仍然铺满窗口，点击/滚动都能正确映射。
+    if (mainEl) {
+        if (scale === 1) {
+            mainEl.style.transform = '';
+            mainEl.style.transformOrigin = '';
+            mainEl.style.flex = '';
+            mainEl.style.width = '';
+            mainEl.style.height = '';
+        } else {
+            mainEl.style.transform = 'scale(' + scale + ')';
+            mainEl.style.transformOrigin = 'top left';
+            mainEl.style.flex = 'none';
+            mainEl.style.width = (100 / scale) + '%';
+            mainEl.style.height = (100 / scale) + '%';
+        }
+    }
+    if (tocEl) {
+        // 目录保持可读：反向缩放回来
+        tocEl.style.transform = scale === 1 ? '' : 'scale(' + (1 / scale) + ')';
+        tocEl.style.transformOrigin = 'top left';
+    }
 }
 
 function initZoomBar() {
