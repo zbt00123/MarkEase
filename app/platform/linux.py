@@ -683,8 +683,9 @@ class LinuxPlatform(PlatformBase):
                 scale = min(cw / clip.width, ch / clip.height)
                 w = clip.width * scale
                 h = clip.height * scale
+                # 水平居中，垂直顶部对齐（垂直居中会让上下边距看起来过宽）
                 x = margin_x + (cw - w) / 2
-                y = margin_y + (ch - h) / 2
+                y = margin_y
                 new = out.new_page(width=page_w, height=page_h)
                 new.show_pdf_page(
                     pymupdf.Rect(x, y, x + w, y + h), doc, src.number,

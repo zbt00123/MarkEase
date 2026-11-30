@@ -1274,39 +1274,13 @@ function onLanguageChanged() {
 }
 
 // ---------------- 缩放 ----------------
-function _applyCssZoom(scale) {
-    if (mainEl) mainEl.style.zoom = String(scale);
-    if (tocEl) tocEl.style.zoom = String(1 / scale);
-}
-
 function applyZoomValue(pct) {
     zoomLevel = pct;
     const scale = pct / 100;
-
-    // ★ 优先用平台原生缩放（WebView2 ZoomFactor / WKWebView pageZoom /
-    //   WebKitGTK zoom_level）。CSS zoom 在 WKWebView 下会让滚动高度失真，
-    //   小比例时只显示顶部几行；原生缩放没有这个问题。
-    let called = false;
-    try {
-        if (window.pywebview && window.pywebview.api &&
-            typeof window.pywebview.api.set_zoom === 'function') {
-            called = true;
-            window.pywebview.api.set_zoom(pct).then((r) => {
-                if (r && r.ok) {
-                    if (mainEl) {
-                        mainEl.style.zoom = '';
-                        mainEl.style.width = '';
-                        mainEl.style.height = '';
-                    }
-                    if (tocEl) tocEl.style.zoom = '';
-                } else {
-                    _applyCssZoom(scale);
-                }
-            }).catch(() => _applyCssZoom(scale));
-        }
-    } catch (e) { /* ignore */ }
-
-    if (!called) _applyCssZoom(scale);
+    // 只缩放编辑区 / 预览区（#main 的子项），菜单、工具栏、目录、状态栏保持不变。
+    // 不用平台原生缩放：那是整页缩放，会把主窗口所有部件一起放大。
+    if (mainEl) mainEl.style.zoom = String(scale);
+    if (tocEl) tocEl.style.zoom = String(1 / scale);
 }
 
 function initZoomBar() {
