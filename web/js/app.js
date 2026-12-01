@@ -466,6 +466,7 @@ async function startMarkEase() {
         window.__mkInitStage = 'toolbar';
         if (window.FindBar) window.FindBar.init(editorView);
         setupScrollSync();
+        setupSyncAnchorRefresh();
         setupPreviewEditing();
         setupPreviewCopy();
         setupTaskListClick();
@@ -1593,6 +1594,9 @@ function updatePreview() {
     annotatePreviewBlocks();
     rebuildToc();
     updateSyncAnchors();
+    // 图片/公式/字体可能在渲染后继续撑高内容，补两次
+    setTimeout(() => { try { updateSyncAnchors(); } catch (e) { } }, 120);
+    setTimeout(() => { try { updateSyncAnchors(); } catch (e) { } }, 400);
     updateActiveTocByScroll();
 
     // ★ v2.1.6：通知预览查找模块重建映射
@@ -2091,7 +2095,8 @@ function buildPreviewAnchors() {
 
         const top = _layoutTopInScroller(el, scroller);
         if (top == null) continue;
-        raw.push({ pos, top, el });
+        const lineNo = doc.lineAt(Math.min(pos, doc.length)).number;
+        raw.push({ pos, top, el, line: lineNo });
     }
 
     raw.sort((a, b) => a.pos - b.pos);
@@ -2117,19 +2122,22 @@ function updateSyncAnchors() {
 
 function _editorPosToPreviewTop(pos, anchors) {
     if (!anchors || anchors.length === 0) return null;
-    if (pos <= anchors[0].pos) return anchors[0].top;
+    const doc = editorView && editorView.state ? editorView.state.doc : null;
+    const line = doc ? doc.lineAt(Math.max(0, Math.min(doc.length, pos))).number : 0;
+    if (line <= anchors[0].line) return anchors[0].top;
     const last = anchors[anchors.length - 1];
-    if (pos >= last.pos) return last.top;
+    if (line >= last.line) return last.top;
 
     let lo = 0, hi = anchors.length - 1;
     while (lo + 1 < hi) {
         const mid = (lo + hi) >> 1;
-        if (anchors[mid].pos <= pos) lo = mid;
+        if (anchors[mid].line <= line) lo = mid;
         else hi = mid;
     }
     const a = anchors[lo], b = anchors[hi];
-    if (a.pos === b.pos) return a.top;
-    const t = (pos - a.pos) / (b.pos - a.pos);
+    if (a.line === b.line) return a.top;
+    // 按“行号”插值：行高比字符偏移更接近实际排版高度
+    const t = (line - a.line) / (b.line - a.line);
     return a.top + (b.top - a.top) * t;
 }
 
@@ -2148,7 +2156,10 @@ function _previewTopToEditorPos(top, anchors) {
     const a = anchors[lo], b = anchors[hi];
     if (a.top === b.top) return a.pos;
     const t = (top - a.top) / (b.top - a.top);
-    return a.pos + (b.pos - a.pos) * t;
+    const doc = editorView && editorView.state ? editorView.state.doc : null;
+    if (!doc) return a.pos;
+    const line = Math.round(a.line + (b.line - a.line) * t);
+    return doc.line(Math.max(1, Math.min(doc.lines, line))).from;
 }
 
 // ★ v2.1.6：供预览查找把视口位置换算成源码位置
@@ -2274,6 +2285,49 @@ function onPreviewScrollEvent() {
         updateActiveTocByScroll();
         _releaseScrollLockSoon('preview');
     });
+}
+
+function setupSyncAnchorRefresh() {
+    const schedule = () => {
+        if (window.__mkAnchorRefreshTimer) return;
+        window.__mkAnchorRefreshTimer = setTimeout(() => {
+            window.__mkAnchorRefreshTimer = null;
+            try { updateSyncAnchors(); } catch (e) { /* ignore */ }
+        }, 150);
+    };
+
+    // 预览里的图片/公式加载完成会改变高度 → 锚点必须重建
+    try {
+        document.addEventListener('load', (e) => {
+            const t = e.target;
+            if (t && t.tagName === 'IMG' && previewEl && previewEl.contains(t)) {
+                schedule();
+            }
+        }, true);
+    } catch (e) { /* ignore */ }
+
+    // 预览尺寸变化（窗口 resize、分屏、缩放后重排）
+    if (window.ResizeObserver && previewEl) {
+        try {
+            const ro = new ResizeObserver(schedule);
+            ro.observe(previewEl);
+            const scroller = previewEl.parentElement;
+            if (scroller) ro.observe(scroller);
+        } catch (e) { /* ignore */ }
+    }
+
+    window.__mkSyncDebug = () => ({
+        anchors: (_syncAnchors || []).length,
+        first: (_syncAnchors && _syncAnchors[0]) || null,
+        last: (_syncAnchors && _syncAnchors[_syncAnchors.length - 1]) || null,
+        editorScrollTop: (document.querySelector('#editor .cm-scroller') || {}).scrollTop,
+        previewScrollTop: (previewEl && previewEl.parentElement
+            ? previewEl.parentElement.scrollTop : null),
+    });
+
+    window.__mkRefreshSyncAnchors = () => {
+        try { updateSyncAnchors(); } catch (e) { /* ignore */ }
+    };
 }
 
 function setupScrollSync() {
@@ -6378,10 +6432,8 @@ async function loadSettings(preloaded) {
             settings = await window.pywebview.api.get_settings();
         }
         applyTheme(settings.theme || 'system');
-        const zp = parseInt(settings.zoom_percent, 10);
-        if (Number.isFinite(zp) && zp >= 10 && zp <= 500) {
-            zoomLevel = zp;
-        }
+        // 每次启动固定 100%（不恢复上次的缩放比例）
+        zoomLevel = 100;
     } catch (e) {
         console.warn('加载设置失败', e);
     }
