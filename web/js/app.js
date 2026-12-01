@@ -2266,9 +2266,22 @@ function _maybeRefreshAnchors() {
     }
 }
 
+let _freshAt = 0;
+
+// 取当前这一刻的布局锚点：不用缓存，避免缩放/换行/图片撑高后失效
+function _freshLadders() {
+    const now = Date.now();
+    if (now - _freshAt < 80) {
+        return { anchors: _syncAnchors, editor: _editorLadder };
+    }
+    _freshAt = now;
+    try { _syncAnchors = buildPreviewAnchors(); } catch (e) { /* ignore */ }
+    try { _editorLadder = buildEditorLadder(); } catch (e) { /* ignore */ }
+    return { anchors: _syncAnchors, editor: _editorLadder };
+}
+
 function syncEditorToPreview() {
     if (mode !== 'split' || !editorView || !previewEl) return;
-    _maybeRefreshAnchors();
     const editorScroller = document.querySelector('#editor .cm-scroller');
     const previewScroller = previewEl.parentElement;
     if (!editorScroller || !previewScroller) return;
@@ -2285,9 +2298,10 @@ function syncEditorToPreview() {
         return;
     }
 
-    const line = _ladderLineForTop(_editorLadder, editorScroller.scrollTop + 1);
+    const L = _freshLadders();
+    const line = _ladderLineForTop(L.editor, editorScroller.scrollTop + 1);
     if (line == null) return;
-    const targetTop = _ladderTopForLine(_syncAnchors, line);
+    const targetTop = _ladderTopForLine(L.anchors, line);
     if (targetTop == null) return;
 
     const clamped = Math.max(0, Math.min(previewMax, targetTop));
@@ -2297,7 +2311,6 @@ function syncEditorToPreview() {
 
 function syncPreviewToEditor() {
     if (mode !== 'split' || !editorView || !previewEl) return;
-    _maybeRefreshAnchors();
     const editorScroller = document.querySelector('#editor .cm-scroller');
     const previewScroller = previewEl.parentElement;
     if (!editorScroller || !previewScroller) return;
@@ -2314,9 +2327,10 @@ function syncPreviewToEditor() {
         return;
     }
 
-    const line = _ladderLineForTop(_syncAnchors, previewScroller.scrollTop + 1);
+    const L = _freshLadders();
+    const line = _ladderLineForTop(L.anchors, previewScroller.scrollTop + 1);
     if (line == null) return;
-    const targetTop = _ladderTopForLine(_editorLadder, line);
+    const targetTop = _ladderTopForLine(L.editor, line);
     if (targetTop == null) return;
 
     const clamped = Math.max(0, Math.min(editorMax, targetTop));
