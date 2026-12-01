@@ -1422,7 +1422,7 @@ function initZoomHosts() {
             return;
         }
         const host = document.createElement('div');
-        host.className = 'mk-zoom-host';
+        host.className = 'mk-zoom-host mk-host-' + id;
         pane.parentElement.insertBefore(host, pane);
         host.appendChild(pane);
         pane.style.position = 'absolute';
@@ -2182,10 +2182,12 @@ function syncEditorToPreview() {
     const editorMax = editorScroller.scrollHeight - editorScroller.clientHeight;
     const previewMax = previewScroller.scrollHeight - previewScroller.clientHeight;
 
+    // 顶部：两边都到顶
     if (editorScroller.scrollTop <= 1) {
         if (previewScroller.scrollTop > 0) previewScroller.scrollTop = 0;
         return;
     }
+    // 底部：两边都到底
     if (editorMax > 0 && editorScroller.scrollTop >= editorMax - 2) {
         if (previewMax > 0 && Math.abs(previewScroller.scrollTop - previewMax) > 1) {
             previewScroller.scrollTop = previewMax;
@@ -2193,15 +2195,20 @@ function syncEditorToPreview() {
         return;
     }
 
-    let block;
-    try { block = editorView.lineBlockAtHeight(editorScroller.scrollTop + 1); }
+    if (_syncAnchors.length === 0) return;
+
+    // 以编辑区可视区域“中点所在行”为基准，对齐到预览区中点
+    const refY = editorScroller.scrollTop + editorScroller.clientHeight / 2;
+    let block = null;
+    try { block = editorView.lineBlockAtHeight(refY); }
     catch (e) { return; }
     if (!block) return;
 
-    const targetTop = _editorPosToPreviewTop(block.from, _syncAnchors);
-    if (targetTop == null) return;
+    const targetMid = _editorPosToPreviewTop(block.from, _syncAnchors);
+    if (targetMid == null) return;
 
-    const clamped = Math.max(0, Math.min(previewMax, targetTop));
+    const target = targetMid - previewScroller.clientHeight / 2;
+    const clamped = Math.max(0, Math.min(previewMax, target));
     if (Math.abs(previewScroller.scrollTop - clamped) < 1) return;
     previewScroller.scrollTop = clamped;
 }
@@ -2226,20 +2233,24 @@ function syncPreviewToEditor() {
         return;
     }
 
-    const targetPos = _previewTopToEditorPos(previewScroller.scrollTop, _syncAnchors);
+    if (_syncAnchors.length === 0) return;
+
+    const refY = previewScroller.scrollTop + previewScroller.clientHeight / 2;
+    const targetPos = _previewTopToEditorPos(refY, _syncAnchors);
     if (targetPos == null) return;
 
-    let targetBlock;
+    let targetBlock = null;
     try {
         const doc = editorView.state.doc;
-        const lineInfo = doc.lineAt(targetPos);
+        const lineInfo = doc.lineAt(Math.max(0, Math.min(doc.length, targetPos)));
         targetBlock = editorView.lineBlockAt(lineInfo.from);
     } catch (e) { return; }
     if (!targetBlock) return;
 
-    const targetTop = Math.max(0, Math.min(editorMax, targetBlock.top));
-    if (Math.abs(editorScroller.scrollTop - targetTop) < 1) return;
-    editorScroller.scrollTop = targetTop;
+    const target = targetBlock.top - editorScroller.clientHeight / 2;
+    const clamped = Math.max(0, Math.min(editorMax, target));
+    if (Math.abs(editorScroller.scrollTop - clamped) < 1) return;
+    editorScroller.scrollTop = clamped;
 }
 
 function onEditorScrollEvent() {

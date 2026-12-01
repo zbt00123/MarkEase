@@ -2424,3 +2424,16 @@ body.dark #export-progress .ep-bar { background: rgba(255, 255, 255, 0.18); }
     overflow: hidden;
     text-overflow: ellipsis;
 }
+
+
+/* 单栏模式：隐藏另一栏的缩放壳，剩下的铺满 */
+#main[data-mode="edit"] .mk-host-preview-container,
+#main[data-mode="preview"] .mk-host-editor-container {
+    display: none !important;
+}
+#main[data-mode="edit"] .mk-host-editor-container,
+#main[data-mode="preview"] .mk-host-preview-container {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    max-width: none !important;
+}
