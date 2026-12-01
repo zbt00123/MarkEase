@@ -574,7 +574,11 @@
             if (container) {
                 var cRect = container.getBoundingClientRect();
                 var tRect = target.getBoundingClientRect();
-                var targetTop = tRect.top - cRect.top + container.scrollTop;
+                var layoutH = container.clientHeight || container.offsetHeight || 0;
+                var visualH = cRect.height || layoutH || 1;
+                var zoomScale = layoutH > 0 ? (layoutH / visualH) : 1;
+                var targetTop = (tRect.top - cRect.top) / zoomScale +
+                    container.scrollTop;
                 var desired = targetTop - container.clientHeight / 3;
                 container.scrollTop = Math.max(0, desired);
             }

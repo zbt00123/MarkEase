@@ -311,5 +311,6 @@
   "预览编辑位置越界，已放弃本次同步": "Preview edit position out of range; sync skipped",
   "预览编辑已同步到 Markdown": "Preview edit synced to Markdown",
   "预览编辑异常（内容膨胀），已放弃本次同步": "Preview edit error (content grew); sync skipped",
-  "预览编辑异常（跨行），已放弃本次同步": "Preview edit error (cross-line); sync skipped"
+  "预览编辑异常（跨行），已放弃本次同步": "Preview edit error (cross-line); sync skipped",
+  "starting": "Starting…"
 }

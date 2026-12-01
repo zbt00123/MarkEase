@@ -1466,6 +1466,11 @@ function applyZoomValue(pct) {
         try {
             updateSyncAnchors();
             updateOverlayScrollbars();
+            // 锚点重建后立刻用编辑区位置重新对齐预览，否则会停留在旧换算上
+            if (mode === 'split') {
+                try { syncEditorToPreview(); } catch (e) { /* ignore */ }
+                try { updateActiveTocByScroll(); } catch (e) { /* ignore */ }
+            }
         } catch (e) { /* ignore */ }
     }, 100);
 }
@@ -1748,7 +1753,13 @@ function scrollEditorToLine(line) {
             if (!target) return;
             const containerRect = previewContainer.getBoundingClientRect();
             const targetRect = target.getBoundingClientRect();
-            const targetTop = targetRect.top - containerRect.top +
+            // 预览面板可能被 transform 缩放：rect 是视觉坐标，
+            // scrollTop 是布局坐标，必须先换算回布局坐标
+            const layoutH = previewContainer.clientHeight ||
+                            previewContainer.offsetHeight || 0;
+            const visualH = containerRect.height || layoutH || 1;
+            const zoomScale = layoutH > 0 ? (layoutH / visualH) : 1;
+            const targetTop = (targetRect.top - containerRect.top) / zoomScale +
                               previewContainer.scrollTop;
             const h = previewContainer.clientHeight;
             const desired = targetTop - h / 3;
