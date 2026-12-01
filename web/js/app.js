@@ -1751,16 +1751,8 @@ function scrollEditorToLine(line) {
         try {
             const target = previewEl.querySelector('[data-line="' + line + '"]');
             if (!target) return;
-            const containerRect = previewContainer.getBoundingClientRect();
-            const targetRect = target.getBoundingClientRect();
-            // 预览面板可能被 transform 缩放：rect 是视觉坐标，
-            // scrollTop 是布局坐标，必须先换算回布局坐标
-            const layoutH = previewContainer.clientHeight ||
-                            previewContainer.offsetHeight || 0;
-            const visualH = containerRect.height || layoutH || 1;
-            const zoomScale = layoutH > 0 ? (layoutH / visualH) : 1;
-            const targetTop = (targetRect.top - containerRect.top) * zoomScale +
-                              previewContainer.scrollTop;
+            const targetTop = _layoutTopInScroller(target, previewContainer);
+            if (targetTop == null) return;
             const h = previewContainer.clientHeight;
             const desired = targetTop - h / 3;
             previewContainer.scrollTop = Math.max(0, desired);
@@ -2046,18 +2038,32 @@ function annotatePreviewBlocks() {
     }
 }
 
+// 元素在滚动容器内容坐标系中的纵向位移。
+// 用 offsetTop 链（布局坐标），不受面板 transform 缩放影响，
+// 可以直接和 scrollTop 比较。
+function _layoutTopInScroller(el, scroller) {
+    if (!el || !scroller) return null;
+    try {
+        if (getComputedStyle(scroller).position === 'static') {
+            scroller.style.position = 'relative';
+        }
+    } catch (e) { /* ignore */ }
+    let y = 0;
+    let n = el;
+    let guard = 0;
+    while (n && n !== scroller && guard < 300) {
+        y += n.offsetTop || 0;
+        n = n.offsetParent;
+        guard += 1;
+    }
+    return n === scroller ? y : null;
+}
+window.__mkLayoutTopInScroller = _layoutTopInScroller;
+
 function buildPreviewAnchors() {
     if (!editorView || !previewEl) return [];
     const scroller = previewEl.parentElement;
     if (!scroller) return [];
-
-    const scrollerRect = scroller.getBoundingClientRect();
-    const scrollTop = scroller.scrollTop;
-    // 面板可能被 transform 缩放：rect 是视觉尺寸，scrollTop 是布局尺寸，
-    // 必须把视觉偏移换算回布局偏移，否则锚点和滚动位置不在同一坐标系。
-    const layoutH = scroller.clientHeight || scroller.offsetHeight || 0;
-    const visualH = scrollerRect.height || layoutH || 1;
-    const zoomScale = layoutH > 0 ? (layoutH / visualH) : 1;
     const doc = editorView.state.doc;
 
     const raw = [];
@@ -2075,23 +2081,26 @@ function buildPreviewAnchors() {
             const l = el.getAttribute('data-line');
             if (l != null) {
                 const lineNum = parseInt(l, 10);
-                if (Number.isFinite(lineNum) && lineNum >= 0 && lineNum < doc.lines) {
+                if (Number.isFinite(lineNum) && lineNum >= 0 &&
+                    lineNum < doc.lines) {
                     pos = doc.line(lineNum + 1).from;
                 }
             }
         }
         if (pos < 0) continue;
 
-        const r = el.getBoundingClientRect();
-        const top = (r.top - scrollerRect.top) * zoomScale + scrollTop;
+        const top = _layoutTopInScroller(el, scroller);
+        if (top == null) continue;
         raw.push({ pos, top, el });
     }
 
-    raw.sort((a, b) => a.pos - b.pos || a.top - b.top);
-
+    raw.sort((a, b) => a.pos - b.pos);
     const out = [];
     for (let i = 0; i < raw.length; i++) {
-        if (out.length > 0 && out[out.length - 1].pos === raw[i].pos) continue;
+        if (i > 0) {
+            const prev = out[out.length - 1];
+            if (raw[i].pos === prev.pos && raw[i].top <= prev.top) continue;
+        }
         out.push(raw[i]);
     }
     return out;
@@ -2233,6 +2242,7 @@ function onEditorScrollEvent() {
     }
 
     if (mode !== 'split') return;
+    if (_tocScrolling) return;
     if (_scrollLock === 'preview' || _scrollLock === 'find') return;
 
     _acquireScrollLock('editor');
@@ -2250,6 +2260,7 @@ function onEditorScrollEvent() {
 
 function onPreviewScrollEvent() {
     if (mode !== 'preview' && mode !== 'split') return;
+    if (_tocScrolling) return;
     if (mode === 'split' &&
         (_scrollLock === 'editor' || _scrollLock === 'find')) return;
 
