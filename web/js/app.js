@@ -2588,13 +2588,45 @@ window._mkSyncDiagnose = function () {
         const pLine = _ladderLineForTop(L.anchors, ps.scrollTop + 1);
         const eMax = es.scrollHeight - es.clientHeight;
         const pMax = ps.scrollHeight - ps.clientHeight;
-        return 'sync: eLine=' + (eLine == null ? '-' : eLine.toFixed(1)) +
+
+        // 用 DOM 实测：找出预览滚动位置下方最近的块，报告它的源码行号
+        let probe = null;
+        try {
+            const doc = editorView.state.doc;
+            const all = previewEl.querySelectorAll('[data-md-start]');
+            let best = null;
+            for (let i = 0; i < all.length; i++) {
+                const t = _layoutTopInScroller(all[i], ps);
+                if (t == null) continue;
+                if (t <= ps.scrollTop + 1) best = { el: all[i], top: t };
+                else if (!best) { best = { el: all[i], top: t }; break; }
+                else break;
+            }
+            if (best) {
+                const pos = parseInt(best.el.getAttribute('data-md-start'), 10);
+                probe = {
+                    domLine: Number.isFinite(pos) ? doc.lineAt(Math.min(pos, doc.length)).number : null,
+                    domTop: Math.round(best.top),
+                    tag: best.el.tagName,
+                };
+            }
+        } catch (e2) { probe = { error: String(e2) }; }
+
+        const idx = (_syncAnchors || []);
+        const head = idx.slice(0, 3).map(a => a.line + '@' + Math.round(a.top)).join(',');
+        const tail = idx.slice(-3).map(a => a.line + '@' + Math.round(a.top)).join(',');
+
+        return 'sync eLine=' + (eLine == null ? '-' : eLine.toFixed(1)) +
             ' pLine=' + (pLine == null ? '-' : pLine.toFixed(1)) +
             ' | eRange=' + eMax + ' pRange=' + pMax +
-            ' | eTop=' + Math.round(es.scrollTop) +
-            ' pTop=' + Math.round(ps.scrollTop) +
+            ' | eTop=' + Math.round(es.scrollTop) + ' pTop=' + Math.round(ps.scrollTop) +
             ' | eH=' + es.scrollHeight + ' pH=' + ps.scrollHeight +
-            ' | zoom=' + zoomLevel + '%';
+            ' | zoom=' + zoomLevel + '%' +
+            ' | anchors=' + idx.length +
+            ' first=' + head + ' last=' + tail +
+            ' | domProbe=' + JSON.stringify(probe) +
+            ' | previewW=' + Math.round(previewEl.getBoundingClientRect().width) +
+            ' editorW=' + Math.round(es.getBoundingClientRect().width);
     } catch (e) { return 'diagnose error: ' + e; }
 };
 
@@ -5284,7 +5316,14 @@ function setupGlobalKeyboard() {
     // Ctrl+Alt+D 显示同步诊断（排查分屏同步用）
     document.addEventListener('keydown', (e) => {
         if (e.ctrlKey && e.altKey && (e.key === 'd' || e.key === 'D')) {
-            try { setStatus(window._mkSyncDiagnose()); } catch (err) { /* ignore */ }
+            try {
+                const text = window._mkSyncDiagnose();
+                setStatus(text);
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).catch(() => {});
+                }
+                console.log('[MarkEase][sync-diagnose] ' + text);
+            } catch (err) { /* ignore */ }
         }
     }, true);
     document.addEventListener('keydown', (e) => {
