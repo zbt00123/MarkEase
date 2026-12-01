@@ -2437,3 +2437,9 @@ body.dark #export-progress .ep-bar { background: rgba(255, 255, 255, 0.18); }
     width: 100% !important;
     max-width: none !important;
 }
+
+
+/* 缩放时不再限制预览最大宽度，保证与编辑区以相近宽度换行 */
+body.mk-zoomed #preview {
+    max-width: 100% !important;
+}

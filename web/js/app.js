@@ -1459,21 +1459,29 @@ function applyZoomValue(pct) {
         tocEl.style.transform = '';
         tocEl.style.zoom = '';
     }
+    document.body.classList.toggle('mk-zoomed', scale !== 1);
     updateOverlayScrollbars();
-    // 缩放改变了正文宽度 → 换行位置变化，滚动同步锚点必须重建
     if (window.__mkSyncAnchorTimer) clearTimeout(window.__mkSyncAnchorTimer);
-    window.__mkSyncAnchorTimer = setTimeout(() => {
-        window.__mkSyncAnchorTimer = null;
-        try {
-            updateSyncAnchors();
-            updateOverlayScrollbars();
-            // 锚点重建后立刻用编辑区位置重新对齐预览，否则会停留在旧换算上
-            if (mode === 'split') {
-                try { syncEditorToPreview(); } catch (e) { /* ignore */ }
-                try { updateActiveTocByScroll(); } catch (e) { /* ignore */ }
-            }
-        } catch (e) { /* ignore */ }
-    }, 100);
+    // 缩放会改变两栏的布局宽度：等两帧让浏览器完成重排/重绘后再重建锚点
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            try {
+                // 让预览按新宽度重新排版（含 KaTeX/图片测量）
+                if (mode !== 'edit') updatePreview();
+            } catch (e) { /* ignore */ }
+            window.__mkSyncAnchorTimer = setTimeout(() => {
+                window.__mkSyncAnchorTimer = null;
+                try {
+                    updateSyncAnchors();
+                    updateOverlayScrollbars();
+                    if (mode === 'split') {
+                        try { syncEditorToPreview(); } catch (e) { /* ignore */ }
+                        try { updateActiveTocByScroll(); } catch (e) { /* ignore */ }
+                    }
+                } catch (e) { /* ignore */ }
+            }, 60);
+        });
+    });
 }
 
 function initZoomBar() {
@@ -1753,6 +1761,7 @@ function scrollEditorToLine(line) {
 
     const doPreviewScroll = () => {
         try {
+            if (mode === 'edit') return;   // 编辑模式不驱动预览
             updateSyncAnchors();
             const top = _ladderTopForLine(_syncAnchors, line + 1);
             if (top == null) return;
