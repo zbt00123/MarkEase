@@ -2132,17 +2132,21 @@ function buildEditorLadder() {
     if (!editorView || !editorView.state) return [];
     const doc = editorView.state.doc;
     const step = Math.max(1, Math.ceil(doc.lines / 600));
+    // CodeMirror 在 CSS transform 下用 getBoundingClientRect 测量，
+    // block.top 是“视觉坐标”（= 布局坐标 * scale），而 scrollTop 是布局坐标，
+    // 必须除以 scale 换算回布局坐标，否则缩放后行号会整体偏移。
+    const scale = zoomLevel / 100 || 1;
     const out = [];
     for (let ln = 1; ln <= doc.lines; ln += step) {
         try {
             const block = editorView.lineBlockAt(doc.line(ln).from);
-            if (block) out.push({ line: ln, top: block.top });
+            if (block) out.push({ line: ln, top: block.top / scale });
         } catch (e) { /* ignore */ }
     }
     if (out.length === 0 || out[out.length - 1].line !== doc.lines) {
         try {
             const block = editorView.lineBlockAt(doc.line(doc.lines).from);
-            if (block) out.push({ line: doc.lines, top: block.top });
+            if (block) out.push({ line: doc.lines, top: block.top / scale });
         } catch (e) { /* ignore */ }
     }
     return out;
@@ -2384,7 +2388,7 @@ function syncEditorToPreview() {
     }
 
     const L = _freshLadders();
-    const line = _ladderLineForTop(L.editor, editorScroller.scrollTop + 1);
+    let line = _ladderLineForTop(L.editor, editorScroller.scrollTop + 1);
     if (line == null) return;
     const targetTop = _ladderTopForLine(L.anchors, line);
     if (targetTop == null) return;
@@ -2526,6 +2530,14 @@ function setupSyncAnchorRefresh() {
         const eLine = _ladderLineForTop(_editorLadder, es.scrollTop + 1);
         const pLine = _ladderLineForTop(_syncAnchors, ps.scrollTop + 1);
         out.deltaLines = Math.abs((eLine || 0) - (pLine || 0));
+        // 与 CodeMirror 自己认定的顶部行对照（它按视觉坐标测量）
+        try {
+            const sc = zoomLevel / 100 || 1;
+            const b = editorView.lineBlockAtHeight((es.scrollTop + 1) * sc);
+            const cmLine = editorView.state.doc.lineAt(b.from).number;
+            out.cmLine = cmLine;
+            out.eLineErr = Math.abs((eLine || 0) - cmLine);
+        } catch (e) { out.cmLineErr = String(e); }
         out.eTop = es.scrollTop; out.pTop = ps.scrollTop;
         out.eLine = eLine; out.pLine = pLine;
         out.anchors = (_syncAnchors || []).length;
