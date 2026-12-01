@@ -2421,7 +2421,14 @@ function setupSyncAnchorRefresh() {
     try {
         const before = getContent();
         const parts = [];
-        for (let i = 1; i <= 200; i++) parts.push('## H' + i + '\n\npara ' + i + ' line one\npara ' + i + ' line two');
+        const img = '![x](data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7)';
+        for (let i = 1; i <= 60; i++) {
+            parts.push('## H' + i +
+                '\n\npara ' + i + ' line one with some longer text to wrap a bit\npara ' + i + ' line two');
+            if (i % 5 === 0) parts.push('```python\ndef f' + i + '(n):\n    return n * ' + i + '\n```');
+            if (i % 7 === 0) parts.push(img + '\n\n图片说明 ' + i);
+            if (i % 9 === 0) parts.push('| a | b |\n| --- | --- |\n| 1 | 2 |');
+        }
         const doc = parts.join('\n\n');
         setContent(doc);
         updatePreview();
