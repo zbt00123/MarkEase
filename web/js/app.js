@@ -2173,6 +2173,17 @@ window.MKPreviewPos = {
     }
 };
 
+// 标记“程序设置的滚动”，避免同步时自己触发自己形成回环/漂移
+let _progScroll = null;
+function _setScrollTop(el, top) {
+    if (!el) return;
+    _progScroll = el;
+    el.scrollTop = top;
+    requestAnimationFrame(() => {
+        if (_progScroll === el) _progScroll = null;
+    });
+}
+
 function syncEditorToPreview() {
     if (mode !== 'split' || !editorView || !previewEl) return;
     const editorScroller = document.querySelector('#editor .cm-scroller');
@@ -2184,13 +2195,13 @@ function syncEditorToPreview() {
 
     // 顶部：两边都到顶
     if (editorScroller.scrollTop <= 1) {
-        if (previewScroller.scrollTop > 0) previewScroller.scrollTop = 0;
+        if (previewScroller.scrollTop > 0) _setScrollTop(previewScroller, 0);
         return;
     }
     // 底部：两边都到底
     if (editorMax > 0 && editorScroller.scrollTop >= editorMax - 2) {
         if (previewMax > 0 && Math.abs(previewScroller.scrollTop - previewMax) > 1) {
-            previewScroller.scrollTop = previewMax;
+            _setScrollTop(previewScroller, previewMax);
         }
         return;
     }
@@ -2210,7 +2221,7 @@ function syncEditorToPreview() {
     const target = targetMid - previewScroller.clientHeight / 2;
     const clamped = Math.max(0, Math.min(previewMax, target));
     if (Math.abs(previewScroller.scrollTop - clamped) < 1) return;
-    previewScroller.scrollTop = clamped;
+    _setScrollTop(previewScroller, clamped);
 }
 
 function syncPreviewToEditor() {
@@ -2223,12 +2234,12 @@ function syncPreviewToEditor() {
     const previewMax = previewScroller.scrollHeight - previewScroller.clientHeight;
 
     if (previewScroller.scrollTop <= 1) {
-        if (editorScroller.scrollTop > 0) editorScroller.scrollTop = 0;
+        if (editorScroller.scrollTop > 0) _setScrollTop(editorScroller, 0);
         return;
     }
     if (previewMax > 0 && previewScroller.scrollTop >= previewMax - 2) {
         if (editorMax > 0 && Math.abs(editorScroller.scrollTop - editorMax) > 1) {
-            editorScroller.scrollTop = editorMax;
+            _setScrollTop(editorScroller, editorMax);
         }
         return;
     }
@@ -2250,10 +2261,12 @@ function syncPreviewToEditor() {
     const target = targetBlock.top - editorScroller.clientHeight / 2;
     const clamped = Math.max(0, Math.min(editorMax, target));
     if (Math.abs(editorScroller.scrollTop - clamped) < 1) return;
-    editorScroller.scrollTop = clamped;
+    _setScrollTop(editorScroller, clamped);
 }
 
 function onEditorScrollEvent() {
+    const _sc = document.querySelector('#editor .cm-scroller');
+    if (_progScroll && _sc === _progScroll) return;
     if (mode === 'edit') {
         if (_editorTocRaf) return;
         _editorTocRaf = requestAnimationFrame(() => {
@@ -2281,6 +2294,7 @@ function onEditorScrollEvent() {
 }
 
 function onPreviewScrollEvent() {
+    if (_progScroll && previewEl && previewEl.parentElement === _progScroll) return;
     if (mode !== 'preview' && mode !== 'split') return;
     if (_tocScrolling) return;
     if (mode === 'split' &&
