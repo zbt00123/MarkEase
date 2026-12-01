@@ -2270,13 +2270,46 @@ function _maybeRefreshAnchors() {
 let _freshAt = 0;
 
 // 取当前这一刻的布局锚点：不用缓存，避免缩放/换行/图片撑高后失效
+// 以“标题行号”为锚点：标题的 data-line 由目录解析 Markdown 得到，
+// 与编辑器文档行号严格一致（正文块的 data-md-start 依赖文本匹配，可能漂移）。
+function _buildHeadingAnchors() {
+    if (!editorView || !editorView.state || !previewEl) return [];
+    const scroller = previewEl.parentElement;
+    if (!scroller) return [];
+    const doc = editorView.state.doc;
+    const raw = [];
+    const els = previewEl.querySelectorAll('[data-line]');
+    for (let i = 0; i < els.length; i++) {
+        const ln = parseInt(els[i].getAttribute('data-line'), 10);
+        if (!Number.isFinite(ln) || ln < 0) continue;
+        const top = _layoutTopInScroller(els[i], scroller);
+        if (top == null) continue;
+        raw.push({ line: ln + 1, top, el: els[i] });
+    }
+    raw.sort((a, b) => a.line - b.line);
+    const out = [];
+    for (let i = 0; i < raw.length; i++) {
+        const prev = out[out.length - 1];
+        if (prev && prev.line === raw[i].line) continue;
+        out.push(raw[i]);
+    }
+    if (out.length === 0 || out[0].line > 1) {
+        out.unshift({ line: 1, top: 0, el: null });
+    }
+    const lastLine = doc.lines;
+    if (out[out.length - 1].line < lastLine) {
+        out.push({ line: lastLine, top: scroller.scrollHeight || 0, el: null });
+    }
+    return out;
+}
+
 function _freshLadders() {
     const now = Date.now();
     if (now - _freshAt < 80) {
         return { anchors: _syncAnchors, editor: _editorLadder };
     }
     _freshAt = now;
-    try { _syncAnchors = buildPreviewAnchors(); } catch (e) { /* ignore */ }
+    try { _syncAnchors = _buildHeadingAnchors(); } catch (e) { /* ignore */ }
     try { _editorLadder = buildEditorLadder(); } catch (e) { /* ignore */ }
     return { anchors: _syncAnchors, editor: _editorLadder };
 }
