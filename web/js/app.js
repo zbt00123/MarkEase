@@ -2382,7 +2382,44 @@ function setupSyncAnchorRefresh() {
         } catch (e) { /* ignore */ }
     }
 
-    window.__mkAnchorSelfTest = function () {
+    window.__mkSyncSelfTest = function () {
+    const out = { ok: false };
+    try {
+        const before = getContent();
+        const parts = [];
+        for (let i = 1; i <= 200; i++) parts.push('## H' + i + '\n\npara ' + i + ' line one\npara ' + i + ' line two');
+        const doc = parts.join('\n\n');
+        setContent(doc);
+        updatePreview();
+        applyZoomValue(50);
+        updateSyncAnchors();
+        if (mode !== 'split') setMode('split');
+        const es = document.querySelector('#editor .cm-scroller');
+        const ps = previewEl.parentElement;
+        es.scrollTop = Math.round((es.scrollHeight - es.clientHeight) / 2);
+        syncEditorToPreview();
+        const eLine = _ladderLineForTop(_editorLadder, es.scrollTop + 1);
+        const pLine = _ladderLineForTop(_syncAnchors, ps.scrollTop + 1);
+        out.deltaLines = Math.abs((eLine || 0) - (pLine || 0));
+        out.eTop = es.scrollTop; out.pTop = ps.scrollTop;
+        out.eLine = eLine; out.pLine = pLine;
+        out.anchors = (_syncAnchors || []).length;
+        // 反向
+        syncPreviewToEditor();
+        const eLine2 = _ladderLineForTop(_editorLadder, es.scrollTop + 1);
+        out.deltaLinesBack = Math.abs((eLine2 || 0) - (pLine || 0));
+        out.ok = out.deltaLines <= 3;
+        applyZoomValue(100);
+        setContent(before);
+        updatePreview();
+        updateSyncAnchors();
+    } catch (e) {
+        out.error = String(e);
+    }
+    return out;
+};
+
+window.__mkAnchorSelfTest = function () {
     try {
         const before = getContent();
         setContent('# T1\n\npara\n\n## T2\n\npara\n\n## T3\n\nend');
