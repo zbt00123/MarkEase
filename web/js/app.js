@@ -2272,6 +2272,57 @@ let _freshAt = 0;
 // 取当前这一刻的布局锚点：不用缓存，避免缩放/换行/图片撑高后失效
 // 以“标题行号”为锚点：标题的 data-line 由目录解析 Markdown 得到，
 // 与编辑器文档行号严格一致（正文块的 data-md-start 依赖文本匹配，可能漂移）。
+// 目录B：同步滚动专用的“块级索引”。
+// 每个可编辑块都有 data-md-start/end（源码字符区间）与真实高度，
+// 把它同时映射到“行号”和“布局像素”，分屏同步时按块内的行比例对齐，
+// 图片/表格/代码块/公式造成的局部高度差异不会再累积成全局漂移。
+function _buildSyncIndex() {
+    if (!editorView || !editorView.state || !previewEl) return [];
+    const scroller = previewEl.parentElement;
+    if (!scroller) return [];
+    const doc = editorView.state.doc;
+    const items = [];
+    const els = previewEl.querySelectorAll('[data-md-start]');
+    for (let i = 0; i < els.length; i++) {
+        const el = els[i];
+        const s = parseInt(el.getAttribute('data-md-start'), 10);
+        if (!Number.isFinite(s) || s < 0 || s > doc.length) continue;
+        let e = parseInt(el.getAttribute('data-md-end'), 10);
+        if (!Number.isFinite(e) || e <= s) {
+            e = Math.min(doc.length, s + (el.textContent || '').length);
+        }
+        const top = _layoutTopInScroller(el, scroller);
+        if (top == null) continue;
+        const h = el.offsetHeight || 0;
+        if (h <= 0) continue;
+        const l1 = doc.lineAt(Math.min(s, doc.length)).number;
+        const l2 = doc.lineAt(Math.min(Math.max(e - 1, s), doc.length)).number;
+        items.push({ l1: l1, l2: Math.max(l1, l2), top: top, h: h });
+    }
+    items.sort((a, b) => (a.l1 - b.l1) || (a.top - b.top));
+
+    // 转成“line -> top”的锚点序列：块首行 -> 块顶，块末行+1 -> 块底
+    const anchors = [];
+    const push = (line, top) => {
+        const prev = anchors[anchors.length - 1];
+        if (prev && prev.line === line) {
+            if (top > prev.top) prev.top = top;
+            return;
+        }
+        anchors.push({ line: line, top: top });
+    };
+    push(1, 0);
+    for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        push(it.l1, it.top);
+        push(it.l2 + 1, it.top + it.h);
+    }
+    const lastTop = scroller.scrollHeight || 0;
+    push(doc.lines, lastTop);
+    anchors.sort((a, b) => a.line - b.line);
+    return anchors;
+}
+
 function _buildHeadingAnchors() {
     if (!editorView || !editorView.state || !previewEl) return [];
     const scroller = previewEl.parentElement;
@@ -2309,7 +2360,7 @@ function _freshLadders() {
         return { anchors: _syncAnchors, editor: _editorLadder };
     }
     _freshAt = now;
-    try { _syncAnchors = _buildHeadingAnchors(); } catch (e) { /* ignore */ }
+    try { _syncAnchors = _buildSyncIndex(); } catch (e) { /* ignore */ }
     try { _editorLadder = buildEditorLadder(); } catch (e) { /* ignore */ }
     return { anchors: _syncAnchors, editor: _editorLadder };
 }
