@@ -2578,6 +2578,26 @@ window.__mkAnchorSelfTest = function () {
     }
 };
 
+window._mkSyncDiagnose = function () {
+    try {
+        const es = document.querySelector('#editor .cm-scroller');
+        const ps = previewEl && previewEl.parentElement;
+        if (!es || !ps) return 'no scroller';
+        const L = _freshLadders();
+        const eLine = _ladderLineForTop(L.editor, es.scrollTop + 1);
+        const pLine = _ladderLineForTop(L.anchors, ps.scrollTop + 1);
+        const eMax = es.scrollHeight - es.clientHeight;
+        const pMax = ps.scrollHeight - ps.clientHeight;
+        return 'sync: eLine=' + (eLine == null ? '-' : eLine.toFixed(1)) +
+            ' pLine=' + (pLine == null ? '-' : pLine.toFixed(1)) +
+            ' | eRange=' + eMax + ' pRange=' + pMax +
+            ' | eTop=' + Math.round(es.scrollTop) +
+            ' pTop=' + Math.round(ps.scrollTop) +
+            ' | eH=' + es.scrollHeight + ' pH=' + ps.scrollHeight +
+            ' | zoom=' + zoomLevel + '%';
+    } catch (e) { return 'diagnose error: ' + e; }
+};
+
 window.__mkSyncDebug = () => ({
         anchors: (_syncAnchors || []).length,
         first: (_syncAnchors && _syncAnchors[0]) || null,
@@ -5261,6 +5281,12 @@ function setFilePathDisplay(path, customText) {
 
 // ---------------- 全局键盘 ----------------
 function setupGlobalKeyboard() {
+    // Ctrl+Alt+D 显示同步诊断（排查分屏同步用）
+    document.addEventListener('keydown', (e) => {
+        if (e.ctrlKey && e.altKey && (e.key === 'd' || e.key === 'D')) {
+            try { setStatus(window._mkSyncDiagnose()); } catch (err) { /* ignore */ }
+        }
+    }, true);
     document.addEventListener('keydown', (e) => {
         const isCtrl = e.ctrlKey || e.metaKey;
         if (!isCtrl) return;
