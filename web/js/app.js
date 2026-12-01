@@ -3800,7 +3800,8 @@ function _openMarkdownFromPath(path, content) {
     syncGlobalFileState();
     setContent(content);
     if (path) setFilePathDisplay(path);
-    setStatus(T('已打开', '已打开'));
+    const _dir = path ? String(path).replace(/[\\/][^\\/]+$/, '') : '';
+    setStatus(T('已打开', '已打开') + (_dir ? ('：' + _dir) : ''));
     try { window.pywebview.api.set_current_file(currentFile || ''); }
     catch (e) { /* ignore */ }
     _openedOriginalContent = getContent();
@@ -3810,6 +3811,17 @@ function _openMarkdownFromPath(path, content) {
 }
 
 async function importDroppedLocalFile(file) {
+    const _name = (file && file.name) || '';
+    if (/\.(md|markdown|txt)$/i.test(_name)) {
+        setStatus(T('正在打开 Markdown...', '正在打开 Markdown...'));
+        try {
+            const text = await file.text();
+            _openMarkdownFromPath(file.path || '', text);
+        } catch (e) {
+            setStatus(T('打开失败: ', '打开失败: ') + e);
+        }
+        return;
+    }
     setStatus(T('正在导入本地图片...', '正在导入本地图片...'));
 
     const path = file.path || '';

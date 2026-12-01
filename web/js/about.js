@@ -195,53 +195,5 @@
 
     init().catch(e => console.error('[about] init failed', e));
 })();
-(function () {
-    let _debugClicks = 0;
-    let _debugTimer = null;
-    function _openDebug() {
-        const panel = document.getElementById('debug-panel');
-        const text = document.getElementById('debug-text');
-        if (!panel || !text) return;
-        panel.classList.remove('hidden');
-        text.textContent = '读取中…';
-        const api = window.pywebview && window.pywebview.api;
-        if (api && api.get_sync_diagnostic) {
-            api.get_sync_diagnostic().then((r) => {
-                text.textContent = (r && r.ok) ? r.text : ('读取失败: ' + ((r && r.error) || ''));
-            }).catch((e) => { text.textContent = '读取失败: ' + e; });
-        } else {
-            text.textContent = '接口未就绪';
-        }
-    }
-    function _bind() {
-        const title = document.querySelector('.about-title h1');
-        if (!title) return;
-        title.style.cursor = 'default';
-        title.addEventListener('click', () => {
-            _debugClicks += 1;
-            if (_debugTimer) clearTimeout(_debugTimer);
-            _debugTimer = setTimeout(() => { _debugClicks = 0; }, 1500);
-            if (_debugClicks >= 10) {
-                _debugClicks = 0;
-                _openDebug();
-            }
-        });
-        const close = document.getElementById('debug-close');
-        if (close) close.addEventListener('click', () => {
-            document.getElementById('debug-panel').classList.add('hidden');
-        });
-        const copy = document.getElementById('debug-copy');
-        if (copy) copy.addEventListener('click', () => {
-            const text = document.getElementById('debug-text');
-            if (navigator.clipboard && text) {
-                navigator.clipboard.writeText(text.textContent).catch(() => {});
-            }
-        });
-    }
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', _bind);
-    } else {
-        _bind();
-    }
-})();
+
 

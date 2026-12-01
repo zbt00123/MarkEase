@@ -1364,8 +1364,13 @@ class Api:
         url = f'http://127.0.0.1:{self._asset_port}/web/about.html'
 
         about_window = None
+        about_pos = None
         try:
-            about_window = webview.create_window(
+            about_pos = platform.child_window_position(self._window, 520, 580)
+        except Exception:
+            about_pos = None
+        try:
+            about_kwargs = dict(
                 title=title,
                 url=url,
                 js_api=about_api,
@@ -1375,6 +1380,10 @@ class Api:
                 resizable=True,
                 on_top=True,
             )
+            if about_pos:
+                about_kwargs['x'] = about_pos[0]
+                about_kwargs['y'] = about_pos[1]
+            about_window = webview.create_window(**about_kwargs)
         except TypeError:
             try:
                 about_window = webview.create_window(
