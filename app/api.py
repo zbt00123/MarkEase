@@ -2356,6 +2356,14 @@ class Api:
     def get_settings(self):
         return self._settings.get_all()
 
+    def get_sync_diagnostic(self):
+        """给「关于 → 调试」用：返回主窗口的同步诊断文本。"""
+        try:
+            text = self._window.evaluate_js('window._mkSyncDiagnose ? window._mkSyncDiagnose() : "no diagnose"')
+            return {'ok': True, 'text': str(text)}
+        except Exception as e:
+            return {'ok': False, 'error': str(e)}
+
     def set_zoom(self, pct):
         """平台原生缩放，避免 CSS zoom 在 WKWebView 下破坏滚动高度。"""
         try:

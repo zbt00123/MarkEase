@@ -1440,18 +1440,14 @@ function applyZoomValue(pct) {
     ['editor-container', 'preview-container'].forEach((id) => {
         const pane = document.getElementById(id);
         if (!pane) return;
-        // 用 CSS zoom 而不是 transform：zoom 会参与布局计算，
-        // CodeMirror 的 lineBlockAt/scrollHeight 与 scrollTop 保持同一坐标系；
-        // transform 只影响绘制，会让 CM 用 getBoundingClientRect 量出“视觉尺寸”，
-        // 与 scrollTop（布局尺寸）差一个 scale，缩放后同步必然偏移。
-        pane.style.transform = '';
-        pane.style.transformOrigin = '';
+        pane.style.zoom = '';
+        pane.style.transformOrigin = 'top left';
         if (scale === 1) {
-            pane.style.zoom = '';
+            pane.style.transform = '';
             pane.style.width = '100%';
             pane.style.height = '100%';
         } else {
-            pane.style.zoom = String(scale);
+            pane.style.transform = 'scale(' + scale + ')';
             pane.style.width = (100 / scale) + '%';
             pane.style.height = (100 / scale) + '%';
         }
@@ -2380,25 +2376,25 @@ function syncEditorToPreview() {
 
     const editorMax = editorScroller.scrollHeight - editorScroller.clientHeight;
     const previewMax = previewScroller.scrollHeight - previewScroller.clientHeight;
+    const doc = editorView.state.doc;
 
     if (editorScroller.scrollTop <= 1) {
         if (previewScroller.scrollTop > 0) _setScrollTop(previewScroller, 0);
         return;
     }
-    if (editorMax > 0 && editorScroller.scrollTop >= editorMax - 2) {
+    if (editorMax <= 0) return;
+    if (editorScroller.scrollTop >= editorMax - 2) {
         if (previewMax > 0) _setScrollTop(previewScroller, previewMax);
         return;
     }
 
-    const L = _freshLadders();
-    let line = _ladderLineForTop(L.editor, editorScroller.scrollTop + 1);
-    if (line == null) return;
-    const targetTop = _ladderTopForLine(L.anchors, line);
-    if (targetTop == null) return;
-
-    const clamped = Math.max(0, Math.min(previewMax, targetTop));
-    if (Math.abs(previewScroller.scrollTop - clamped) < 1) return;
-    _setScrollTop(previewScroller, clamped);
+    // 按“行号比例”映射：两侧内容高度不同（字体/行高不同），
+    // 用行比例才能保证开头/中间/结尾都一一对应。
+    const line = Math.round((editorScroller.scrollTop / editorMax) * doc.lines);
+    const target = Math.max(0, Math.min(previewMax,
+        (line / doc.lines) * previewMax));
+    if (Math.abs(previewScroller.scrollTop - target) < 1) return;
+    _setScrollTop(previewScroller, target);
 }
 
 function syncPreviewToEditor() {
@@ -2409,25 +2405,23 @@ function syncPreviewToEditor() {
 
     const editorMax = editorScroller.scrollHeight - editorScroller.clientHeight;
     const previewMax = previewScroller.scrollHeight - previewScroller.clientHeight;
+    const doc = editorView.state.doc;
 
     if (previewScroller.scrollTop <= 1) {
         if (editorScroller.scrollTop > 0) _setScrollTop(editorScroller, 0);
         return;
     }
-    if (previewMax > 0 && previewScroller.scrollTop >= previewMax - 2) {
+    if (previewMax <= 0) return;
+    if (previewScroller.scrollTop >= previewMax - 2) {
         if (editorMax > 0) _setScrollTop(editorScroller, editorMax);
         return;
     }
 
-    const L = _freshLadders();
-    const line = _ladderLineForTop(L.anchors, previewScroller.scrollTop + 1);
-    if (line == null) return;
-    const targetTop = _ladderTopForLine(L.editor, line);
-    if (targetTop == null) return;
-
-    const clamped = Math.max(0, Math.min(editorMax, targetTop));
-    if (Math.abs(editorScroller.scrollTop - clamped) < 1) return;
-    _setScrollTop(editorScroller, clamped);
+    const line = Math.round((previewScroller.scrollTop / previewMax) * doc.lines);
+    const target = Math.max(0, Math.min(editorMax,
+        (line / doc.lines) * editorMax));
+    if (Math.abs(editorScroller.scrollTop - target) < 1) return;
+    _setScrollTop(editorScroller, target);
 }
 
 function onEditorScrollEvent() {
@@ -5330,16 +5324,7 @@ function setFilePathDisplay(path, customText) {
 function setupGlobalKeyboard() {
     // Ctrl+Alt+D 显示同步诊断（排查分屏同步用）
     document.addEventListener('keydown', (e) => {
-        if (e.ctrlKey && e.altKey && (e.key === 'd' || e.key === 'D')) {
-            try {
-                const text = window._mkSyncDiagnose();
-                setStatus(text);
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                    navigator.clipboard.writeText(text).catch(() => {});
-                }
-                console.log('[MarkEase][sync-diagnose] ' + text);
-            } catch (err) { /* ignore */ }
-        }
+        // 诊断入口已移到「关于」窗口（连续点击 MarkEase 标题 10 次）
     }, true);
     document.addEventListener('keydown', (e) => {
         const isCtrl = e.ctrlKey || e.metaKey;

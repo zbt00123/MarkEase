@@ -310,3 +310,32 @@ body:not(.dark) .about::-webkit-scrollbar-corner {
 /* ============================================================
    ★★★ 阶段 15 段落结束 ★★★
    ============================================================ */
+
+.debug-panel {
+    position: fixed;
+    left: 12px; right: 12px; bottom: 12px;
+    max-height: 45vh;
+    background: #1f2328;
+    color: #e6edf3;
+    border: 1px solid #444;
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    z-index: 9999;
+    font-size: 12px;
+}
+.debug-panel.hidden { display: none; }
+.debug-head {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 10px; border-bottom: 1px solid #444;
+}
+.debug-head span { flex: 1 1 auto; }
+.debug-btn {
+    background: #30363d; color: #e6edf3; border: 1px solid #444;
+    border-radius: 4px; padding: 2px 8px; cursor: pointer;
+}
+#debug-text {
+    margin: 0; padding: 8px 10px; overflow: auto;
+    white-space: pre-wrap; word-break: break-all;
+    font-family: Consolas, monospace; font-size: 11px;
+}
