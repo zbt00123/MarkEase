@@ -1440,15 +1440,18 @@ function applyZoomValue(pct) {
     ['editor-container', 'preview-container'].forEach((id) => {
         const pane = document.getElementById(id);
         if (!pane) return;
-        pane.style.transformOrigin = 'top left';
+        // 用 CSS zoom 而不是 transform：zoom 会参与布局计算，
+        // CodeMirror 的 lineBlockAt/scrollHeight 与 scrollTop 保持同一坐标系；
+        // transform 只影响绘制，会让 CM 用 getBoundingClientRect 量出“视觉尺寸”，
+        // 与 scrollTop（布局尺寸）差一个 scale，缩放后同步必然偏移。
+        pane.style.transform = '';
+        pane.style.transformOrigin = '';
         if (scale === 1) {
-            pane.style.transform = '';
+            pane.style.zoom = '';
             pane.style.width = '100%';
             pane.style.height = '100%';
         } else {
-            pane.style.transform = 'scale(' + scale + ')';
-            // 布局尺寸按 1/scale 放大，缩放后正好铺满固定的壳；
-            // 滚动条属于面板内部，会跟着面板一起映射到壳的边缘。
+            pane.style.zoom = String(scale);
             pane.style.width = (100 / scale) + '%';
             pane.style.height = (100 / scale) + '%';
         }
