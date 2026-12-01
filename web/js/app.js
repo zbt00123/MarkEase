@@ -2140,13 +2140,13 @@ function buildEditorLadder() {
     for (let ln = 1; ln <= doc.lines; ln += step) {
         try {
             const block = editorView.lineBlockAt(doc.line(ln).from);
-            if (block) out.push({ line: ln, top: block.top / scale });
+            if (block) out.push({ line: ln, top: block.top });
         } catch (e) { /* ignore */ }
     }
     if (out.length === 0 || out[out.length - 1].line !== doc.lines) {
         try {
             const block = editorView.lineBlockAt(doc.line(doc.lines).from);
-            if (block) out.push({ line: doc.lines, top: block.top / scale });
+            if (block) out.push({ line: doc.lines, top: block.top });
         } catch (e) { /* ignore */ }
     }
     return out;
@@ -2533,7 +2533,7 @@ function setupSyncAnchorRefresh() {
         // 与 CodeMirror 自己认定的顶部行对照（它按视觉坐标测量）
         try {
             const sc = zoomLevel / 100 || 1;
-            const b = editorView.lineBlockAtHeight((es.scrollTop + 1) * sc);
+            const b = editorView.lineBlockAtHeight(es.scrollTop + 1);
             const cmLine = editorView.state.doc.lineAt(b.from).number;
             out.cmLine = cmLine;
             out.eLineErr = Math.abs((eLine || 0) - cmLine);
