@@ -2116,6 +2116,7 @@ function buildPreviewAnchors() {
 // 编辑区：按行采样 CodeMirror 的 layout top；预览区：取各块 data-md-start 的 offsetTop。
 // 两侧都是“绝对行号 -> 布局坐标”，与缩放/窗口大小无关。
 let _editorLadder = [];
+let _syncAnchorsAt = 0;
 
 function buildEditorLadder() {
     if (!editorView || !editorView.state) return [];
@@ -2172,6 +2173,7 @@ function _ladderLineForTop(ladder, top) {
 }
 
 function updateSyncAnchors() {
+    _syncAnchorsAt = Date.now();
     try {
         _syncAnchors = buildPreviewAnchors();
     } catch (e) {
@@ -2249,8 +2251,15 @@ function _setScrollTop(el, top) {
     });
 }
 
+function _maybeRefreshAnchors() {
+    if (Date.now() - _syncAnchorsAt > 500) {
+        try { updateSyncAnchors(); } catch (e) { /* ignore */ }
+    }
+}
+
 function syncEditorToPreview() {
     if (mode !== 'split' || !editorView || !previewEl) return;
+    _maybeRefreshAnchors();
     const editorScroller = document.querySelector('#editor .cm-scroller');
     const previewScroller = previewEl.parentElement;
     if (!editorScroller || !previewScroller) return;
@@ -2279,6 +2288,7 @@ function syncEditorToPreview() {
 
 function syncPreviewToEditor() {
     if (mode !== 'split' || !editorView || !previewEl) return;
+    _maybeRefreshAnchors();
     const editorScroller = document.querySelector('#editor .cm-scroller');
     const previewScroller = previewEl.parentElement;
     if (!editorScroller || !previewScroller) return;
@@ -2444,6 +2454,14 @@ window.__mkSyncDebug = () => ({
         previewScrollTop: (previewEl && previewEl.parentElement
             ? previewEl.parentElement.scrollTop : null),
     });
+
+    try {
+        if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(() => {
+                try { updateSyncAnchors(); } catch (e) { /* ignore */ }
+            });
+        }
+    } catch (e) { /* ignore */ }
 
     window.__mkRefreshSyncAnchors = () => {
         try { updateSyncAnchors(); } catch (e) { /* ignore */ }
