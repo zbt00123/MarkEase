@@ -1736,17 +1736,16 @@ function scrollEditorToLine(line) {
                 selection: { anchor: lineInfo.from }
             });
 
-            requestAnimationFrame(() => {
-                try {
-                    updateSyncAnchors();
-                    const scroller = document.querySelector('#editor .cm-scroller');
-                    const top = _ladderTopForLine(_editorLadder, line + 1);
-                    if (scroller && top != null) {
-                        const h = scroller.clientHeight;
-                        _setScrollTop(scroller, Math.max(0, top - h / 3));
-                    }
-                } catch (e) { /* ignore */ }
-            });
+            // 交给 CodeMirror 自己滚动：它内部按当前布局/缩放计算，最可靠
+            try {
+                if (typeof EditorView !== 'undefined' && EditorView.scrollIntoView) {
+                    editorView.dispatch({
+                        effects: EditorView.scrollIntoView(lineInfo.from, {
+                            y: 'center', yMargin: 0,
+                        }),
+                    });
+                }
+            } catch (e) { /* ignore */ }
         } catch (e) { /* ignore */ }
     }
 
@@ -1762,8 +1761,10 @@ function scrollEditorToLine(line) {
     const doPreviewScroll = () => {
         try {
             if (mode === 'edit') return;   // 编辑模式不驱动预览
-            updateSyncAnchors();
-            const top = _ladderTopForLine(_syncAnchors, line + 1);
+            // 预览：直接用该行对应 DOM 元素的布局位置（offsetTop），不做任何换算
+            const target = previewEl.querySelector('[data-line="' + line + '"]');
+            if (!target) return;
+            const top = _layoutTopInScroller(target, previewContainer);
             if (top == null) return;
             const h = previewContainer.clientHeight;
             _setScrollTop(previewContainer, Math.max(0, top - h / 3));
