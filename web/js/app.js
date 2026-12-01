@@ -2441,6 +2441,23 @@ function setupSyncAnchorRefresh() {
         syncPreviewToEditor();
         const eLine2 = _ladderLineForTop(_editorLadder, es.scrollTop + 1);
         out.deltaLinesBack = Math.abs((eLine2 || 0) - (pLine || 0));
+        // 校验：锚点阶梯给出的位置 与 DOM 元素实际 offsetTop 的偏差
+        let maxDiff = 0, sampled = 0, bad = [];
+        try {
+            const all = buildPreviewAnchors();
+            for (let i = 0; i < all.length; i += 7) {
+                const a = all[i];
+                if (!a || a.line == null || a.top == null) continue;
+                const ladderTop = _ladderTopForLine(all, a.line);
+                if (ladderTop == null) continue;
+                const d = Math.abs(ladderTop - a.top);
+                sampled += 1;
+                if (d > maxDiff) { maxDiff = d; if (bad.length < 3) bad.push({line: a.line, ladder: ladderTop, dom: a.top}); }
+            }
+        } catch (e) { out.anchorCheckError = String(e); }
+        out.anchorVsDomMaxDiff = Math.round(maxDiff * 10) / 10;
+        out.anchorSampled = sampled;
+        out.anchorBad = bad;
         out.ok = out.deltaLines <= 3;
         applyZoomValue(100);
         setContent(before);
