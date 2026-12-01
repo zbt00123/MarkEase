@@ -1080,7 +1080,7 @@
         var layoutH = container.clientHeight || container.offsetHeight || 0;
         var visualH = cRect.height || layoutH || 1;
         var zoomScale = layoutH > 0 ? (layoutH / visualH) : 1;
-        var delta = (rect.top - cRect.top) / zoomScale;
+        var delta = (rect.top - cRect.top) * zoomScale;
         var target = container.scrollTop + delta -
             container.clientHeight * align;
         var max = container.scrollHeight - container.clientHeight;

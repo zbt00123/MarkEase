@@ -1759,7 +1759,7 @@ function scrollEditorToLine(line) {
                             previewContainer.offsetHeight || 0;
             const visualH = containerRect.height || layoutH || 1;
             const zoomScale = layoutH > 0 ? (layoutH / visualH) : 1;
-            const targetTop = (targetRect.top - containerRect.top) / zoomScale +
+            const targetTop = (targetRect.top - containerRect.top) * zoomScale +
                               previewContainer.scrollTop;
             const h = previewContainer.clientHeight;
             const desired = targetTop - h / 3;
@@ -2083,7 +2083,7 @@ function buildPreviewAnchors() {
         if (pos < 0) continue;
 
         const r = el.getBoundingClientRect();
-        const top = (r.top - scrollerRect.top) / zoomScale + scrollTop;
+        const top = (r.top - scrollerRect.top) * zoomScale + scrollTop;
         raw.push({ pos, top, el });
     }
 
