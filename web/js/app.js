@@ -1730,12 +1730,12 @@ function scrollEditorToLine(line) {
 
             requestAnimationFrame(() => {
                 try {
-                    const block = editorView.lineBlockAt(lineInfo.from);
+                    updateSyncAnchors();
                     const scroller = document.querySelector('#editor .cm-scroller');
-                    if (scroller && block) {
+                    const top = _ladderTopForLine(_editorLadder, line + 1);
+                    if (scroller && top != null) {
                         const h = scroller.clientHeight;
-                        const target = block.top - h / 3;
-                        scroller.scrollTop = Math.max(0, target);
+                        _setScrollTop(scroller, Math.max(0, top - h / 3));
                     }
                 } catch (e) { /* ignore */ }
             });
@@ -1753,13 +1753,11 @@ function scrollEditorToLine(line) {
 
     const doPreviewScroll = () => {
         try {
-            const target = previewEl.querySelector('[data-line="' + line + '"]');
-            if (!target) return;
-            const targetTop = _layoutTopInScroller(target, previewContainer);
-            if (targetTop == null) return;
+            updateSyncAnchors();
+            const top = _ladderTopForLine(_syncAnchors, line + 1);
+            if (top == null) return;
             const h = previewContainer.clientHeight;
-            const desired = targetTop - h / 3;
-            previewContainer.scrollTop = Math.max(0, desired);
+            _setScrollTop(previewContainer, Math.max(0, top - h / 3));
         } catch (e) { /* ignore */ }
     };
 
@@ -2101,6 +2099,9 @@ function buildPreviewAnchors() {
 
     raw.sort((a, b) => a.pos - b.pos);
     const out = [];
+    if (raw.length > 0 && raw[0].line > 1) {
+        out.push({ line: 1, pos: 0, top: 0, el: null });
+    }
     for (let i = 0; i < raw.length; i++) {
         if (i > 0) {
             const prev = out[out.length - 1];
@@ -2111,12 +2112,76 @@ function buildPreviewAnchors() {
     return out;
 }
 
+// ============ 行阶梯：line <-> 布局 top ============
+// 编辑区：按行采样 CodeMirror 的 layout top；预览区：取各块 data-md-start 的 offsetTop。
+// 两侧都是“绝对行号 -> 布局坐标”，与缩放/窗口大小无关。
+let _editorLadder = [];
+
+function buildEditorLadder() {
+    if (!editorView || !editorView.state) return [];
+    const doc = editorView.state.doc;
+    const step = Math.max(1, Math.ceil(doc.lines / 600));
+    const out = [];
+    for (let ln = 1; ln <= doc.lines; ln += step) {
+        try {
+            const block = editorView.lineBlockAt(doc.line(ln).from);
+            if (block) out.push({ line: ln, top: block.top });
+        } catch (e) { /* ignore */ }
+    }
+    if (out.length === 0 || out[out.length - 1].line !== doc.lines) {
+        try {
+            const block = editorView.lineBlockAt(doc.line(doc.lines).from);
+            if (block) out.push({ line: doc.lines, top: block.top });
+        } catch (e) { /* ignore */ }
+    }
+    return out;
+}
+
+function _ladderTopForLine(ladder, line) {
+    if (!ladder || ladder.length === 0) return null;
+    if (line <= ladder[0].line) return ladder[0].top;
+    const last = ladder[ladder.length - 1];
+    if (line >= last.line) return last.top;
+    let lo = 0, hi = ladder.length - 1;
+    while (lo + 1 < hi) {
+        const mid = (lo + hi) >> 1;
+        if (ladder[mid].line <= line) lo = mid;
+        else hi = mid;
+    }
+    const a = ladder[lo], b = ladder[hi];
+    if (a.line === b.line) return a.top;
+    const t = (line - a.line) / (b.line - a.line);
+    return a.top + (b.top - a.top) * t;
+}
+
+function _ladderLineForTop(ladder, top) {
+    if (!ladder || ladder.length === 0) return null;
+    if (top <= ladder[0].top) return ladder[0].line;
+    const last = ladder[ladder.length - 1];
+    if (top >= last.top) return last.line;
+    let lo = 0, hi = ladder.length - 1;
+    while (lo + 1 < hi) {
+        const mid = (lo + hi) >> 1;
+        if (ladder[mid].top <= top) lo = mid;
+        else hi = mid;
+    }
+    const a = ladder[lo], b = ladder[hi];
+    if (a.top === b.top) return a.line;
+    const t = (top - a.top) / (b.top - a.top);
+    return a.line + (b.line - a.line) * t;
+}
+
 function updateSyncAnchors() {
     try {
         _syncAnchors = buildPreviewAnchors();
     } catch (e) {
         console.warn('[sync] build anchors failed', e);
         _syncAnchors = [];
+    }
+    try {
+        _editorLadder = buildEditorLadder();
+    } catch (e) {
+        _editorLadder = [];
     }
 }
 
@@ -2193,33 +2258,21 @@ function syncEditorToPreview() {
     const editorMax = editorScroller.scrollHeight - editorScroller.clientHeight;
     const previewMax = previewScroller.scrollHeight - previewScroller.clientHeight;
 
-    // 顶部：两边都到顶
     if (editorScroller.scrollTop <= 1) {
         if (previewScroller.scrollTop > 0) _setScrollTop(previewScroller, 0);
         return;
     }
-    // 底部：两边都到底
     if (editorMax > 0 && editorScroller.scrollTop >= editorMax - 2) {
-        if (previewMax > 0 && Math.abs(previewScroller.scrollTop - previewMax) > 1) {
-            _setScrollTop(previewScroller, previewMax);
-        }
+        if (previewMax > 0) _setScrollTop(previewScroller, previewMax);
         return;
     }
 
-    if (_syncAnchors.length === 0) return;
+    const line = _ladderLineForTop(_editorLadder, editorScroller.scrollTop + 1);
+    if (line == null) return;
+    const targetTop = _ladderTopForLine(_syncAnchors, line);
+    if (targetTop == null) return;
 
-    // 以编辑区可视区域“中点所在行”为基准，对齐到预览区中点
-    const refY = editorScroller.scrollTop + editorScroller.clientHeight / 2;
-    let block = null;
-    try { block = editorView.lineBlockAtHeight(refY); }
-    catch (e) { return; }
-    if (!block) return;
-
-    const targetMid = _editorPosToPreviewTop(block.from, _syncAnchors);
-    if (targetMid == null) return;
-
-    const target = targetMid - previewScroller.clientHeight / 2;
-    const clamped = Math.max(0, Math.min(previewMax, target));
+    const clamped = Math.max(0, Math.min(previewMax, targetTop));
     if (Math.abs(previewScroller.scrollTop - clamped) < 1) return;
     _setScrollTop(previewScroller, clamped);
 }
@@ -2238,28 +2291,16 @@ function syncPreviewToEditor() {
         return;
     }
     if (previewMax > 0 && previewScroller.scrollTop >= previewMax - 2) {
-        if (editorMax > 0 && Math.abs(editorScroller.scrollTop - editorMax) > 1) {
-            _setScrollTop(editorScroller, editorMax);
-        }
+        if (editorMax > 0) _setScrollTop(editorScroller, editorMax);
         return;
     }
 
-    if (_syncAnchors.length === 0) return;
+    const line = _ladderLineForTop(_syncAnchors, previewScroller.scrollTop + 1);
+    if (line == null) return;
+    const targetTop = _ladderTopForLine(_editorLadder, line);
+    if (targetTop == null) return;
 
-    const refY = previewScroller.scrollTop + previewScroller.clientHeight / 2;
-    const targetPos = _previewTopToEditorPos(refY, _syncAnchors);
-    if (targetPos == null) return;
-
-    let targetBlock = null;
-    try {
-        const doc = editorView.state.doc;
-        const lineInfo = doc.lineAt(Math.max(0, Math.min(doc.length, targetPos)));
-        targetBlock = editorView.lineBlockAt(lineInfo.from);
-    } catch (e) { return; }
-    if (!targetBlock) return;
-
-    const target = targetBlock.top - editorScroller.clientHeight / 2;
-    const clamped = Math.max(0, Math.min(editorMax, target));
+    const clamped = Math.max(0, Math.min(editorMax, targetTop));
     if (Math.abs(editorScroller.scrollTop - clamped) < 1) return;
     _setScrollTop(editorScroller, clamped);
 }
