@@ -2316,7 +2316,24 @@ function setupSyncAnchorRefresh() {
         } catch (e) { /* ignore */ }
     }
 
-    window.__mkSyncDebug = () => ({
+    window.__mkAnchorSelfTest = function () {
+    try {
+        const before = getContent();
+        setContent('# T1\n\npara\n\n## T2\n\npara\n\n## T3\n\nend');
+        updatePreview();
+        updateSyncAnchors();
+        const count = (_syncAnchors || []).length;
+        const sample = (_syncAnchors || []).slice(0, 3);
+        setContent(before);
+        updatePreview();
+        updateSyncAnchors();
+        return { count: count, sample: sample };
+    } catch (e) {
+        return { count: -1, error: String(e) };
+    }
+};
+
+window.__mkSyncDebug = () => ({
         anchors: (_syncAnchors || []).length,
         first: (_syncAnchors && _syncAnchors[0]) || null,
         last: (_syncAnchors && _syncAnchors[_syncAnchors.length - 1]) || null,
