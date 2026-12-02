@@ -70,6 +70,21 @@
         dark: '深色',
         about: '关于 MarkEase',
         check_update: '检查更新',
+
+        // ★ v2.1.9：软件帮助窗口
+        help_guide: '帮助',
+        help_title: 'MarkEase 帮助',
+        help_search_placeholder: '搜索帮助…',
+        help_no_results: '没有匹配内容',
+        help_loading: '正在加载帮助…',
+        help_load_failed: '帮助加载失败',
+        help_match_count: '{current} / {total}',
+        help_prev: '上一个匹配',
+        help_next: '下一个匹配',
+        help_clear_search: '清除搜索',
+        help_back_to_top: '回到顶部',
+        help_applies_to: '适用版本',
+
         close: '关闭',
         cancel: '取消',
         discard: '不保存',

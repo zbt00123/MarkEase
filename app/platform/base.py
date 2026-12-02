@@ -17,6 +17,44 @@ MarkEase 平台抽象层：默认实现 / 接口约定。
 import os
 import shutil
 import subprocess
+import time
+
+
+def record_native_drop_paths(api, event):
+    """从 pywebview 的 DOM ``drop`` 事件里取出原生文件路径并缓存。
+
+    pywebview 会在事件的 ``dataTransfer.files[*].pywebviewFullPath`` 中填入
+    完整本地路径（Windows 来自 ``CoreWebView2File.Path``，macOS 来自
+    ``NSPasteboard``）。返回去重后的路径列表；``api`` 为空时只解析不写缓存。
+    """
+    paths = []
+    try:
+        dt = (event or {}).get('dataTransfer') or {}
+        files = dt.get('files') or []
+        for item in files:
+            try:
+                raw = (item.get('pywebviewFullPath') or
+                       item.get('path') or '')
+            except Exception:
+                raw = ''
+            if not raw:
+                continue
+            try:
+                path = os.path.normpath(str(raw))
+            except Exception:
+                path = str(raw)
+            if path and path not in paths:
+                paths.append(path)
+    except Exception:
+        return []
+
+    if api is not None and paths:
+        try:
+            api._pending_drop_paths = paths
+            api._pending_drop_ts = time.time()
+        except Exception:
+            pass
+    return paths
 
 
 class PlatformBase:
@@ -60,6 +98,77 @@ class PlatformBase:
     def start_open_file_watcher(self, window, api):
         """窗口就绪后监听"系统再次要求打开文件"（如 macOS Apple Event）。"""
         return None
+
+    def install_native_drop(self, window, api=None):
+        """安装系统原生文件拖放钩子（Windows WebView2 / macOS WKWebView）。
+
+        浏览器安全模型不会把拖入文件的本地路径暴露给页面：``File.path``
+        为空、``text/uri-list`` 只有文件名，所以页面只能显示文件名。
+        pywebview 6 为 DOM 的 ``drop`` 事件实现了原生路径转发：
+
+        - Windows(WebView2)：``postMessageWithAdditionalObjects`` 把
+          ``CoreWebView2File`` 交给宿主，宿主取得 ``Path``；
+        - macOS(WKWebView)：重写 ``performDragOperation:``，从
+          ``NSPasteboard`` 读取 ``NSURL`` 文件路径。
+
+        这里在页面已有的 drop 容器上注册一个 Python 侧监听器，把原生路径
+        缓存到 ``api._pending_drop_paths``；页面在真正的 drop 事件里调用
+        ``api.take_native_drop()`` 取走，这样"文件只是拖过窗口、没有松手"
+        不会误打开。Linux 的 GTK 钩子保持不变（行为一致，见 linux.py）。
+
+        低版本 pywebview 没有 DOM 拖放转发能力时安全跳过，页面仍按原有
+        方式打开文件（路径为空时显示文件名）。
+        """
+        if getattr(self, '_native_drop_installed', False):
+            return False
+        self._native_drop_installed = True
+
+        try:
+            from webview.dom import DOMEventHandler
+        except Exception as e:
+            print(f'[MarkEase][{self.name}] native drop unavailable: {e}',
+                  flush=True)
+            return False
+
+        def _on_drop(event):
+            try:
+                paths = record_native_drop_paths(api, event)
+                if paths:
+                    print(f'[MarkEase][{self.name}] native drop paths: '
+                          f'{paths}', flush=True)
+            except Exception as e:
+                print(f'[MarkEase][{self.name}] native drop handler failed: '
+                      f'{e}', flush=True)
+
+        handler = DOMEventHandler(_on_drop)
+        selectors = '#editor-container, #preview-container, #preview'
+        installed = 0
+        try:
+            elements = window.dom.get_elements(selectors)
+        except Exception as e:
+            print(f'[MarkEase][{self.name}] native drop query failed: {e}',
+                  flush=True)
+            elements = []
+        for idx, el in enumerate(elements):
+            try:
+                # ★ 不用 el.events.drop += handler：pywebview 6.2 的
+                #   Element.__generate_events 只枚举 element 与"祖父"原型，
+                #   <article id="preview"> 的 ondrop 在 HTMLElement.prototype
+                #   上，会被漏掉（报 'EventContainer' has no attribute 'drop'）。
+                #   直接 el.on('drop', ...) 不依赖该枚举，同时会正确增加
+                #   _dnd_state['num_listeners']，原生路径转发照常生效。
+                el.on('drop', handler)
+                if len(el._event_handlers.get('drop', [])) > 0:
+                    installed += 1
+            except Exception as e:
+                print(f'[MarkEase][{self.name}] native drop bind failed '
+                      f'(idx={idx}): {e}', flush=True)
+
+        if installed:
+            print(f'[MarkEase][{self.name}] native file-drop hook installed '
+                  f'({installed} containers)', flush=True)
+            return True
+        return False
 
     def install_webview_recovery(self, window, api):
         """安装 WebView 崩溃自恢复（仅 Windows WebView2 有实现）。"""

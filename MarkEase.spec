@@ -21,6 +21,7 @@ print(f'[spec] project_root = {project_root}')
 datas = [
     (os.path.join(project_root, 'web'), 'web'),
     (os.path.join(project_root, 'resources'), 'resources'),
+    (os.path.join(project_root, 'docs', 'help'), 'docs/help'),
     (os.path.join(project_root, 'version_info.txt'), '.'),
 ]
 

@@ -6,6 +6,8 @@
 
 [中文](docs/README_ZH.md) | **English** | [日本語](docs/README_JA.md) | [한국어](docs/README_KO.md)
 
+> 📖 **Help**: [User Guide](docs/help/en_US.md) — overview, layout, Markdown syntax, shortcuts and FAQ.
+
 > ⚠️ **Windows SmartScreen / antivirus notice**
 > The release packages are **not code-signed** yet. On first launch you may see "Windows protected your PC": click "More info → Run anyway".
 > MarkEase renders with WebView2, whose background networking and component updates are disabled at startup. If your antivirus flags it, add `MarkEase.exe` to your trusted list.
@@ -134,10 +136,12 @@
 
    | Platform | File |
    |---|---|
-   | Windows x64 | `MarkEase_v*_Windows_x64_portable.zip` → unzip and run `MarkEase.exe` |
-   | macOS Intel | `MarkEase_v*_macOS_x64.dmg` |
+   | Windows amd64 | `MarkEase_v*_Windows_amd64_portable.zip` → unzip and run `MarkEase.exe` |
+   | macOS Intel | `MarkEase_v*_macOS_amd64.dmg` |
    | macOS Apple Silicon | `MarkEase_v*_macOS_arm64.dmg` |
-   | Linux x64 | `MarkEase_v*_Linux_x64.deb` (recommended) or `..._Linux_x64.tar.gz` |
+   | Linux amd64 | `MarkEase_v*_Linux_amd64.deb` (recommended) or `..._Linux_amd64.tar.gz` |
+
+   > `amd64` means x86_64 (Intel/AMD); `arm64` means Apple Silicon / ARM64.
 
 3. On Windows, the first launch adds a "New → Markdown file" item to the context menu.
    To make MarkEase the default `.md` handler: **Help → Settings → Set as default program**.
@@ -172,11 +176,12 @@ macOS / Linux build and packaging commands are in [docs/CROSS_PLATFORM.md](docs/
 | New / Open / Save / Save As | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S` |
 | Undo / Redo | `Ctrl+Z` / `Ctrl+Y` |
 | Edit / Split / Preview mode | `Ctrl+1` / `Ctrl+2` / `Ctrl+3` |
-| Show / hide outline | `Ctrl+B` |
+| Show / hide TOC | `Ctrl+B` |
 | Zoom in / out / reset | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` |
 | Insert image | `Ctrl+Shift+I` |
 | Find / Replace | `Ctrl+F` / `Ctrl+H` |
 | Quit | `Ctrl+Q` |
+| Help | `F1` |
 | Jump to footnote / back to reference | `Ctrl + click [^N]` |
 
 > On macOS, `Ctrl` means `⌘` (Command); labels adapt to the platform.

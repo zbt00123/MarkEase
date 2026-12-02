@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MarkEase Help</title>
+    <link rel="icon" href="data:,">
+
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('markease_theme') || 'system';
+          var mql = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+          var dark = t === 'dark' || (t === 'system' && mql && mql.matches);
+          if (dark) document.documentElement.classList.add('dark');
+        } catch (e) { /* ignore */ }
+      })();
+    </script>
+
+    <link rel="stylesheet" href="css/github-markdown.css">
+    <link rel="stylesheet" href="css/highlight-github.min.css">
+    <link rel="stylesheet" href="css/highlight-github-dark.css">
+    <link rel="stylesheet" href="css/help.css">
+</head>
+<body>
+<div id="help-app">
+    <header id="help-header">
+        <div class="help-brand">
+            <span class="help-logo" id="help-logo">
+                <img id="help-logo-img" alt="MarkEase" style="display:none;">
+                <span id="help-logo-fallback">M</span>
+            </span>
+            <span id="help-title" class="help-title">MarkEase 帮助</span>
+        </div>
+        <div class="help-search" role="search">
+            <input id="help-search-input" type="search" autocomplete="off"
+                   spellcheck="false" placeholder="搜索帮助…"
+                   data-i18n-placeholder="help_search_placeholder"
+                   aria-label="搜索帮助">
+            <span id="help-search-count" class="help-search-count" aria-live="polite"></span>
+            <button id="help-search-prev" type="button" class="help-icon-btn"
+                    title="上一个匹配" data-i18n-title="help_prev">▲</button>
+            <button id="help-search-next" type="button" class="help-icon-btn"
+                    title="下一个匹配" data-i18n-title="help_next">▼</button>
+            <button id="help-search-clear" type="button" class="help-icon-btn"
+                    title="清除搜索" data-i18n-title="help_clear_search">✕</button>
+        </div>
+    </header>
+
+    <div id="help-body">
+        <aside id="help-sidebar" aria-label="帮助目录">
+            <div class="help-sidebar-head">
+                <span id="help-toc-title" class="help-sidebar-title">目录</span>
+                <span id="help-search-status" class="help-search-status"></span>
+            </div>
+            <nav id="help-toc" class="help-toc"></nav>
+            <div id="help-toc-empty" class="help-toc-empty hidden"
+                 data-i18n="help_no_results">没有匹配内容</div>
+        </aside>
+
+        <main id="help-content-wrap" class="help-content-wrap">
+            <article id="help-content" class="markdown-body help-content">
+                <p class="help-loading" data-i18n="help_loading">正在加载帮助…</p>
+            </article>
+            <button id="help-back-top" type="button" class="help-back-top"
+                    title="回到顶部" data-i18n-title="help_back_to_top"
+                    aria-label="回到顶部">↑</button>
+        </main>
+    </div>
+</div>
+
+<div id="help-lightbox" class="help-lightbox hidden" role="dialog"
+     aria-modal="true" aria-label="图片预览">
+    <img id="help-lightbox-img" alt="">
+</div>
+
+<script src="js/marked.min.js"></script>
+<script src="js/highlight.min.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/help.js"></script>
+</body>
+</html>

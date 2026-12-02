@@ -32,6 +32,11 @@
 ★ v2.1.3 新增（剪贴板）：
     - read_clipboard_text() 后端读取系统剪贴板纯文本
       （修复编辑窗口 / 预览编辑态右键菜单「粘贴」失效）
+
+★ v2.1.9 新增（软件帮助）：
+    - get_help_doc(lang)         读取 docs/help/<lang>.md
+    - open_help_window()         打开独立帮助窗口（左侧目录 / 右侧内容）
+    - notify_help_refresh()      主题 / 语言切换时热刷新帮助窗口
 """
 
 import os
@@ -436,6 +441,13 @@ class AboutApi:
         info['version'] = _read_version_from_file()
         return info
 
+    def get_help_doc(self, lang=None):
+        """帮助窗口：读取对应语言的 docs/help/<lang>.md。"""
+        if self._main_api is not None and hasattr(self._main_api, 'get_help_doc'):
+            return self._main_api.get_help_doc(lang)
+        return {'ok': False, 'error': '主 Api 未就绪', 'lang': 'zh_CN',
+                'markdown': '', 'base_url': ''}
+
     def _find_icon_path(self):
         candidates = []
         if getattr(sys, 'frozen', False):
@@ -494,7 +506,13 @@ class Api:
         self._picker_windows = []
 
         self._about_window = None
+        self._help_window = None
         self._startup_file = ''
+
+        # ★ v2.1.9：系统原生拖放路径缓存（Windows/macOS 由平台钩子写入，
+        #   Linux 由 GTK drag-data-received 写入；页面 drop 时取走）
+        self._pending_drop_paths = []
+        self._pending_drop_ts = 0
 
         from app.asset_server import AssetServer
         self._asset_server = AssetServer(web_dir=self._web_dir)
@@ -953,6 +971,9 @@ class Api:
     def _get_translations_dir(self):
         return os.path.join(self._get_base_dir(), 'resources', 'translations')
 
+    def _get_help_dir(self):
+        return os.path.join(self._get_base_dir(), 'docs', 'help')
+
     def _read_file_version(self):
         return _read_version_from_file()
 
@@ -1006,6 +1027,54 @@ class Api:
                        'Failed to load translations',
                        exception=e, lang=str(lang))
             return {'ok': False, 'error': str(e), 'lang': 'zh_CN', 'dict': {}}
+
+    def get_help_doc(self, lang=None):
+        """读取帮助文档 Markdown（按界面语言回退）。
+
+        返回的 ``base_url`` 是本地资源服务上的 ``/help/`` 前缀，帮助窗口
+        会把文档里的相对图片路径（``assets/<lang>/...``）拼到它后面。
+        """
+        try:
+            requested = lang if lang else self._settings.get('language',
+                                                             'system')
+            if not requested or requested == 'system':
+                requested = self._resolve_system_language()
+            lang_code = _normalize_lang_code(requested)
+
+            help_dir = self._get_help_dir()
+            candidates = []
+            for code in (lang_code, 'en_US', 'zh_CN'):
+                if code and code not in candidates:
+                    candidates.append(code)
+
+            for code in candidates:
+                path = os.path.join(help_dir, f'{code}.md')
+                if not os.path.isfile(path):
+                    continue
+                with open(path, 'r', encoding='utf-8') as f:
+                    markdown = f.read()
+                return {
+                    'ok': True,
+                    'lang': code,
+                    'requested': lang_code,
+                    'markdown': markdown,
+                    'base_url': f'http://127.0.0.1:{self._asset_port}/help/',
+                    'version': _read_version_from_file(),
+                }
+
+            return {
+                'ok': False,
+                'error': '未找到帮助文档',
+                'lang': lang_code,
+                'markdown': '',
+                'base_url': f'http://127.0.0.1:{self._asset_port}/help/',
+            }
+        except Exception as e:
+            _log_error('get_help_doc_failed',
+                       'Failed to load help document',
+                       exception=e, lang=str(lang))
+            return {'ok': False, 'error': str(e), 'lang': 'zh_CN',
+                    'markdown': '', 'base_url': ''}
 
     def get_language(self):
         return self._settings.get('language', 'system')
@@ -1298,6 +1367,7 @@ class Api:
                 pass
         self._picker_windows.clear()
         self._about_window = None
+        self._help_window = None
         return {'ok': True}
 
     def close_window(self):
@@ -1335,9 +1405,8 @@ class Api:
         except Exception as e:
             return {'ok': False, 'error': str(e)}
 
-    # ---------- 关于窗口 ----------
-    def _get_about_window_title(self):
-        fallback = '关于 MarkEase'
+    # ---------- 关于 / 帮助窗口 ----------
+    def _get_translation(self, key, fallback):
         try:
             lang = self._settings.get('language', 'system')
             if not lang or lang == 'system':
@@ -1349,12 +1418,18 @@ class Api:
             if os.path.exists(path):
                 with open(path, 'r', encoding='utf-8') as f:
                     data = json.load(f)
-                t = data.get('about_title')
-                if t:
-                    return str(t)
+                value = data.get(key)
+                if value:
+                    return str(value)
         except Exception:
             pass
         return fallback
+
+    def _get_about_window_title(self):
+        return self._get_translation('about_title', '关于 MarkEase')
+
+    def _get_help_window_title(self):
+        return self._get_translation('help_title', 'MarkEase 帮助')
 
     def open_about_window(self):
         if self._about_window is not None:
@@ -1458,6 +1533,107 @@ class Api:
         except Exception as e:
             return {'ok': False, 'error': str(e)}
 
+    # ---------- 帮助窗口 ----------
+    def open_help_window(self):
+        if self._help_window is not None:
+            try:
+                self._help_window.restore()
+                return {'ok': True, 'focused': True}
+            except Exception:
+                self._help_window = None
+
+        title = self._get_help_window_title()
+        help_api = AboutApi(web_dir=self._web_dir, main_api=self)
+        url = f'http://127.0.0.1:{self._asset_port}/web/help.html'
+
+        help_window = None
+        help_pos = None
+        width, height = 1120, 780
+        try:
+            help_pos = platform.child_window_position(
+                self._window, width, height)
+        except Exception:
+            help_pos = None
+        if not help_pos:
+            try:
+                info = self._window.evaluate_js(
+                    '({x: window.screenX, y: window.screenY,'
+                    ' w: window.outerWidth, h: window.outerHeight})')
+                if isinstance(info, dict) and info.get('w'):
+                    help_pos = (int(info['x'] + (info['w'] - width) / 2),
+                                int(info['y'] + (info['h'] - height) / 2))
+            except Exception:
+                help_pos = None
+
+        try:
+            help_kwargs = dict(
+                title=title,
+                url=url,
+                js_api=help_api,
+                width=width,
+                height=height,
+                min_size=(820, 560),
+                resizable=True,
+                on_top=False,
+            )
+            if help_pos:
+                help_kwargs['x'] = help_pos[0]
+                help_kwargs['y'] = help_pos[1]
+            help_window = webview.create_window(**help_kwargs)
+        except TypeError:
+            try:
+                help_window = webview.create_window(
+                    title=title,
+                    url=url,
+                    js_api=help_api,
+                    width=width,
+                    height=height,
+                    min_size=(820, 560),
+                    resizable=True,
+                )
+            except Exception as e:
+                _log_error('open_help_window_failed',
+                           'help window create failed',
+                           exception=e)
+                return {'ok': False, 'error': str(e)}
+        except Exception as e:
+            _log_error('open_help_window_failed',
+                       'help window create failed',
+                       exception=e)
+            return {'ok': False, 'error': str(e)}
+
+        help_api.set_window(help_window)
+        self._help_window = help_window
+        self._picker_windows.append(help_window)
+
+        def _on_closed():
+            if self._help_window is help_window:
+                self._help_window = None
+            try:
+                if help_window in self._picker_windows:
+                    self._picker_windows.remove(help_window)
+            except Exception:
+                pass
+
+        try:
+            help_window.events.closed += _on_closed
+        except Exception:
+            pass
+
+        return {'ok': True}
+
+    def notify_help_refresh(self):
+        w = self._help_window
+        if w is None:
+            return {'ok': False, 'skipped': True, 'reason': 'no help window'}
+        try:
+            w.evaluate_js(
+                'window.__refreshFromMain && window.__refreshFromMain();'
+            )
+            return {'ok': True}
+        except Exception as e:
+            return {'ok': False, 'error': str(e)}
+
     # ---------- 图片选择弹窗 ----------
     def open_image_picker(self):
         from app.image_picker import ImagePickerApi
@@ -1527,7 +1703,7 @@ class Api:
 
     # ---------- 拖拽导入 ----------
     def read_markdown_file(self, path):
-        """拖入 .md 时直接读取内容并打开（Linux 拖放只有路径）。"""
+        """拖入 .md 时直接读取内容并打开（原生拖放只给路径）。"""
         try:
             if not path or not os.path.isfile(path):
                 return {'ok': False, 'error': '文件不存在'}
@@ -1540,20 +1716,43 @@ class Api:
         except Exception as e:
             return {'ok': False, 'error': str(e)}
 
-    def take_native_drop(self):
-        """取走 Linux GTK 侧缓存的文件路径。
+    def take_native_drop(self, wait_ms=0):
+        """取走平台钩子缓存的原生文件路径。
 
         页面自己的 drop 事件（真正松手）里调用它，避免"文件拖过窗口就被
         导入"。缓存带时间戳，超过 15 秒视为过期（防止拖着经过后残留）。
+
+        Windows / macOS 的原生路径由 pywebview 在 drop 之后异步转发，比
+        页面的 drop 事件稍晚一点到达；``wait_ms`` 允许页面短暂等待（最多
+        3 秒），拿到路径后仍走与 Linux 相同的 importDroppedPaths 入口。
         """
         import time as _time
-        paths = list(getattr(self, '_pending_drop_paths', []) or [])
-        ts = getattr(self, '_pending_drop_ts', 0) or 0
-        self._pending_drop_paths = []
-        self._pending_drop_ts = 0
-        if paths and (_time.time() - ts) > 15:
-            return {'ok': True, 'paths': []}
-        return {'ok': True, 'paths': paths}
+
+        try:
+            wait = int(wait_ms or 0)
+        except Exception:
+            wait = 0
+        wait = max(0, min(wait, 3000))
+        deadline = _time.time() + wait / 1000.0
+
+        while True:
+            paths = list(getattr(self, '_pending_drop_paths', []) or [])
+            ts = getattr(self, '_pending_drop_ts', 0) or 0
+
+            if paths:
+                self._pending_drop_paths = []
+                self._pending_drop_ts = 0
+                if (_time.time() - ts) > 15:
+                    # 过期缓存：继续等待本次拖放的新路径（wait_ms > 0 时）
+                    if _time.time() >= deadline:
+                        return {'ok': True, 'paths': []}
+                    _time.sleep(0.02)
+                    continue
+                return {'ok': True, 'paths': paths}
+
+            if _time.time() >= deadline:
+                return {'ok': True, 'paths': []}
+            _time.sleep(0.02)
 
     def import_dropped_file(self, path):
         if not path:

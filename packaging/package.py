@@ -8,8 +8,8 @@ MarkEase Linux / macOS 产物打包脚本（在对应系统的 runner 上执行�
     python packaging/package.py --target macos-arm64 --dist dist --out out
 
 产物：
-    Linux : MarkEase_v<版本>_Linux_x64.tar.gz + .deb
-    macOS : MarkEase_v<版本>_macOS_<arch>.dmg
+    Linux : MarkEase_v<版本>_Linux_amd64.tar.gz + .deb
+    macOS : MarkEase_v<版本>_macOS_amd64.dmg / _macOS_arm64.dmg
 
 可选环境变量（macOS 签名 / 公证）：
     MK_CODESIGN_IDENTITY   Developer ID Application 证书名；缺省为 ad-hoc "-"
@@ -235,7 +235,7 @@ def package_linux(root, dist, out, version, variant=''):
     os.makedirs(out, exist_ok=True)
     artifacts = []
 
-    tar_name = f'MarkEase_v{version}_Linux_x64{suffix}.tar.gz'
+    tar_name = f'MarkEase_v{version}_Linux_amd64{suffix}.tar.gz'
     tar_path = os.path.join(out, tar_name)
     run(['tar', '-czf', tar_path, '-C', dist, 'MarkEase'])
     artifacts.append(tar_path)
@@ -316,7 +316,7 @@ def package_linux(root, dist, out, version, variant=''):
                 f.write(body)
             os.chmod(path, 0o755)
 
-        deb_name = f'MarkEase_v{version}_Linux_x64{suffix}.deb'
+        deb_name = f'MarkEase_v{version}_Linux_amd64{suffix}.deb'
         deb_path = os.path.join(out, deb_name)
         run(['dpkg-deb', '--build', '--root-owner-group', stage, deb_path])
         artifacts.append(deb_path)
@@ -503,7 +503,7 @@ def main():
     if args.target == 'linux-x64':
         artifacts = package_linux(root, dist, out, version, args.variant)
     elif args.target == 'macos-x64':
-        artifacts = package_macos(root, dist, out, version, 'x64')
+        artifacts = package_macos(root, dist, out, version, 'amd64')
     else:
         artifacts = package_macos(root, dist, out, version, 'arm64')
 

@@ -19,16 +19,20 @@ One run builds every platform in parallel:
 
 | Job | Runner | Output |
 |---|---|---|
-| `windows-x64` | `windows-latest` | `MarkEase_v<ver>_Windows_x64_portable.zip` |
-| `linux-x64` | `ubuntu-22.04` | `MarkEase_v<ver>_Linux_x64.tar.gz`, `.deb` |
-| `macos-x64` | `macos-15-intel` | `MarkEase_v<ver>_macOS_x64.dmg` |
-| `macos-arm64` | `macos-26` | `MarkEase_v<ver>_macOS_arm64.dmg` |
+| `windows_amd64` | `windows-latest` | `MarkEase_v<ver>_Windows_amd64_portable.zip` |
+| `linux_amd64` | `ubuntu-22.04` | `MarkEase_v<ver>_Linux_amd64.tar.gz`, `.deb` |
+| `macos_amd64` | `macos-15-intel` | `MarkEase_v<ver>_macOS_amd64.dmg` |
+| `macos_arm64` | `macos-26` | `MarkEase_v<ver>_macOS_arm64.dmg` |
 
 How to run:
 
 1. Open **Actions → Build all platforms → Run workflow** (branch `main`).
-2. Wait for the four jobs; download all artifacts from the same run.
-3. Pushing a `v*` tag triggers the same workflow and produces all four files.
+2. Wait for the builds; download all artifacts from the same run.
+3. Pushing a `v*` tag triggers the same workflow, and the `release` job
+   publishes a GitHub Release with every package plus `SHA256SUMS_v<ver>.txt`.
+
+Package names use the architecture suffix everywhere: `amd64` = x86_64
+(Intel/AMD), `arm64` = Apple Silicon / ARM64.
 
 The macOS dmg is built with `dmgbuild`: Finder opens it with a custom
 background showing an arrow from `MarkEase.app` to an `Applications` shortcut
@@ -102,7 +106,7 @@ run, the legacy package for the older 信创 baseline.
 | Python | actions/setup-python 3.14 (glibc 2.35) | python-build-standalone 3.14 (glibc 2.17) |
 | PyGObject | wheel-less build on jammy | built in the bullseye userland (GLib 2.66) |
 | extra bundled libs | none | `libffi.so.8`, `libssl.so.3`, `libcrypto.so.3` |
-| artifact | `..._Linux_x64.deb` | `..._Linux_x64_legacy.deb` |
+| artifact | `..._Linux_amd64.deb` | `..._Linux_amd64_legacy.deb` |
 | covers | Ubuntu 22.04+, Debian 12+, deepin 23, openKylin 2 | Kylin V10, Debian 11 (glibc 2.31) |
 
 Both use the same package name (`markease`), so a machine installs exactly one
@@ -232,14 +236,14 @@ sudo apt install -y libgtk-3-0t64 libwebkit2gtk-4.1-0 \
   gir1.2-gtk-3.0 gir1.2-webkit2-4.1 libglib2.0-0t64 libcairo2 libpango-1.0-0
 # On 22.04 the names are libgtk-3-0 / libglib2.0-0 (no t64 suffix).
 
-tar -xzf /mnt/c/path/to/MarkEase_v2.1.8_Linux_x64.tar.gz
+tar -xzf /mnt/c/path/to/MarkEase_v2.1.9_Linux_amd64.tar.gz
 cd MarkEase
 ./MarkEase
 ```
 
 - If the window is blank, keep `WEBKIT_DISABLE_DMABUF_RENDERER=1` (the app sets
   it by default) and try `LIBGL_ALWAYS_SOFTWARE=1 ./MarkEase`.
-- Test the `.deb` too: `sudo apt install ./MarkEase_v2.1.6_Linux_x64.deb`,
+- Test the `.deb` too: `sudo apt install ./MarkEase_v2.1.6_Linux_amd64.deb`,
   then run `markease`.
 - On Windows 10 (no WSLg), install VcXsrv/X410, then
   `export DISPLAY=$(ip route | awk '/default/ {print $3}'):0` before running.

@@ -312,5 +312,17 @@
   "预览编辑已同步到 Markdown": "プレビュー編集を Markdown に同期しました",
   "预览编辑异常（内容膨胀），已放弃本次同步": "プレビュー編集エラー（内容増加）のため同期を中止しました",
   "预览编辑异常（跨行），已放弃本次同步": "プレビュー編集エラー（行跨ぎ）のため同期を中止しました",
-  "starting": "起動中…"
+  "starting": "起動中…",
+  "help_guide": "ヘルプ",
+  "help_title": "MarkEase ヘルプ",
+  "help_search_placeholder": "ヘルプを検索…",
+  "help_no_results": "一致する項目がありません",
+  "help_loading": "ヘルプを読み込み中…",
+  "help_load_failed": "ヘルプの読み込みに失敗しました",
+  "help_match_count": "{current} / {total}",
+  "help_prev": "前の一致",
+  "help_next": "次の一致",
+  "help_clear_search": "検索をクリア",
+  "help_back_to_top": "トップへ戻る",
+  "help_applies_to": "対象バージョン"
 }

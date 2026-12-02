@@ -312,5 +312,17 @@
   "预览编辑已同步到 Markdown": "預覽編輯已同步到 Markdown",
   "预览编辑异常（内容膨胀），已放弃本次同步": "預覽編輯異常（內容膨脹），已放棄本次同步",
   "预览编辑异常（跨行），已放弃本次同步": "預覽編輯異常（跨行），已放棄本次同步",
-  "starting": "正在啟動…"
+  "starting": "正在啟動…",
+  "help_guide": "說明",
+  "help_title": "MarkEase 說明",
+  "help_search_placeholder": "搜尋說明…",
+  "help_no_results": "沒有符合的內容",
+  "help_loading": "正在載入說明…",
+  "help_load_failed": "說明載入失敗",
+  "help_match_count": "{current} / {total}",
+  "help_prev": "上一個符合項",
+  "help_next": "下一個符合項",
+  "help_clear_search": "清除搜尋",
+  "help_back_to_top": "回到頂部",
+  "help_applies_to": "適用版本"
 }

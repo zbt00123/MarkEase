@@ -1,0 +1,571 @@
+/* MarkEase Help window (v2.1.9) */
+
+:root {
+    --help-bg: #ffffff;
+    --help-fg: #1f2328;
+    --help-muted: #656d76;
+    --help-border: #d0d7de;
+    --help-sidebar: #f6f8fa;
+    --help-hover: #eaeef2;
+    --help-accent: #0969da;
+    --help-accent-soft: #ddf4ff;
+    --help-hit: #fff3a3;
+    --help-hit-current: #ffd33d;
+    --help-shadow: 0 1px 3px rgba(31, 35, 40, 0.08);
+    --help-header-h: 58px;
+}
+
+html.dark,
+body.dark {
+    --help-bg: #0d1117;
+    --help-fg: #e6edf3;
+    --help-muted: #8b949e;
+    --help-border: #30363d;
+    --help-sidebar: #161b22;
+    --help-hover: #21262d;
+    --help-accent: #2f81f7;
+    --help-accent-soft: rgba(56, 139, 253, 0.16);
+    --help-hit: #5a4a00;
+    --help-hit-current: #9e6a03;
+    --help-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    color-scheme: dark;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    overflow: hidden;
+    background: var(--help-bg);
+    color: var(--help-fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+        "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+#help-app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+}
+
+/* ============ 顶栏 ============ */
+#help-header {
+    flex: 0 0 var(--help-header-h);
+    height: var(--help-header-h);
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 0 18px 0 20px;
+    background: var(--help-bg);
+    border-bottom: 1px solid var(--help-border);
+    z-index: 5;
+}
+
+.help-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 0 1 auto;
+}
+
+.help-logo {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #1f6feb, #8250df);
+    color: #fff;
+    font-size: 17px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 30px;
+    overflow: hidden;
+    box-shadow: var(--help-shadow);
+}
+
+/* 图标加载成功后与「关于」窗口保持完全一致：去掉渐变底，直接显示应用图标 */
+.help-logo.has-icon {
+    background: transparent;
+    box-shadow: none;
+}
+
+.help-logo img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: 7px;
+}
+
+.help-logo #help-logo-fallback {
+    line-height: 1;
+}
+
+.help-logo.has-icon #help-logo-fallback {
+    display: none;
+}
+
+.help-title {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.help-search {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 1 auto;
+    background: var(--help-sidebar);
+    border: 1px solid var(--help-border);
+    border-radius: 8px;
+    padding: 3px 5px 3px 10px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.help-search:focus-within {
+    border-color: var(--help-accent);
+    box-shadow: 0 0 0 3px var(--help-accent-soft);
+}
+
+#help-search-input {
+    width: 290px;
+    max-width: 38vw;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--help-fg);
+    font: inherit;
+    font-size: 13px;
+    padding: 4px 2px;
+}
+
+#help-search-input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+#help-search-input::placeholder {
+    color: var(--help-muted);
+}
+
+.help-search-count {
+    min-width: 44px;
+    text-align: center;
+    font-size: 11.5px;
+    color: var(--help-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.help-icon-btn {
+    border: 0;
+    background: transparent;
+    color: var(--help-muted);
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 11px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
+
+.help-icon-btn:hover {
+    background: var(--help-hover);
+    color: var(--help-fg);
+}
+
+.help-icon-btn:active {
+    transform: translateY(1px);
+}
+
+/* ============ 主体 ============ */
+#help-body {
+    flex: 1 1 auto;
+    display: flex;
+    min-height: 0;
+}
+
+#help-sidebar {
+    flex: 0 0 286px;
+    width: 286px;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--help-sidebar);
+    border-right: 1px solid var(--help-border);
+}
+
+.help-sidebar-head {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 16px 18px 8px;
+}
+
+.help-sidebar-title {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--help-muted);
+}
+
+.help-search-status {
+    font-size: 11px;
+    color: var(--help-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.help-toc {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 2px 8px 22px;
+    scrollbar-width: thin;
+}
+
+.help-toc-link {
+    display: block;
+    padding: 5px 10px 5px 12px;
+    margin: 1px 0;
+    border-left: 2px solid transparent;
+    border-radius: 0 5px 5px 0;
+    color: var(--help-fg);
+    text-decoration: none;
+    font-size: 13px;
+    line-height: 1.45;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+.help-toc-link.level-3 {
+    padding-left: 26px;
+    font-size: 12.5px;
+    color: var(--help-muted);
+}
+
+.help-toc-link:hover {
+    background: var(--help-hover);
+}
+
+.help-toc-link.active {
+    border-left-color: var(--help-accent);
+    background: var(--help-accent-soft);
+    color: var(--help-accent);
+    font-weight: 600;
+}
+
+.help-toc-link.hidden {
+    display: none;
+}
+
+.help-toc-empty {
+    padding: 10px 18px;
+    font-size: 12px;
+    color: var(--help-muted);
+}
+
+.help-toc-empty.hidden {
+    display: none;
+}
+
+/* ============ 内容区 ============ */
+.help-content-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    position: relative;
+    background: var(--help-bg);
+    scroll-behavior: smooth;
+}
+
+.help-content {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 26px 46px 110px;
+    background: transparent;
+    font-size: 15.5px;
+}
+
+/* github-markdown.css 的暗色变量按系统媒体查询定义。
+   帮助窗口以应用内主题为准（可能是浅色 + 系统深色），这里显式写死
+   浅色变量；body.dark 时再由下方覆盖成暗色。 */
+.help-content.markdown-body {
+    --color-fg-default: #1f2328;
+    --color-fg-muted: #656d76;
+    --color-fg-subtle: #6e7781;
+    --color-canvas-default: #ffffff;
+    --color-canvas-subtle: #f6f8fa;
+    --color-border-default: #d0d7de;
+    --color-border-muted: hsla(210, 18%, 87%, 1);
+    --color-neutral-muted: rgba(175, 184, 193, 0.2);
+    --color-accent-fg: #0969da;
+    --color-accent-emphasis: #0969da;
+    --color-attention-subtle: #fff8c5;
+    background: transparent;
+    color: var(--help-fg);
+}
+
+.help-content h1,
+.help-content h2,
+.help-content h3,
+.help-content h4 {
+    scroll-margin-top: 18px;
+}
+
+.help-content h2 {
+    margin-top: 34px;
+}
+
+.help-content h3 {
+    margin-top: 26px;
+}
+
+.help-content img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 18px auto;
+    border: 1px solid var(--help-border);
+    border-radius: 6px;
+    box-shadow: var(--help-shadow);
+    cursor: zoom-in;
+    background: var(--help-bg);
+}
+
+.help-content pre {
+    border: 1px solid var(--help-border);
+}
+
+.help-content table {
+    border: 1px solid var(--help-border);
+    border-radius: 6px;
+}
+
+.help-content blockquote {
+    border-left: 3px solid var(--help-border);
+}
+
+.help-content .help-loading,
+.help-content .help-error {
+    color: var(--help-muted);
+    font-size: 13.5px;
+    padding: 18px 0;
+}
+
+.help-content .help-error {
+    color: #d1242f;
+}
+
+body.dark .help-content .help-error {
+    color: #f85149;
+}
+
+/* github-markdown.css 的暗色变量按系统媒体查询定义；
+   应用内主题可能和系统不同，这里显式覆盖。 */
+body.dark .help-content.markdown-body {
+    --color-fg-default: #e6edf3;
+    --color-fg-muted: #8b949e;
+    --color-fg-subtle: #6e7681;
+    --color-canvas-default: #0d1117;
+    --color-canvas-subtle: #161b22;
+    --color-border-default: #30363d;
+    --color-border-muted: #21262d;
+    --color-neutral-muted: rgba(110, 118, 129, 0.4);
+    --color-accent-fg: #2f81f7;
+    --color-accent-emphasis: #1f6feb;
+    --color-attention-subtle: rgba(187, 128, 9, 0.2);
+    background: transparent;
+    color: #e6edf3;
+}
+
+body.dark .help-content.markdown-body table tr {
+    background-color: #0d1117;
+}
+
+body.dark .help-content.markdown-body table tr:nth-child(2n) {
+    background-color: #161b22;
+}
+
+body.dark .help-content.markdown-body pre,
+body.dark .help-content.markdown-body code {
+    color: #e6edf3;
+}
+
+/* ============ 搜索高亮 ============ */
+.markdown-body mark.help-hit {
+    background: var(--help-hit);
+    color: inherit;
+    padding: 0 1px;
+    border-radius: 2px;
+}
+
+.markdown-body mark.help-hit.current {
+    background: var(--help-hit-current);
+    box-shadow: 0 0 0 1px rgba(154, 103, 0, 0.55);
+}
+
+body.dark .markdown-body mark.help-hit {
+    color: #f0f6fc;
+}
+
+/* ============ 返回顶部 ============ */
+.help-back-top {
+    position: fixed;
+    right: 26px;
+    bottom: 24px;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 1px solid var(--help-border);
+    background: var(--help-bg);
+    color: var(--help-muted);
+    font-size: 17px;
+    cursor: pointer;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(8px);
+    transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s;
+    box-shadow: 0 2px 10px rgba(31, 35, 40, 0.16);
+    z-index: 8;
+}
+
+.help-back-top.show {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+.help-back-top:hover {
+    color: var(--help-accent);
+    border-color: var(--help-accent);
+}
+
+/* ============ 图片灯箱 ============ */
+.help-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 26px;
+    background: rgba(0, 0, 0, 0.82);
+    cursor: zoom-out;
+}
+
+.help-lightbox.hidden {
+    display: none;
+}
+
+.help-lightbox img {
+    max-width: 95vw;
+    max-height: 92vh;
+    border-radius: 6px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+    background: #fff;
+    cursor: default;
+}
+
+/* ============ 滚动条 ============ */
+.help-toc::-webkit-scrollbar,
+.help-content-wrap::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+.help-toc::-webkit-scrollbar-thumb,
+.help-content-wrap::-webkit-scrollbar-thumb {
+    background: rgba(110, 118, 129, 0.35);
+    border-radius: 6px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+}
+
+.help-toc::-webkit-scrollbar-thumb:hover,
+.help-content-wrap::-webkit-scrollbar-thumb:hover {
+    background: rgba(110, 118, 129, 0.55);
+    background-clip: content-box;
+}
+
+/* ============ 窄窗口 ============ */
+@media (max-width: 980px) {
+    #help-sidebar {
+        flex-basis: 244px;
+        width: 244px;
+    }
+
+    .help-content {
+        padding: 22px 30px 100px;
+    }
+
+    #help-search-input {
+        width: 200px;
+    }
+}
+
+@media (max-width: 780px) {
+    #help-sidebar {
+        flex-basis: 210px;
+        width: 210px;
+    }
+
+    .help-title {
+        display: none;
+    }
+
+    .help-content {
+        padding: 20px 22px 90px;
+        font-size: 15px;
+    }
+}
+
+@media print {
+    #help-header,
+    #help-sidebar,
+    .help-back-top {
+        display: none !important;
+    }
+
+    body,
+    #help-app,
+    .help-content-wrap {
+        height: auto;
+        overflow: visible;
+        display: block;
+    }
+
+    .help-content {
+        max-width: none;
+        padding: 0;
+    }
+}

@@ -6,6 +6,8 @@
 
 **中文** | [English](../README.md) | [日本語](README_JA.md) | [한국어](README_KO.md)
 
+> 📖 **使用帮助**：[帮助文档](help/zh_CN.md) — 概述、界面布局、Markdown 语法、快捷键与常见问题。
+
 > ⚠️ **Windows SmartScreen / 杀毒软件提示**
 > 发布包目前**尚未进行代码签名**，首次运行时可能看到「Windows 已保护你的电脑」：
 > 点击「更多信息 → 仍要运行」即可。
@@ -135,10 +137,12 @@
 
    | 平台 | 文件 |
    |---|---|
-   | Windows x64 | `MarkEase_v*_Windows_x64_portable.zip` → 解压后双击 `MarkEase.exe` |
-   | macOS Intel | `MarkEase_v*_macOS_x64.dmg` |
+   | Windows amd64 | `MarkEase_v*_Windows_amd64_portable.zip` → 解压后双击 `MarkEase.exe` |
+   | macOS Intel | `MarkEase_v*_macOS_amd64.dmg` |
    | macOS Apple Silicon | `MarkEase_v*_macOS_arm64.dmg` |
-   | Linux x64 | `MarkEase_v*_Linux_x64.deb`（推荐）或 `..._Linux_x64.tar.gz` |
+   | Linux amd64 | `MarkEase_v*_Linux_amd64.deb`（推荐）或 `..._Linux_amd64.tar.gz` |
+
+   > `amd64` 即 x86_64（Intel / AMD）；`arm64` 即 Apple Silicon / ARM64。
 
 3. Windows 首次启动会自动添加右键「新建 → Markdown 文件」项。
    如需设为 `.md` 默认程序：**帮助 → 设置 → 设为默认打开程序**。
@@ -178,6 +182,7 @@ macOS / Linux 的构建与打包命令见 [docs/CROSS_PLATFORM.md](CROSS_PLATFOR
 | 插入图片 | `Ctrl+Shift+I` |
 | 查找 / 替换 | `Ctrl+F` / `Ctrl+H` |
 | 退出 | `Ctrl+Q` |
+| 打开帮助 | `F1` |
 | 跳转脚注定义 / 回到引用 | `Ctrl + 点击 [^N]` |
 
 > macOS 上 `Ctrl` 对应 `⌘`（Command），界面会按平台自动显示。

@@ -1480,6 +1480,16 @@ def main():
                        'start_open_file_watcher raised',
                        exception=e)
 
+        # Windows / macOS：系统原生文件拖放路径（Linux 用 GTK 钩子）
+        if not platform.is_linux:
+            try:
+                platform.install_native_drop(window, api)
+            except Exception as e:
+                print(f'[MarkEase] install_native_drop failed: {e}')
+                _log_error('install_native_drop_failed',
+                           'platform.install_native_drop raised',
+                           exception=e)
+
         # CI 冒烟测试：页面 loaded 之后才能安全 evaluate_js
         # on_loaded 可能触发多次（reload / 重建），只跑一次
         if not _test_started['done']:

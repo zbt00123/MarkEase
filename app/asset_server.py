@@ -35,6 +35,12 @@ ALLOWED_FS_EXTS = {
     '.js', '.mjs', '.css', '.json', '.html',
 }
 
+# 帮助文档配图（/help/）
+ALLOWED_HELP_EXTS = {
+    '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico',
+    '.md',
+}
+
 MIME_OVERRIDES = {
     '.mjs': 'application/javascript; charset=utf-8',
     '.js': 'application/javascript; charset=utf-8',
@@ -171,14 +177,20 @@ def _proxy_download(url):
 
 
 class AssetServer:
-    def __init__(self, web_dir):
+    def __init__(self, web_dir, help_dir=None):
         self._web_dir = os.path.abspath(web_dir)
+        if help_dir is None:
+            # 开发环境：<project>/docs/help；打包后：<_MEIPASS>/docs/help
+            help_dir = os.path.join(
+                os.path.dirname(self._web_dir), 'docs', 'help')
+        self._help_dir = os.path.abspath(help_dir)
         self._port = None
         self._server = None
         self._thread = None
 
     def start(self):
         web_dir = self._web_dir
+        help_dir = self._help_dir
 
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
@@ -222,6 +234,23 @@ class AssetServer:
                     web_root = web_dir + os.sep
                     if not (abs_path == web_dir or abs_path.startswith(web_root)):
                         self.send_error(403, 'Forbidden')
+                        return
+                    self._serve_file(abs_path)
+                    return
+
+                # ---------- /help/*：帮助文档配图 ----------
+                if path.startswith('/help/'):
+                    rel = unquote(path[6:])
+                    abs_path = os.path.normpath(
+                        os.path.join(help_dir, rel))
+                    help_root = help_dir + os.sep
+                    if not (abs_path == help_dir or
+                            abs_path.startswith(help_root)):
+                        self.send_error(403, 'Forbidden')
+                        return
+                    ext = os.path.splitext(abs_path)[1].lower()
+                    if ext not in ALLOWED_HELP_EXTS:
+                        self.send_error(403, 'Extension not allowed')
                         return
                     self._serve_file(abs_path)
                     return

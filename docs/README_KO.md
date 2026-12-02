@@ -6,6 +6,8 @@
 
 [中文](README_ZH.md) | [English](../README.md) | [日本語](README_JA.md) | **한국어**
 
+> 📖 **사용 안내**: [도움말](help/ko_KR.md) — 개요, 화면 구성, Markdown 문법, 단축키, FAQ.
+
 > ⚠️ **Windows SmartScreen / 백신 경고**
 > 배포 패키지는 아직 **코드 서명이 되어 있지 않습니다**. 처음 실행할 때 "Windows에서 PC를 보호했습니다"가 표시되면 "추가 정보 → 실행"을 클릭하세요.
 > 이 앱은 WebView2로 렌더링하며, 시작할 때 백그라운드 네트워크와 구성 요소 업데이트를 비활성화합니다. 백신이 오탐하는 경우 `MarkEase.exe`를 신뢰 목록에 추가하세요.
@@ -134,10 +136,12 @@
 
    | 플랫폼 | 파일 |
    |---|---|
-   | Windows x64 | `MarkEase_v*_Windows_x64_portable.zip` → 압축을 풀고 `MarkEase.exe` 실행 |
-   | macOS Intel | `MarkEase_v*_macOS_x64.dmg` |
+   | Windows amd64 | `MarkEase_v*_Windows_amd64_portable.zip` → 압축을 풀고 `MarkEase.exe` 실행 |
+   | macOS Intel | `MarkEase_v*_macOS_amd64.dmg` |
    | macOS Apple Silicon | `MarkEase_v*_macOS_arm64.dmg` |
-   | Linux x64 | `MarkEase_v*_Linux_x64.deb`(권장) 또는 `..._Linux_x64.tar.gz` |
+   | Linux amd64 | `MarkEase_v*_Linux_amd64.deb`(권장) 또는 `..._Linux_amd64.tar.gz` |
+
+   > `amd64`는 x86_64(Intel/AMD), `arm64`는 Apple Silicon/ARM64를 의미합니다.
 
 3. Windows에서는 처음 실행할 때 마우스 오른쪽 버튼 "새로 만들기 → Markdown 파일"이 추가됩니다.
    `.md` 기본 프로그램으로 설정하려면: **도움말 → 설정 → 기본 프로그램으로 설정**.
@@ -177,6 +181,7 @@ macOS / Linux 빌드와 패키징 명령은 [docs/CROSS_PLATFORM.md](CROSS_PLATF
 | 이미지 삽입 | `Ctrl+Shift+I` |
 | 찾기 / 바꾸기 | `Ctrl+F` / `Ctrl+H` |
 | 종료 | `Ctrl+Q` |
+| 도움말 열기 | `F1` |
 | 각주 정의로 / 인용 위치로 돌아가기 | `Ctrl + 클릭 [^N]` |
 
 > macOS에서 `Ctrl`은 `⌘`(Command)에 해당하며, 표시는 플랫폼에 맞게 자동으로 바뀝니다.

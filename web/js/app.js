@@ -867,6 +867,7 @@ function initMenubarByHandlers() {
         lang_ko_KR:  () => onSetLanguage('ko_KR'),
 
         about: onAbout,
+        help: onHelp,
         check_update: () => onCheckUpdate(false),
 
         // ★ v2.1.2：帮助菜单 - 日志
@@ -1196,6 +1197,13 @@ function onAbout() {
     }
 }
 
+// 帮助菜单 → 打开软件帮助（独立窗口，左侧目录 / 右侧内容）
+function onHelp() {
+    if (window.pywebview && window.pywebview.api && window.pywebview.api.open_help_window) {
+        window.pywebview.api.open_help_window().catch(() => {});
+    }
+}
+
 // ---------------- 语言切换 ----------------
 async function onSetLanguage(lang) {
     const previousLang = currentLangChoice;
@@ -1240,6 +1248,10 @@ async function onSetLanguage(lang) {
         if (window.pywebview && window.pywebview.api &&
             window.pywebview.api.notify_about_refresh) {
             window.pywebview.api.notify_about_refresh().catch(() => {});
+        }
+        if (window.pywebview && window.pywebview.api &&
+            window.pywebview.api.notify_help_refresh) {
+            window.pywebview.api.notify_help_refresh().catch(() => {});
         }
     } catch (e) { /* ignore */ }
 
@@ -3295,15 +3307,20 @@ async function handleImageDrop(dt) {
     const htmlData = dt.getData('text/html') || '';
     const droppedFiles = Array.from(dt.files || []);
 
-    // Linux：GTK 侧只在拖放过程中缓存路径，真正"松手"由页面 drop 事件触发，
-    // 这样文件只是拖过窗口（没松手）不会误导入。
+    // 系统原生文件路径（三平台统一入口）：
+    //   - Linux：GTK drag-data-received 在拖放过程中就缓存好路径；
+    //   - Windows(WebView2) / macOS(WKWebView)：pywebview 在 drop 之后通过
+    //     CoreWebView2File.Path / NSPasteboard 异步转发，比页面 drop 事件稍晚，
+    //     所以文件类拖入时短暂等待（原生钩子见 app/platform/base.py）。
+    //   真正"松手"才导入：文件只是拖过窗口不会触发本函数。
     try {
-        // 只有 Linux 走 GTK 原生拖放缓存；Windows/macOS 保持纯网页拖放，
-        // 平台差异都收在这类判断里，避免改一个平台影响另一个。
-        if (window.MKPlatform && window.MKPlatform.isLinux &&
-            window.pywebview && window.pywebview.api &&
+        if (window.pywebview && window.pywebview.api &&
             typeof window.pywebview.api.take_native_drop === 'function') {
-            const native = await window.pywebview.api.take_native_drop();
+            const hasFilePayload = droppedFiles.length > 0 ||
+                /^file:\/\//im.test(uriList || '') ||
+                !!_pathFromPlainText(plainTextData);
+            const native = await window.pywebview.api.take_native_drop(
+                hasFilePayload ? 800 : 0);
             if (native && native.ok && Array.isArray(native.paths) &&
                 native.paths.length) {
                 console.log('[drag] native drop paths:', native.paths);
@@ -3693,8 +3710,9 @@ async function _handleDroppedMarkdown(file) {
         setStatus(T('已打开', '已打开') + '：' +
             String(path).replace(/[\\/][^\\/]+$/, ''));
     } else {
-        // Windows/macOS 的浏览器拖入拿不到完整路径，只能显示文件名；
-        // 保存一次后路径即可正常显示。
+        // 兜底：原生拖放钩子不可用 / 路径转发失败时，浏览器只能给文件名；
+        // 保存一次后路径即可正常显示。（Windows / macOS 正常情况下会先走
+        // handleImageDrop 里的 take_native_drop，不会到这里。）
         setFilePathDisplay('', _name || '（拖入）');
         setStatus(T('已打开', '已打开') + '：' + (_name || '（拖入）'));
     }
@@ -5339,6 +5357,14 @@ function setFilePathDisplay(path, customText) {
 
 // ---------------- 全局键盘 ----------------
 function setupGlobalKeyboard() {
+    // 帮助窗口（F1）：capture 阶段优先处理，避免被编辑器/预览编辑态吞掉
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'F1') {
+            e.preventDefault();
+            e.stopPropagation();
+            onHelp();
+        }
+    }, true);
     // Ctrl+Alt+D 显示同步诊断（排查分屏同步用）
     document.addEventListener('keydown', (e) => {
         // 诊断入口已移到「关于」窗口（连续点击 MarkEase 标题 10 次）
@@ -6811,6 +6837,10 @@ function applyTheme(theme) {
         if (window.pywebview && window.pywebview.api &&
             window.pywebview.api.notify_about_refresh) {
             window.pywebview.api.notify_about_refresh().catch(() => {});
+        }
+        if (window.pywebview && window.pywebview.api &&
+            window.pywebview.api.notify_help_refresh) {
+            window.pywebview.api.notify_help_refresh().catch(() => {});
         }
     } catch (e) { /* ignore */ }
 }

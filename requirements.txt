@@ -6,7 +6,9 @@
 #
 # ★ PyInstaller 不参与 requirements，由 CI / 打包脚本单独安装。
 
-pywebview>=4.0
+# ★ v2.1.9：>=6.0 才有 DOM drop 的原生文件路径转发
+#   （Windows WebView2 / macOS WKWebView 拖入 .md 可拿到完整路径）
+pywebview>=6.0
 PyMuPDF>=1.23,<1.29
 Pillow>=10.0
 certifi>=2024.0

@@ -312,5 +312,17 @@
   "预览编辑已同步到 Markdown": "Preview edit synced to Markdown",
   "预览编辑异常（内容膨胀），已放弃本次同步": "Preview edit error (content grew); sync skipped",
   "预览编辑异常（跨行），已放弃本次同步": "Preview edit error (cross-line); sync skipped",
-  "starting": "Starting…"
+  "starting": "Starting…",
+  "help_guide": "Help",
+  "help_title": "MarkEase Help",
+  "help_search_placeholder": "Search help…",
+  "help_no_results": "No matches",
+  "help_loading": "Loading help…",
+  "help_load_failed": "Failed to load help",
+  "help_match_count": "{current} / {total}",
+  "help_prev": "Previous match",
+  "help_next": "Next match",
+  "help_clear_search": "Clear search",
+  "help_back_to_top": "Back to top",
+  "help_applies_to": "Applies to"
 }

@@ -425,7 +425,10 @@ class WindowsPlatform(PlatformBase):
                     except Exception:
                         continue
                     if value:
-                        hwnd = int(value)
+                        try:
+                            hwnd = int(value.ToInt64())
+                        except Exception:
+                            hwnd = int(value)
                         break
                 if hwnd:
                     break

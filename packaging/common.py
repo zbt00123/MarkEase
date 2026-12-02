@@ -2,7 +2,7 @@
 """
 MarkEase 三平台打包公共配置（PyInstaller spec 共用）。
 
-- 数据文件：web/、resources/、version_info.txt
+- 数据文件：web/、resources/、docs/help/、version_info.txt
 - 版本号唯一来源：version_info.txt
 - 图标：Windows 用 .ico；macOS / Linux 在构建时从 .ico 生成 .icns / .png
   （不把生成的二进制文件提交到仓库）
@@ -36,6 +36,7 @@ def common_datas(root):
     return [
         (os.path.join(root, 'web'), 'web'),
         (os.path.join(root, 'resources'), 'resources'),
+        (os.path.join(root, 'docs', 'help'), 'docs/help'),
         (os.path.join(root, 'version_info.txt'), '.'),
     ]
 

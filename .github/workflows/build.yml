@@ -18,10 +18,10 @@ env:
 
 jobs:
   # ============================================================
-  #  Windows x64
+  #  Windows amd64
   # ============================================================
-  windows-x64:
-    name: windows-x64
+  windows_amd64:
+    name: windows-amd64
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -62,20 +62,20 @@ jobs:
         run: |
           $ver = python -c "import re;print('.'.join(re.search(r'filevers=\((\d+),\s*(\d+),\s*(\d+)', open('version_info.txt', encoding='utf-8').read()).groups()))"
           New-Item -ItemType Directory -Force out | Out-Null
-          $zip = "out/MarkEase_v${ver}_Windows_x64_portable.zip"
+          $zip = "out/MarkEase_v${ver}_Windows_amd64_portable.zip"
           Compress-Archive -Path 'dist/MarkEase' -DestinationPath $zip -CompressionLevel Optimal
           Write-Host "artifact: $zip"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: markease-windows-x64
+          name: markease-windows-amd64
           path: out/*.zip
           if-no-files-found: error
           compression-level: 0
 
   # ============================================================
-  #  Linux x64 / macOS Intel / macOS Apple Silicon
+  #  Linux amd64 / macOS amd64 / macOS arm64
   # ============================================================
   unix:
     name: ${{ matrix.name }}
@@ -83,11 +83,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: linux-x64
+          - name: linux-amd64
             os: ubuntu-22.04
             target: linux-x64
             arch: ''
-          - name: macos-x64
+          - name: macos-amd64
             os: macos-15-intel
             target: macos-x64
             arch: x86_64
@@ -443,7 +443,7 @@ jobs:
       - name: Download Linux artifact
         uses: actions/download-artifact@v7
         with:
-          name: markease-linux-x64
+          name: markease-linux-amd64
           path: out
 
       - name: Install system dependencies
@@ -495,8 +495,8 @@ jobs:
   #    glib >= 2.64，buster 只有 2.58；要支持得另做一套更老 Python 的产物。
   #  这条线仍在收敛，先 continue-on-error，不拖红正式发布。
   # ============================================================
-  linux-legacy-x64:
-    name: linux-legacy-x64 (debian:11)
+  linux_legacy_amd64:
+    name: linux-legacy-amd64 (debian:11)
     continue-on-error: true
     runs-on: ubuntu-22.04
     container:
@@ -687,7 +687,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: markease-linux-x64-legacy
+          name: markease-linux-amd64-legacy
           path: |
             out/*_legacy.tar.gz
             out/*_legacy.deb
@@ -731,3 +731,53 @@ jobs:
             echo 'no platform conditionals in shared code'
           fi
 
+  # ============================================================
+  #  GitHub Release（仅推送 v* 标签时）
+  #  汇总四个平台的包，生成统一 SHA256 并发布 Release。
+  # ============================================================
+  release:
+    name: Publish GitHub Release
+    needs: [windows_amd64, unix, linux_legacy_amd64]
+    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.windows_amd64.result == 'success' && needs.unix.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout (release notes)
+        uses: actions/checkout@v7
+
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v7
+        with:
+          path: artifacts
+
+      - name: Collect packages and checksums
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          find artifacts -type f \
+            \( -name '*.zip' -o -name '*.deb' -o -name '*.tar.gz' -o -name '*.dmg' \) \
+            -print -exec cp -v {} release-assets/ \;
+          cd release-assets
+          sha256sum * > "SHA256SUMS_${GITHUB_REF_NAME}.txt"
+          ls -lh
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          TITLE="MarkEase ${TAG}"
+          NOTES="docs/release-notes/${TAG}.md"
+          FILES=(release-assets/*)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if [ -f "$NOTES" ]; then
+              gh release edit "$TAG" --title "$TITLE" --notes-file "$NOTES"
+            fi
+            gh release upload "$TAG" "${FILES[@]}" --clobber
+          elif [ -f "$NOTES" ]; then
+            gh release create "$TAG" "${FILES[@]}" --title "$TITLE" --notes-file "$NOTES"
+          else
+            gh release create "$TAG" "${FILES[@]}" --title "$TITLE" --generate-notes
+          fi

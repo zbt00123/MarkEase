@@ -1,0 +1,719 @@
+# MarkEase Help
+
+> Applies to: **v2.1.9**  
+> This document covers the MarkEase layout, common tasks, Markdown syntax rules and frequently asked questions, and serves as a reference for everyday writing and troubleshooting.
+
+---
+
+## 1. MarkEase Overview
+
+MarkEase is a Markdown editor for **Windows / macOS / Linux**, with an interface and preview styled after GitHub. It runs fully offline: it never uploads documents or collects usage data.
+
+Key features:
+
+- **Three working modes**: Edit, Split and Preview, switchable at any time.
+- **Live preview**: GitHub-style typography with syntax highlighting, tables, task lists, footnotes, math and collapsible blocks.
+- **Edit in the preview**: double-click a paragraph, table cell or footnote in the preview to change it directly; edits are written back to the Markdown source immediately.
+- **A full toolbar**: insert headings, bold, italic, underline, strikethrough, lists, quotes, code, links, images, tables, footnotes and collapsible blocks with one click.
+- **Outline and synchronized scrolling**: an outline is generated from headings, and clicking an entry locates the same spot in both the editor and the preview.
+- **Find and replace**: case-insensitive or case-sensitive matching, plus fuzzy matching across inline formatting markers.
+- **PDF / HTML**: import PDF and HTML and convert them to Markdown; export high-quality PDFs and standalone HTML files.
+- **Languages and themes**: Simplified Chinese, Traditional Chinese, English, Japanese and Korean; light / dark themes.
+- **Local-first**: documents, images and settings all stay on your machine, and images are collected into the `assets/` folder next to the document by default.
+
+MarkEase suits Markdown-based writing such as technical documentation, study notes, project readmes and blog drafts.
+
+---
+
+## 2. Window Layout
+
+![MarkEase split mode overview](assets/en_US/01-overview.png)
+
+From top to bottom, the main window is divided into the **menu bar → toolbar → editor / preview → status bar**.
+
+### 2.1 Menu Bar
+
+The menu bar offers four groups: File, Edit, View and Help. The shortcut for each item is shown on its right.
+
+| Menu | Main items |
+|---|---|
+| **File** | New, Open, Save, Save As, Insert Image, Import (PDF / HTML), Export (PDF / HTML), Exit |
+| **Edit** | Undo, Redo, Cut, Copy, Paste, Select All, Find |
+| **View** | Edit Mode, Split Mode, Preview Mode, Show / Hide TOC, Zoom In, Zoom Out, Reset Zoom, Toggle Theme, Language |
+| **Help** | Help, About MarkEase, Check for Updates, Logs, Settings (Set as Default Program / Add to "New" Menu) |
+
+
+### 2.2 Toolbar
+
+The toolbar turns the most common actions into icon buttons; hover over one to see its name and shortcut. Buttons are grouped by function:
+
+| Group | Contents |
+|---|---|
+| File | New, Open, Save |
+| History | Undo, Redo |
+| Inline formatting | Bold, Italic, Underline, Strikethrough, Heading level |
+| Block formatting | Unordered List, Ordered List, Task List, Quote, Inline Code, Code Block |
+| Insert | Footnote, Link, Image |
+| Tools | Format Painter, Eraser, Insert Table, Collapsible Block |
+| View | Edit / Split / Preview mode, Toggle Theme, Show / Hide TOC |
+
+> When the window is narrow, a "More" button on the right of the toolbar holds the buttons that no longer fit.
+
+### 2.3 Editor
+
+The editor sits on the left of the window (Split mode) or fills it (Edit mode):
+
+- **Line numbers** appear on the left, and Markdown syntax is highlighted by type.
+- Undo / redo, multi-line selection, Tab indentation and automatic list continuation are supported.
+- With several lines selected, the list, quote, task and code-block buttons apply to every line at once.
+- When typing an ordered list, pressing Enter creates the next number automatically.
+
+### 2.4 Preview
+
+The preview renders the current Markdown in GitHub style:
+
+- Headings, tables, task lists, footnotes, math and code blocks update instantly.
+- Double-click a paragraph, table cell or footnote to edit it in the preview.
+- Hovering over editable content shows a faint border.
+- Click a task-list checkbox to toggle it directly.
+
+### 2.5 Outline
+
+The outline is generated from the document's headings and is hidden by default:
+
+- Press `Ctrl+B` (`⌘B` on macOS) or click the TOC button in the toolbar to show / hide it.
+- As you scroll, the current section is highlighted in the outline.
+- Click an outline entry to jump to that heading in both the editor and the preview.
+- Drag the divider between the outline and the editor to resize the outline.
+- The outline stays fixed while the content beside it scrolls, so you can jump at any time.
+
+### 2.6 Status Bar
+
+The status bar runs along the bottom of the window and shows, from left to right:
+
+- **Status message**: Ready, saving, import finished, error messages and so on.
+- **Export progress**: a progress bar while a PDF / HTML export runs.
+- **Statistics**: the word and line counts of the current document.
+- **File path**: the full path of the current document; a new, unsaved document shows "Untitled". Click the path to reveal the file in your file manager.
+- **Zoom control**: the current zoom percentage; drag the slider or click the percentage to pick a preset level.
+
+---
+
+## 3. Quick Start
+
+### 3.1 New, Open and Save
+
+| Action | Windows / Linux | macOS |
+|---|---|---|
+| New | Menu "File → New", or `Ctrl+N` | Menu "File → New", or `⌘N` |
+| Open | Menu "File → Open", or `Ctrl+O` | Menu "File → Open", or `⌘O` |
+| Save | Menu "File → Save", or `Ctrl+S` | Menu "File → Save", or `⌘S` |
+| Save As | Menu "File → Save As", or `Ctrl+Shift+S` | Menu "File → Save As", or `⌘⇧S` |
+
+If the current document has unsaved changes, MarkEase asks whether to save before it creates, opens or closes a document. When closing the window you can choose **Cancel / Discard / Save**.
+
+### 3.2 Switching Working Modes
+
+| Mode | Windows / Linux | macOS | Notes |
+|---|---|---|---|
+| Edit mode | `Ctrl+1` | `⌘1` | Editor only, good for long writing sessions |
+| Split mode | `Ctrl+2` | `⌘2` | Editor on the left, preview on the right; the default |
+| Preview mode | `Ctrl+3` | `⌘3` | Preview only, good for reading and presenting |
+
+You can also switch from the "View" menu or the three mode buttons on the right of the toolbar.
+
+### 3.3 Opening a Document by Dragging
+
+Drag a `.md` / `.markdown` / `.txt` file from your file manager into the window to open it:
+
+- The document opens straight away and the status bar shows the folder it lives in.
+- Dropping a PDF starts the PDF import flow; dropping HTML converts it to Markdown.
+- Dropping an image inserts an image link and files the image into the document's `assets/` folder.
+
+### 3.4 Where Documents and Images Are Saved
+
+MarkEase does not embed images in the Markdown file itself; it references them by relative path:
+
+```text
+my-notes/
+├── my-notes.md
+└── assets/
+    ├── image_001.png
+    └── image_002.jpg
+```
+
+In Markdown that looks like:
+
+```markdown
+![Diagram](assets/image_001.png)
+```
+
+- Inserting or dropping a local image copies it into the `assets/` folder next to the document.
+- While the document is unsaved, images use absolute paths; after the first save they are migrated into `assets/` and referenced relatively.
+- When moving or sharing a document, move the `assets/` folder with it.
+- If an image name already exists, MarkEase compares the source and existing files in a dialog where you can choose "Replace file" or "Keep both files".
+
+---
+
+## 4. Markdown Syntax
+
+MarkEase is built on **CommonMark + GitHub Flavored Markdown (GFM)** and adds extensions such as footnotes, math and collapsible blocks.
+
+> All screenshots below come from Split mode: Markdown source on the left, the rendered result on the right.
+
+### 4.1 Headings
+
+Use 1–6 `#` characters followed by a space to set the heading level:
+
+```markdown
+# Heading 1
+## Heading 2
+### Heading 3
+#### Heading 4
+##### Heading 5
+###### Heading 6
+```
+
+- Headings feed the outline.
+- Keep to a single level-1 heading per document.
+- A space is required between `#` and the heading text.
+
+### 4.2 Paragraphs and Line Breaks
+
+- Separate paragraphs with **one blank line**.
+- MarkEase enables GFM soft line breaks: pressing Enter in the editor also breaks the line in the preview.
+- To keep several sentences flowing together in the preview, leave them on one line instead of pressing Enter.
+
+### 4.3 Emphasis, Underline and Strikethrough
+
+```markdown
+**Bold**
+*Italic*
+***Bold italic***
+~~Strikethrough~~
+<u>Underline</u>
+<ins>Underline (the form the toolbar inserts)</ins>
+`Inline code`
+```
+
+- The toolbar's "Underline" button inserts `<ins>...</ins>`; both `<u>` and `<ins>` render as underline in the preview.
+- Markdown markers inside inline code are not interpreted, so it is the right place for commands, variable names and file names.
+- Wrap inline code in single backticks; if the content itself contains a backtick, wrap it in double backticks.
+
+### 4.4 Lists
+
+**Unordered list**:
+
+```markdown
+- First item
+- Second item
+  - Nested child item
+  - Another child item
+- Third item
+```
+
+**Ordered list**:
+
+```markdown
+1. Step one
+2. Step two
+3. Step three
+```
+
+**Task list**:
+
+```markdown
+- [x] Done
+- [ ] Not done
+- [x] Done, and **formatting** is allowed
+```
+
+- Unordered lists accept `-`, `*` or `+`; staying with `-` is recommended.
+- Nest lists by indenting, usually with 2 or 4 spaces.
+- Ordered lists number themselves: change one item and the following items at the same level renumber.
+- Task-list checkboxes can be clicked in the preview, and the source updates with them.
+- Select several lines and click any checkbox to toggle them all.
+
+![Emphasis, lists and task lists in Split mode](assets/en_US/02-inline-lists.png)
+
+### 4.5 Quotes
+
+```markdown
+> First-level quote.
+>
+> > Second-level quote.
+> >
+> > > Third-level quote.
+```
+
+- Quotes can hold other Markdown content such as headings, lists and code blocks.
+- The `>` at the start of each line sets the quote level.
+- Task lists inside a quote can still be checked normally.
+
+### 4.6 Code
+
+**Inline code**:
+
+```markdown
+Use `console.log('Hello')` to print to the console.
+```
+
+**Fenced code block**:
+
+````markdown
+```python
+def hello(name):
+    print(f"Hello, {name}!")
+```
+````
+
+- Fences use three backticks ` ``` ` or three tildes `~~~`.
+- Put a language name after the opening fence (such as `python`, `javascript`, `css`, `html` or `bash`) and the preview will highlight the code.
+- Markdown markers inside a code block are not interpreted.
+- Long lines in a code block wrap in both the preview and exported PDFs instead of being cut off.
+
+### 4.7 Links
+
+```markdown
+[MarkEase repository](https://github.com/zbt00123/MarkEase)
+
+<https://github.com/zbt00123/MarkEase>
+```
+
+- The square brackets hold the link text and the parentheses the address.
+- If the address contains spaces, wrap it in angle brackets: `[Docs](<assets/my docs.md>)`.
+- An address starting with `https://` or `http://` becomes a clickable link on its own.
+- Hold `Ctrl` (`⌘` on macOS) and click a link in the preview to open it in your system browser.
+
+### 4.8 Images
+
+```markdown
+![Image description](assets/example.png)
+
+![Network image](https://example.com/image.png)
+
+![Image with a title](assets/example.png "Image title")
+```
+
+- Keep local images in the `assets/` folder next to the document and reference them relatively.
+- Network images are downloaded through the built-in proxy when inserted or opened, so they cannot display while offline.
+- The image description (alt) is shown when an image fails to load.
+- Drag an image in, or click "Insert Image" in the toolbar to insert one from the file picker or a URL.
+
+### 4.9 Tables
+
+```markdown
+| Feature | Shortcut | Description |
+|---|---|---|
+| New | `Ctrl+N` | Create a new document |
+| Save | `Ctrl+S` | Save the current file |
+| Find | `Ctrl+F` | Open the find bar |
+```
+
+**Alignment**: control it with colons in the delimiter row.
+
+```markdown
+| Left | Center | Right |
+|:---|:---:|---:|
+| A | B | 100 |
+| C | D | 200 |
+```
+
+- The first row is the header, the second the delimiter row, and the rest are data rows.
+- Cells accept inline formatting such as bold, italic and inline code.
+- Cells cannot contain line breaks directly; for multi-line content, split it across rows or use a list.
+- Double-click a cell in the preview to edit its content, including bold, italic and inline code.
+
+![Tables and alignment in Split mode](assets/en_US/03-table.png)
+
+### 4.10 Horizontal Rules
+
+Put three or more `-`, `*` or `_` on a line of their own:
+
+```markdown
+---
+```
+
+Horizontal rules usually separate large sections. Leave a blank line before and after one.
+
+### 4.11 Footnotes
+
+**Reference**:
+
+```markdown
+MarkEase supports footnotes.[^1]
+```
+
+**Definition** (usually at the end of the document):
+
+```markdown
+[^1]: Footnote text, which can use **bold**, `inline code` and other inline formatting.
+```
+
+- Click a superscript in the body to jump to the footnote area.
+- The `↩` at the end of a footnote jumps back to the reference.
+- Hold `Ctrl` (`⌘` on macOS) and click `[^1]` in the editor to jump as well.
+- Deleting a reference from the body automatically cleans up its definition at the end.
+- Keep each footnote definition on a line of its own.
+
+### 4.12 Math
+
+Inline math:
+
+```markdown
+Mass–energy equivalence $E = mc^2$, the Pythagorean theorem $a^2 + b^2 = c^2$.
+```
+
+Block math:
+
+```markdown
+$$
+\int_{-\infty}^{+\infty} e^{-x^2} \, dx = \sqrt{\pi}
+$$
+```
+
+A `math` code block works too:
+
+````markdown
+```math
+f(x) = \sum_{n=0}^{\infty} \frac{f^{(n)}(a)}{n!}(x-a)^n
+```
+````
+
+- Math is rendered by KaTeX and supports common LaTeX math syntax.
+- Wrap inline math in single `$`; put block math between `$$` as its own paragraph.
+- To show a literal dollar sign in the body, escape it as `\$`.
+- A math syntax error shows an error hint in the preview and leaves the rest of the content intact.
+
+![Code blocks and math in Split mode](assets/en_US/04-code-math.png)
+
+### 4.13 Collapsible Blocks
+
+Create collapsible content with the HTML `<details>` / `<summary>` elements:
+
+```html
+<details>
+<summary>Click to expand: more details</summary>
+
+This content is collapsed and can contain **Markdown**, lists, code blocks and tables.
+
+- First item
+- Second item
+
+</details>
+```
+
+- Click the summary line to expand or collapse.
+- The expanded state is remembered and restored the next time the same document is opened.
+- A blank line is required between `<summary>` and `<details>` for the inner content to be parsed as Markdown.
+- Collapsible blocks suit secondary content such as appendices, long code and FAQs.
+
+![Footnotes and collapsible blocks in Split mode](assets/en_US/05-footnote-details.png)
+
+### 4.14 HTML and Safety
+
+MarkEase supports a subset of common, safe HTML tags, for example:
+
+- Inline tags: `<u>`, `<ins>`, `<span>`, `<sub>`, `<sup>`, `<mark>`, `<kbd>`, `<abbr>`, `<cite>`, `<q>`, `<small>`
+- Block structures: `<details>`, `<summary>`, `<picture>`, `<a>`
+
+For safety, scripts, inline events (such as `onclick`) and dangerous tags are filtered out. When opening third-party HTML, MarkEase strips scripts and event attributes before converting.
+
+### 4.15 Escaping
+
+In Markdown, a backslash `\` escapes characters with a special meaning:
+
+```markdown
+\*not italic\*
+\# not a heading
+\[not a link\]
+\$100
+```
+
+Characters commonly escaped: `\`, `` ` ``, `*`, `_`, `{}`, `[]`, `()`, `#`, `+`, `-`, `.`, `!`, `|`, `$`.
+
+### 4.16 Syntax Cheat Sheet
+
+| Syntax | Result |
+|---|---|
+| `# Heading` | Heading 1 |
+| `## Heading` | Heading 2 |
+| `**text**` | Bold |
+| `*text*` | Italic |
+| `~~text~~` | Strikethrough |
+| `<u>text</u>` | Underline |
+| `- item` | Unordered list |
+| `1. item` | Ordered list |
+| `- [x] item` | Completed task |
+| `- [ ] item` | Incomplete task |
+| `> quote` | Quote block |
+| `` `code` `` | Inline code |
+| ` ```lang ` | Fenced code block |
+| `[text](url)` | Link |
+| `![alt](url)` | Image |
+| `\| cell \|` | Table cell |
+| `---` | Horizontal rule |
+| `[^1]` | Footnote reference |
+| `$formula$` | Inline math |
+| `$$formula$$` | Block math |
+| `<details>` | Collapsible block |
+
+> The pipe in table syntax needs no escaping in ordinary body text; the `\|` in the table above only shows a literal pipe inside a cell.
+
+---
+
+## 5. Feature Guide
+
+### 5.1 Format Painter and Eraser
+
+- **Format painter**: place the cursor inside text that already has formatting, click the format painter, then select the target text to apply it; double-click the painter to keep it active, and press `Esc` or click it again to exit.
+- **Eraser**: select text and click the eraser to clear inline formatting such as bold, italic, underline, strikethrough and inline code.
+
+### 5.2 Inserting Links
+
+Click the link button in the toolbar, or use the menu item, to open the "Insert Link" dialog:
+
+- After entering a URL, click "Auto Fetch" to read the page title as the link text.
+- The link text and site icon can be customized.
+- To change a link afterwards, edit the Markdown in the editor directly.
+
+### 5.3 Inserting Tables
+
+Click the table button in the toolbar and pick rows and columns in the grid to insert a standard table. Afterwards:
+
+- Change the header and delimiter rows in the editor to adjust alignment.
+- Double-click a cell in the preview to edit its content directly.
+- To add or remove rows or columns, edit the Markdown source.
+
+### 5.4 Editing in the Preview
+
+Double-click a paragraph, list item, table cell or footnote in the preview to start editing:
+
+- Edits are written back to the Markdown when the field loses focus, or when you switch modes, save or search.
+- Bold, italic and inline code still work inside table cells.
+- Editing in the preview does not handle complex work such as inserting images or footnotes; if a prompt appears, click a blank area to finish editing and use the editor instead.
+
+### 5.5 Task Lists
+
+- Type `- [ ]` or `- [x]` in the editor to create a task.
+- Click a checkbox in the preview to toggle it.
+- Select several lines and click any checkbox to toggle them together.
+- Copied content stays as the literal `- [x]` / `- [ ]` text, so other editors recognize it too.
+
+### 5.6 Automatic Numbering for Ordered Lists
+
+- Change one item's number and the following items at the same level adjust themselves.
+- The numbering is maintained when you insert or delete lines.
+- If you would rather not renumber automatically, follow the prompt to switch that list to manual numbering.
+
+### 5.7 Find and Replace
+
+Press `Ctrl+F` (`⌘F` on macOS) to open the floating find bar, or `Ctrl+H` (`⌘H` on macOS) to go straight to replace:
+
+- Matching is case-insensitive by default; tick "Aa" for case-sensitive matching.
+- Ticking "Fuzzy" ignores inline markers such as `**`, `*`, `~~` and backticks when matching.
+- Matches are highlighted in the preview and the match count is shown.
+- "Replace" replaces the current match and "Replace All" replaces every match.
+- The find bar can be dragged out of the way; press `Esc` to close it.
+
+### 5.8 Outline and Synchronized Scrolling
+
+- With the outline open, the current section is highlighted as you scroll.
+- Clicking an outline entry jumps both the editor and the preview to that spot.
+- The editor and preview scroll in sync by default, staying aligned as far as possible even when code blocks, tables and quotes have very different line heights.
+- Use "View → Show TOC" or `Ctrl+B` (`⌘B` on macOS) to toggle the outline.
+
+![Outline and synchronized scrolling in Split mode](assets/en_US/06-outline-task.png)
+
+### 5.9 Zoom
+
+- Use `Ctrl+=` (`⌘=` on macOS) to zoom in, `Ctrl+-` (`⌘-`) to zoom out and `Ctrl+0` (`⌘0`) to reset to 100%.
+- The status bar shows the current zoom percentage; drag the slider for continuous adjustment.
+- Clicking the percentage offers the preset levels 50%, 75%, 100%, 125%, 150%, 200%, 300%, 400% and 500%.
+- Zoom ranges from 10% to 500% and applies to both the editor and the preview.
+
+### 5.10 PDF Import and Export
+
+**Importing a PDF**:
+
+- Menu "File → Import → Import PDF".
+- MarkEase extracts the text and images from the PDF and converts them to Markdown.
+- Images are saved to the `assets/` folder in the PDF's directory.
+- If the PDF was exported by MarkEase, the embedded original Markdown is restored first.
+
+**Exporting a PDF**:
+
+- Menu "File → Export → Export PDF".
+- A4 paper with margins close to Word's, exported as a high-quality vector PDF.
+- Long code lines wrap instead of being clipped.
+- The exported file embeds the original Markdown, so importing it again restores it losslessly.
+- The status bar shows progress during the export.
+
+### 5.11 HTML Import and Export
+
+**Exporting HTML**:
+
+- Menu "File → Export → Export HTML".
+- Images are inlined into the HTML, producing a single file that opens directly in a browser.
+- Dark-mode styles are cleaned up, and the source Markdown and the outline are embedded.
+- Importing that HTML again restores the document losslessly.
+
+**Importing HTML**:
+
+- Menu "File → Import → Import HTML".
+- HTML exported by MarkEase is restored from the embedded Markdown first.
+- Third-party HTML is converted to Markdown; scripts, inline events and dangerous tags are filtered out.
+- Missing local images are recovered from the HTML where possible.
+
+### 5.12 Themes and Languages
+
+- The theme button in the toolbar or "View → Toggle Theme" switches between light and dark, and the editor and preview change together.
+- The first launch follows the system theme.
+- "View → Language" offers Simplified Chinese, Traditional Chinese, English, Japanese and Korean; the switch takes effect immediately, with no restart.
+
+![Switching the interface language](assets/en_US/07-language.png)
+
+### 5.13 System Integration
+
+Windows:
+
+- The first launch adds a right-click "New → Markdown file" item automatically.
+- Use "Help → Settings → Set as Default Program" to make MarkEase the default program for `.md` / `.markdown`.
+- Use "Help → Settings → Add to 'New' Menu" to register the right-click New item again.
+
+macOS:
+
+- Double-clicking a `.md` file opens it in MarkEase.
+- When opening the unsigned build for the first time, right-click the app → "Open", or run `xattr -dr com.apple.quarantine /Applications/MarkEase.app`.
+
+Linux:
+
+- After installing the `.deb`, run `markease` directly.
+- Requires GTK3 and WebKit2GTK.
+
+Click the file path in the status bar to reveal the current document in your system file manager.
+
+### 5.14 Logs and Updates
+
+- "Help → Logs" opens the logs folder in your file manager, which helps with failed launches, crashes and similar problems.
+- "Help → Check for Updates" queries GitHub Releases for a new version. MarkEase checks automatically every 30 days by default, and the request carries no personal information.
+- The update check bypasses the system proxy so a VPN cannot cause a false result.
+
+---
+
+## 6. Keyboard Shortcuts
+
+| Action | Windows / Linux | macOS |
+|---|---|---|
+| New | `Ctrl+N` | `⌘N` |
+| Open | `Ctrl+O` | `⌘O` |
+| Save | `Ctrl+S` | `⌘S` |
+| Save As | `Ctrl+Shift+S` | `⌘⇧S` |
+| Undo / Redo | `Ctrl+Z` / `Ctrl+Y` | `⌘Z` / `⌘Y` |
+| Cut / Copy / Paste | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` | `⌘X` / `⌘C` / `⌘V` |
+| Select All | `Ctrl+A` | `⌘A` |
+| Edit / Split / Preview mode | `Ctrl+1` / `Ctrl+2` / `Ctrl+3` | `⌘1` / `⌘2` / `⌘3` |
+| Show / hide TOC | `Ctrl+B` | `⌘B` |
+| Zoom in / out / reset zoom | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | `⌘=` / `⌘-` / `⌘0` |
+| Insert image | `Ctrl+Shift+I` | `⌘⇧I` |
+| Find / replace | `Ctrl+F` / `Ctrl+H` | `⌘F` / `⌘H` |
+| Quit | `Ctrl+Q` | `⌘Q` |
+| Open help | `F1` | `F1` |
+| Jump to footnote / back to reference | Hold `Ctrl` and click `[^N]` | Hold `⌘` and click `[^N]` |
+
+> On macOS the actual modifier keys follow what the interface shows; the app automatically replaces `Ctrl` with `⌘` in menus and the toolbar.
+
+---
+
+## 7. Settings and Data Locations
+
+MarkEase stores user settings in your home directory:
+
+| Platform | Settings file |
+|---|---|
+| Windows | `C:\Users\<username>\.markease\settings.json` |
+| macOS | `~/.markease/settings.json` |
+| Linux | `~/.markease/settings.json` |
+
+The logs directory is chosen in the following order and usually lives in:
+
+- Packaged build: `logs/` next to `MarkEase.exe` (or the app / executable);
+- Development: `logs/` in the project root;
+- Fallback: `%LOCALAPPDATA%\MarkEase\logs` (Windows) or `~/.markease/logs`.
+
+Logs use the JSON Lines format and are written only on errors or crashes; normal writing produces no logs.
+
+---
+
+## 8. FAQ
+
+### 8.1 Blank Window After Launch / Cannot Start
+
+- Windows: make sure **WebView2 Runtime** is installed. Windows 10/11 usually ships with it; if it is missing, install the Microsoft Edge WebView2 Runtime.
+- If SmartScreen blocks the first launch, click "More info → Run anyway".
+- If the problem keeps coming back, open "Help → Logs" and use the logs in `logs/` for diagnosis.
+
+### 8.2 After Dropping a Markdown File the Status Bar Shows Only the File Name
+
+MarkEase gets the full path through the native drag-and-drop hook. Normally the status bar shows the document's folder after a `.md` file is dropped. If it still shows only the file name:
+
+- Make sure you are on a recent version (v2.1.9 or later).
+- Try dropping the file inside the editor or the preview rather than on the menu bar or status bar.
+- If it persists, send the logs from "Help → Logs" and mention your operating system version.
+
+### 8.3 Images Do Not Display
+
+- Check that the image paths referenced in the Markdown are correct; relative `assets/...` paths are recommended.
+- After moving a document, the `assets/` folder has to move with it.
+- Network images need a connection and may be blocked by hotlink protection; use a local image instead.
+- Local images inserted before the document is saved use absolute paths; after one save they migrate into `assets/`.
+
+### 8.4 Task Checkboxes in the Preview Do Not Respond
+
+- Make sure you are not in "edit in preview" mode; if you are, click a blank area to finish editing first.
+- Make sure the Markdown uses task-list syntax, `- [ ]` / `- [x]`.
+
+### 8.5 Closing the Window Prompts About Unsaved Content
+
+This is the normal safeguard. "Save" saves to the current file, and "Save As" appears for a document that has never been saved. "Discard" throws the changes away and "Cancel" returns you to editing.
+
+### 8.6 Exported PDF Margins or Page Breaks Are Not Ideal
+
+- MarkEase uses a fixed A4 page with margins close to Word's.
+- Control pagination with page breaks or by adjusting the content structure; custom margins are not available yet.
+- Long code lines wrap automatically, so avoid inserting very long lines by hand.
+
+### 8.7 How to Recover Accidentally Deleted Content
+
+- The editor supports undo with `Ctrl+Z` (`⌘Z` on macOS).
+- If the WebView2 render process fails, MarkEase tries to recover the current edit and shows "Recovered unsaved content after a UI error" in the status bar.
+- Save important documents regularly, or keep them in a folder with version control.
+
+---
+
+## 9. Privacy and License
+
+- MarkEase runs **fully offline**: it does not collect or upload document content or usage data, and there are no accounts or telemetry.
+- It accesses the network only in these cases:
+  - when you insert or open a network image, it is downloaded through the built-in proxy;
+  - when you use "Insert Link → Auto Fetch", the target page title is read;
+  - every 30 days it checks GitHub Releases for updates, or you click "Check for Updates".
+- The project is released under the **MIT License**; the PDF features use PyMuPDF (AGPL-3.0 or a commercial Artifex license). Third-party component licenses are listed in `THIRD_PARTY_NOTICES.md` in the repository.
+
+---
+
+## 10. Getting Help and Feedback
+
+- Repository: <https://github.com/zbt00123/MarkEase>
+- Issues: <https://github.com/zbt00123/MarkEase/issues>
+- Release notes and downloads: <https://github.com/zbt00123/MarkEase/releases>
+
+If this document does not answer your question, please open a GitHub Issue and include:
+
+1. your operating system and MarkEase version;
+2. the steps to reproduce;
+3. relevant screenshots or logs (check first that the logs contain nothing sensitive).
+
+---
+
+**Happy writing!**
