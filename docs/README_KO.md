@@ -136,12 +136,12 @@
 
    | 플랫폼 | 파일 |
    |---|---|
-   | Windows amd64 | `MarkEase_v*_Windows_amd64_portable.zip` → 압축을 풀고 `MarkEase.exe` 실행 |
-   | macOS Intel | `MarkEase_v*_macOS_amd64.dmg` |
+   | Windows x86_64 | `MarkEase_v*_Windows_x86_64_portable.zip` → 압축을 풀고 `MarkEase.exe` 실행 |
+   | macOS Intel | `MarkEase_v*_macOS_x86_64.dmg` |
    | macOS Apple Silicon | `MarkEase_v*_macOS_arm64.dmg` |
    | Linux amd64 | `MarkEase_v*_Linux_amd64.deb`(권장) 또는 `..._Linux_amd64.tar.gz` |
 
-   > `amd64`는 x86_64(Intel/AMD), `arm64`는 Apple Silicon/ARM64를 의미합니다.
+   > `x86_64`는 64비트 Intel/AMD, `arm64`는 Apple Silicon/ARM64를 의미합니다. Linux 패키지는 Debian 아키텍처 이름 `amd64`를 사용합니다.
 
 3. Windows에서는 처음 실행할 때 마우스 오른쪽 버튼 "새로 만들기 → Markdown 파일"이 추가됩니다.
    `.md` 기본 프로그램으로 설정하려면: **도움말 → 설정 → 기본 프로그램으로 설정**.

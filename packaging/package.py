@@ -9,7 +9,7 @@ MarkEase Linux / macOS 产物打包脚本（在对应系统的 runner 上执行�
 
 产物：
     Linux : MarkEase_v<版本>_Linux_amd64.tar.gz + .deb
-    macOS : MarkEase_v<版本>_macOS_amd64.dmg / _macOS_arm64.dmg
+    macOS : MarkEase_v<版本>_macOS_x86_64.dmg / _macOS_arm64.dmg
 
 可选环境变量（macOS 签名 / 公证）：
     MK_CODESIGN_IDENTITY   Developer ID Application 证书名；缺省为 ad-hoc "-"
@@ -503,7 +503,7 @@ def main():
     if args.target == 'linux-x64':
         artifacts = package_linux(root, dist, out, version, args.variant)
     elif args.target == 'macos-x64':
-        artifacts = package_macos(root, dist, out, version, 'amd64')
+        artifacts = package_macos(root, dist, out, version, 'x86_64')
     else:
         artifacts = package_macos(root, dist, out, version, 'arm64')
 

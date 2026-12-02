@@ -137,12 +137,12 @@
 
    | 平台 | 文件 |
    |---|---|
-   | Windows amd64 | `MarkEase_v*_Windows_amd64_portable.zip` → 解压后双击 `MarkEase.exe` |
-   | macOS Intel | `MarkEase_v*_macOS_amd64.dmg` |
+   | Windows x86_64 | `MarkEase_v*_Windows_x86_64_portable.zip` → 解压后双击 `MarkEase.exe` |
+   | macOS Intel | `MarkEase_v*_macOS_x86_64.dmg` |
    | macOS Apple Silicon | `MarkEase_v*_macOS_arm64.dmg` |
    | Linux amd64 | `MarkEase_v*_Linux_amd64.deb`（推荐）或 `..._Linux_amd64.tar.gz` |
 
-   > `amd64` 即 x86_64（Intel / AMD）；`arm64` 即 Apple Silicon / ARM64。
+   > `x86_64` 即 64 位 Intel / AMD；`arm64` 即 Apple Silicon / ARM64；Linux 包使用 Debian 架构名 `amd64`。
 
 3. Windows 首次启动会自动添加右键「新建 → Markdown 文件」项。
    如需设为 `.md` 默认程序：**帮助 → 设置 → 设为默认打开程序**。

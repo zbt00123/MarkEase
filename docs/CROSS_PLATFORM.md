@@ -19,9 +19,9 @@ One run builds every platform in parallel:
 
 | Job | Runner | Output |
 |---|---|---|
-| `windows_amd64` | `windows-latest` | `MarkEase_v<ver>_Windows_amd64_portable.zip` |
+| `windows_x86_64` | `windows-latest` | `MarkEase_v<ver>_Windows_x86_64_portable.zip` |
 | `linux_amd64` | `ubuntu-22.04` | `MarkEase_v<ver>_Linux_amd64.tar.gz`, `.deb` |
-| `macos_amd64` | `macos-15-intel` | `MarkEase_v<ver>_macOS_amd64.dmg` |
+| `macos_x86_64` | `macos-15-intel` | `MarkEase_v<ver>_macOS_x86_64.dmg` |
 | `macos_arm64` | `macos-26` | `MarkEase_v<ver>_macOS_arm64.dmg` |
 
 How to run:
@@ -31,7 +31,7 @@ How to run:
 3. Pushing a `v*` tag triggers the same workflow, and the `release` job
    publishes a GitHub Release with every package plus `SHA256SUMS_v<ver>.txt`.
 
-Package names use the architecture suffix everywhere: `amd64` = x86_64
+Package names use explicit architecture suffixes: `x86_64` = 64-bit Intel/AMD, `arm64` = ARM64; Linux packages use the Debian name `amd64`
 (Intel/AMD), `arm64` = Apple Silicon / ARM64.
 
 The macOS dmg is built with `dmgbuild`: Finder opens it with a custom

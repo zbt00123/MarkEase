@@ -136,12 +136,12 @@
 
    | Platform | File |
    |---|---|
-   | Windows amd64 | `MarkEase_v*_Windows_amd64_portable.zip` → unzip and run `MarkEase.exe` |
-   | macOS Intel | `MarkEase_v*_macOS_amd64.dmg` |
+   | Windows x86_64 | `MarkEase_v*_Windows_x86_64_portable.zip` → unzip and run `MarkEase.exe` |
+   | macOS Intel | `MarkEase_v*_macOS_x86_64.dmg` |
    | macOS Apple Silicon | `MarkEase_v*_macOS_arm64.dmg` |
    | Linux amd64 | `MarkEase_v*_Linux_amd64.deb` (recommended) or `..._Linux_amd64.tar.gz` |
 
-   > `amd64` means x86_64 (Intel/AMD); `arm64` means Apple Silicon / ARM64.
+   > `x86_64` = 64-bit Intel/AMD; `arm64` = Apple Silicon / ARM64. Linux packages use the Debian name `amd64`.
 
 3. On Windows, the first launch adds a "New → Markdown file" item to the context menu.
    To make MarkEase the default `.md` handler: **Help → Settings → Set as default program**.

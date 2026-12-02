@@ -60,7 +60,7 @@ BUILD_DIR = PROJECT_ROOT / 'build'
 
 # 7z 输出目录：项目根下的 release/ 目录（相对路径，不暴露本机绝对路径）
 #   打包完成后，压缩包会放到：
-#     <项目根>\release\MarkEase_v<版本>_Windows_amd64_portable.7z
+#     <项目根>\release\MarkEase_v<版本>_Windows_x86_64_portable.7z
 RELEASE_DIR = PROJECT_ROOT / 'release'
 
 # 保护路径（相对项目根，正斜杠分隔；清理时跳过）
@@ -418,7 +418,7 @@ def _clean_old_releases(keep_old: bool):
         return
 
     # 查找所有匹配 MarkEase_v*.7z 的旧压缩包
-    pattern_re = re.compile(r'^MarkEase_v(\d+\.\d+\.\d+)_Windows_(?:x64|amd64)_portable\.7z$')
+    pattern_re = re.compile(r'^MarkEase_v(\d+\.\d+\.\d+)_Windows_(?:x64|amd64|x86_64)_portable\.7z$')
     old_archives = []
     for f in RELEASE_DIR.iterdir():
         if not f.is_file():
@@ -722,7 +722,7 @@ def phase_build() -> bool:
 # ============================================================
 def phase_compress(seven_zip: str, version: str, auto_yes: bool) -> bool:
     RELEASE_DIR.mkdir(parents=True, exist_ok=True)
-    archive = RELEASE_DIR / f'MarkEase_v{version}_Windows_amd64_portable.7z'
+    archive = RELEASE_DIR / f'MarkEase_v{version}_Windows_x86_64_portable.7z'
 
     # 覆盖询问（若 --yes 则跳过）
     if archive.exists() and not auto_yes:
@@ -878,7 +878,7 @@ def main():
     print(f'  版本:   {C.bold("v" + version)}')
     print(f'  产物:   {C.gray(rel_display(DIST_DIR))}')
     if not args.skip_7z and seven_zip:
-        archive = RELEASE_DIR / f'MarkEase_v{version}_Windows_amd64_portable.7z'
+        archive = RELEASE_DIR / f'MarkEase_v{version}_Windows_x86_64_portable.7z'
         if archive.exists():
             print(f'  发布:   {C.gray(rel_display(archive))}')
             print(f'           {C.gray(f"({fmt_size(archive.stat().st_size)})")}')

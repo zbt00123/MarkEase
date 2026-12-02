@@ -136,12 +136,12 @@
 
    | プラットフォーム | ファイル |
    |---|---|
-   | Windows amd64 | `MarkEase_v*_Windows_amd64_portable.zip` → 解凍して `MarkEase.exe` を実行 |
-   | macOS Intel | `MarkEase_v*_macOS_amd64.dmg` |
+   | Windows x86_64 | `MarkEase_v*_Windows_x86_64_portable.zip` → 解凍して `MarkEase.exe` を実行 |
+   | macOS Intel | `MarkEase_v*_macOS_x86_64.dmg` |
    | macOS Apple Silicon | `MarkEase_v*_macOS_arm64.dmg` |
    | Linux amd64 | `MarkEase_v*_Linux_amd64.deb`（推奨）または `..._Linux_amd64.tar.gz` |
 
-   > `amd64` は x86_64（Intel / AMD）、`arm64` は Apple Silicon / ARM64 です。
+   > `x86_64` は 64 ビット Intel / AMD、`arm64` は Apple Silicon / ARM64 です。Linux パッケージは Debian のアーキテクチャ名 `amd64` を使用します。
 
 3. Windows では初回起動時に、右クリック「新規作成 → Markdown ファイル」が追加されます。
    `.md` の既定のプログラムにするには：**ヘルプ → 設定 → 既定のプログラムに設定**。

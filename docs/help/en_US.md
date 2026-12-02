@@ -81,7 +81,7 @@ The preview renders the current Markdown in GitHub style:
 
 The outline is generated from the document's headings and is hidden by default:
 
-- Press `Ctrl+B` (`⌘B` on macOS) or click the TOC button in the toolbar to show / hide it.
+- Press `Ctrl+B` (`⌘ B` on macOS) or click the TOC button in the toolbar to show / hide it.
 - As you scroll, the current section is highlighted in the outline.
 - Click an outline entry to jump to that heading in both the editor and the preview.
 - Drag the divider between the outline and the editor to resize the outline.
@@ -105,10 +105,10 @@ The status bar runs along the bottom of the window and shows, from left to right
 
 | Action | Windows / Linux | macOS |
 |---|---|---|
-| New | Menu "File → New", or `Ctrl+N` | Menu "File → New", or `⌘N` |
-| Open | Menu "File → Open", or `Ctrl+O` | Menu "File → Open", or `⌘O` |
-| Save | Menu "File → Save", or `Ctrl+S` | Menu "File → Save", or `⌘S` |
-| Save As | Menu "File → Save As", or `Ctrl+Shift+S` | Menu "File → Save As", or `⌘⇧S` |
+| New | Menu "File → New", or `Ctrl+N` | Menu "File → New", or `⌘ N` |
+| Open | Menu "File → Open", or `Ctrl+O` | Menu "File → Open", or `⌘ O` |
+| Save | Menu "File → Save", or `Ctrl+S` | Menu "File → Save", or `⌘ S` |
+| Save As | Menu "File → Save As", or `Ctrl+Shift+S` | Menu "File → Save As", or `⌘ ⇧S` |
 
 If the current document has unsaved changes, MarkEase asks whether to save before it creates, opens or closes a document. When closing the window you can choose **Cancel / Discard / Save**.
 
@@ -116,9 +116,9 @@ If the current document has unsaved changes, MarkEase asks whether to save befor
 
 | Mode | Windows / Linux | macOS | Notes |
 |---|---|---|---|
-| Edit mode | `Ctrl+1` | `⌘1` | Editor only, good for long writing sessions |
-| Split mode | `Ctrl+2` | `⌘2` | Editor on the left, preview on the right; the default |
-| Preview mode | `Ctrl+3` | `⌘3` | Preview only, good for reading and presenting |
+| Edit mode | `Ctrl+1` | `⌘ 1` | Editor only, good for long writing sessions |
+| Split mode | `Ctrl+2` | `⌘ 2` | Editor on the left, preview on the right; the default |
+| Preview mode | `Ctrl+3` | `⌘ 3` | Preview only, good for reading and presenting |
 
 You can also switch from the "View" menu or the three mode buttons on the right of the toolbar.
 
@@ -508,7 +508,7 @@ Double-click a paragraph, list item, table cell or footnote in the preview to st
 
 ### 5.7 Find and Replace
 
-Press `Ctrl+F` (`⌘F` on macOS) to open the floating find bar, or `Ctrl+H` (`⌘H` on macOS) to go straight to replace:
+Press `Ctrl+F` (`⌘ F` on macOS) to open the floating find bar, or `Ctrl+H` (`⌘ H` on macOS) to go straight to replace:
 
 - Matching is case-insensitive by default; tick "Aa" for case-sensitive matching.
 - Ticking "Fuzzy" ignores inline markers such as `**`, `*`, `~~` and backticks when matching.
@@ -521,13 +521,13 @@ Press `Ctrl+F` (`⌘F` on macOS) to open the floating find bar, or `Ctrl+H` (`�
 - With the outline open, the current section is highlighted as you scroll.
 - Clicking an outline entry jumps both the editor and the preview to that spot.
 - The editor and preview scroll in sync by default, staying aligned as far as possible even when code blocks, tables and quotes have very different line heights.
-- Use "View → Show TOC" or `Ctrl+B` (`⌘B` on macOS) to toggle the outline.
+- Use "View → Show TOC" or `Ctrl+B` (`⌘ B` on macOS) to toggle the outline.
 
 ![Outline and synchronized scrolling in Split mode](assets/en_US/06-outline-task.png)
 
 ### 5.9 Zoom
 
-- Use `Ctrl+=` (`⌘=` on macOS) to zoom in, `Ctrl+-` (`⌘-`) to zoom out and `Ctrl+0` (`⌘0`) to reset to 100%.
+- Use `Ctrl+=` (`⌘ =` on macOS) to zoom in, `Ctrl+-` (`⌘ -`) to zoom out and `Ctrl+0` (`⌘ 0`) to reset to 100%.
 - The status bar shows the current zoom percentage; drag the slider for continuous adjustment.
 - Clicking the percentage offers the preset levels 50%, 75%, 100%, 125%, 150%, 200%, 300%, 400% and 500%.
 - Zoom ranges from 10% to 500% and applies to both the editor and the preview.
@@ -605,19 +605,19 @@ Click the file path in the status bar to reveal the current document in your sys
 
 | Action | Windows / Linux | macOS |
 |---|---|---|
-| New | `Ctrl+N` | `⌘N` |
-| Open | `Ctrl+O` | `⌘O` |
-| Save | `Ctrl+S` | `⌘S` |
-| Save As | `Ctrl+Shift+S` | `⌘⇧S` |
-| Undo / Redo | `Ctrl+Z` / `Ctrl+Y` | `⌘Z` / `⌘Y` |
-| Cut / Copy / Paste | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` | `⌘X` / `⌘C` / `⌘V` |
-| Select All | `Ctrl+A` | `⌘A` |
-| Edit / Split / Preview mode | `Ctrl+1` / `Ctrl+2` / `Ctrl+3` | `⌘1` / `⌘2` / `⌘3` |
-| Show / hide TOC | `Ctrl+B` | `⌘B` |
-| Zoom in / out / reset zoom | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | `⌘=` / `⌘-` / `⌘0` |
-| Insert image | `Ctrl+Shift+I` | `⌘⇧I` |
-| Find / replace | `Ctrl+F` / `Ctrl+H` | `⌘F` / `⌘H` |
-| Quit | `Ctrl+Q` | `⌘Q` |
+| New | `Ctrl+N` | `⌘ N` |
+| Open | `Ctrl+O` | `⌘ O` |
+| Save | `Ctrl+S` | `⌘ S` |
+| Save As | `Ctrl+Shift+S` | `⌘ ⇧S` |
+| Undo / Redo | `Ctrl+Z` / `Ctrl+Y` | `⌘ Z` / `⌘ Y` |
+| Cut / Copy / Paste | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` | `⌘ X` / `⌘ C` / `⌘ V` |
+| Select All | `Ctrl+A` | `⌘ A` |
+| Edit / Split / Preview mode | `Ctrl+1` / `Ctrl+2` / `Ctrl+3` | `⌘ 1` / `⌘ 2` / `⌘ 3` |
+| Show / hide TOC | `Ctrl+B` | `⌘ B` |
+| Zoom in / out / reset zoom | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | `⌘ =` / `⌘ -` / `⌘ 0` |
+| Insert image | `Ctrl+Shift+I` | `⌘ ⇧I` |
+| Find / replace | `Ctrl+F` / `Ctrl+H` | `⌘ F` / `⌘ H` |
+| Quit | `Ctrl+Q` | `⌘ Q` |
 | Open help | `F1` | `F1` |
 | Jump to footnote / back to reference | Hold `Ctrl` and click `[^N]` | Hold `⌘` and click `[^N]` |
 
@@ -685,7 +685,7 @@ This is the normal safeguard. "Save" saves to the current file, and "Save As" ap
 
 ### 8.7 How to Recover Accidentally Deleted Content
 
-- The editor supports undo with `Ctrl+Z` (`⌘Z` on macOS).
+- The editor supports undo with `Ctrl+Z` (`⌘ Z` on macOS).
 - If the WebView2 render process fails, MarkEase tries to recover the current edit and shows "Recovered unsaved content after a UI error" in the status bar.
 - Save important documents regularly, or keep them in a folder with version control.
 
