@@ -2,9 +2,9 @@
 
 > Windows / macOS / Linux에서 동작하는 **완전 오프라인** GitHub 스타일 Markdown 편집기
 
-[![Release](https://img.shields.io/github/v/release/zbt00123/MarkEase)](https://github.com/zbt00123/MarkEase/releases) [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078d7.svg)](https://github.com/zbt00123/MarkEase/releases)
+[![Release](https://img.shields.io/github/v/release/zbt00123/MarkEase)](https://github.com/zbt00123/MarkEase/releases) [![License](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078d7.svg)](https://github.com/zbt00123/MarkEase/releases)
 
-[中文](README_ZH.md) | [English](README.md) | [日本語](README_JA.md) | **한국어**
+[中文](README_ZH.md) | [English](../README.md) | [日本語](README_JA.md) | **한국어**
 
 > ⚠️ **Windows SmartScreen / 백신 경고**
 > 배포 패키지는 아직 **코드 서명이 되어 있지 않습니다**. 처음 실행할 때 "Windows에서 PC를 보호했습니다"가 표시되면 "추가 정보 → 실행"을 클릭하세요.
@@ -13,7 +13,7 @@
 > ⚠️ **macOS / Linux 안내**
 > macOS 버전은 `.dmg`(Intel / Apple Silicon 각 1개)이며 **서명 및 공증이 되어 있지 않습니다**. 처음 실행할 때 앱을 마우스 오른쪽 버튼으로 클릭 → "열기"를 선택하거나 `xattr -dr com.apple.quarantine /Applications/MarkEase.app`를 실행하세요.
 > Linux 버전은 `.deb`와 `tar.gz`를 제공하며 GTK3 / WebKit2GTK가 필요합니다. `.deb` 설치를 권장합니다.
-> 세 플랫폼은 동일한 코드베이스를 공유합니다. 빌드 방법은 [docs/CROSS_PLATFORM.md](docs/CROSS_PLATFORM.md)를 참고하세요.
+> 세 플랫폼은 동일한 코드베이스를 공유합니다. 빌드 방법은 [docs/CROSS_PLATFORM.md](CROSS_PLATFORM.md)를 참고하세요.
 
 ---
 
@@ -161,7 +161,7 @@ pip install pyinstaller
 python -m PyInstaller --clean --noconfirm MarkEase.spec
 ```
 
-macOS / Linux 빌드와 패키징 명령은 [docs/CROSS_PLATFORM.md](docs/CROSS_PLATFORM.md)를 참고하세요.
+macOS / Linux 빌드와 패키징 명령은 [docs/CROSS_PLATFORM.md](CROSS_PLATFORM.md)를 참고하세요.
 
 ---
 
@@ -196,16 +196,16 @@ MarkEase는 사용자 데이터를 수집하거나 전송하지 않으며, 텔�
 
 ## 📄 라이선스
 
-이 프로젝트는 [MIT License](LICENSE)로 배포되며, Copyright (c) 2026 zbt00123입니다.
+이 프로젝트는 [MIT License](../LICENSE)로 배포되며, Copyright (c) 2026 zbt00123입니다.
 
 - **할 수 있는 것**: 이 소프트웨어를 사용, 복사, 수정, 병합, 게시, 배포, 재라이선스 및 판매할 수 있으며 상업 프로젝트에도 사용할 수 있습니다.
 - **유일한 조건**: 소프트웨어의 모든 복사본 또는 중요한 부분에 위 저작권 표시와 이 라이선스 표시를 유지해야 합니다.
 - **면책**: 이 소프트웨어는 "있는 그대로" 제공되며, 명시적이든 묵시적이든 어떠한 보증도 하지 않습니다.
 
-타사 구성 요소는 각자의 라이선스로 배포됩니다. 자세한 내용은 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)를 참고하세요.
+타사 구성 요소는 각자의 라이선스로 배포됩니다. 자세한 내용은 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)를 참고하세요.
 
 > **참고**: PDF 기능은 **PyMuPDF**(**AGPL-3.0** 또는 Artifex 상용 라이선스)를 사용합니다.
-> 전체 구성 요소 목록과 라이선스 준수 사항은 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)를 참고하세요.
+> 전체 구성 요소 목록과 라이선스 준수 사항은 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)를 참고하세요.
 
 ---
 

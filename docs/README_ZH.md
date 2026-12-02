@@ -2,9 +2,9 @@
 
 > 一款运行于 Windows / macOS / Linux、**完全离线**、GitHub 风格的 Markdown 编辑器
 
-[![Release](https://img.shields.io/github/v/release/zbt00123/MarkEase)](https://github.com/zbt00123/MarkEase/releases) [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078d7.svg)](https://github.com/zbt00123/MarkEase/releases)
+[![Release](https://img.shields.io/github/v/release/zbt00123/MarkEase)](https://github.com/zbt00123/MarkEase/releases) [![License](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078d7.svg)](https://github.com/zbt00123/MarkEase/releases)
 
-**中文** | [English](README.md) | [日本語](README_JA.md) | [한국어](README_KO.md)
+**中文** | [English](../README.md) | [日本語](README_JA.md) | [한국어](README_KO.md)
 
 > ⚠️ **Windows SmartScreen / 杀毒软件提示**
 > 发布包目前**尚未进行代码签名**，首次运行时可能看到「Windows 已保护你的电脑」：
@@ -14,7 +14,7 @@
 > ⚠️ **macOS / Linux 提示**
 > macOS 版为 `.dmg`（Intel / Apple Silicon 各一个），当前**未签名、未公证**，首次打开请右键 App →「打开」，或执行 `xattr -dr com.apple.quarantine /Applications/MarkEase.app`。
 > Linux 版提供 `.deb` 与 `tar.gz`，需要系统已安装 GTK3 / WebKit2GTK；推荐安装 `.deb`。
-> 三个平台共用同一份业务代码，构建方法见 [docs/CROSS_PLATFORM.md](docs/CROSS_PLATFORM.md)。
+> 三个平台共用同一份业务代码，构建方法见 [docs/CROSS_PLATFORM.md](CROSS_PLATFORM.md)。
 
 ---
 
@@ -162,7 +162,7 @@ pip install pyinstaller
 python -m PyInstaller --clean --noconfirm MarkEase.spec
 ```
 
-macOS / Linux 的构建与打包命令见 [docs/CROSS_PLATFORM.md](docs/CROSS_PLATFORM.md)。
+macOS / Linux 的构建与打包命令见 [docs/CROSS_PLATFORM.md](CROSS_PLATFORM.md)。
 
 ---
 
@@ -197,17 +197,17 @@ MarkEase 不收集、不上传任何用户数据，也没有遥测与账号体�
 
 ## 📄 许可证
 
-本项目基于 [MIT License](LICENSE) 发布，Copyright (c) 2026 zbt00123。
+本项目基于 [MIT License](../LICENSE) 发布，Copyright (c) 2026 zbt00123。
 
 - **你可以**：自由使用、复制、修改、合并、发布、分发、再许可和/或销售本软件的副本，
   也可用于商业项目。
 - **唯一要求**：在软件的所有副本或重要部分中，保留上述版权声明与本许可声明。
 - **免责**：本软件按「原样」提供，不附带任何明示或暗示的担保。
 
-第三方组件按各自许可证发布，详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+第三方组件按各自许可证发布，详见 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。
 
 > **注意**：PDF 功能使用 **PyMuPDF**（**AGPL-3.0** 或 Artifex 商业许可），
-> 完整组件清单与合规说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+> 完整组件清单与合规说明见 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。
 
 ---
 

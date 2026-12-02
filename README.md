@@ -4,7 +4,7 @@
 
 [![Release](https://img.shields.io/github/v/release/zbt00123/MarkEase)](https://github.com/zbt00123/MarkEase/releases) [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078d7.svg)](https://github.com/zbt00123/MarkEase/releases)
 
-[中文](README_ZH.md) | **English** | [日本語](README_JA.md) | [한국어](README_KO.md)
+[中文](docs/README_ZH.md) | **English** | [日本語](docs/README_JA.md) | [한국어](docs/README_KO.md)
 
 > ⚠️ **Windows SmartScreen / antivirus notice**
 > The release packages are **not code-signed** yet. On first launch you may see "Windows protected your PC": click "More info → Run anyway".

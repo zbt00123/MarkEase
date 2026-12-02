@@ -2,9 +2,9 @@
 
 > Windows / macOS / Linux で動作する、**完全オフライン**の GitHub 風 Markdown エディター
 
-[![Release](https://img.shields.io/github/v/release/zbt00123/MarkEase)](https://github.com/zbt00123/MarkEase/releases) [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078d7.svg)](https://github.com/zbt00123/MarkEase/releases)
+[![Release](https://img.shields.io/github/v/release/zbt00123/MarkEase)](https://github.com/zbt00123/MarkEase/releases) [![License](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078d7.svg)](https://github.com/zbt00123/MarkEase/releases)
 
-[中文](README_ZH.md) | [English](README.md) | **日本語** | [한국어](README_KO.md)
+[中文](README_ZH.md) | [English](../README.md) | **日本語** | [한국어](README_KO.md)
 
 > ⚠️ **Windows SmartScreen / ウイルス対策ソフトの警告**
 > 配布パッケージはまだ**コード署名されていません**。初回起動時に「Windows によって PC が保護されました」と表示された場合は、「詳細情報 → 実行」をクリックしてください。
@@ -13,7 +13,7 @@
 > ⚠️ **macOS / Linux について**
 > macOS 版は `.dmg`（Intel / Apple Silicon 各 1 つ）で、**署名・公証は未対応**です。初回起動時はアプリを右クリック →「開く」を選ぶか、`xattr -dr com.apple.quarantine /Applications/MarkEase.app` を実行してください。
 > Linux 版は `.deb` と `tar.gz` を用意しており、GTK3 / WebKit2GTK が必要です。`.deb` のインストールを推奨します。
-> 3 プラットフォームは同じコードベースを共有しています。ビルド方法は [docs/CROSS_PLATFORM.md](docs/CROSS_PLATFORM.md) を参照してください。
+> 3 プラットフォームは同じコードベースを共有しています。ビルド方法は [docs/CROSS_PLATFORM.md](CROSS_PLATFORM.md) を参照してください。
 
 ---
 
@@ -161,7 +161,7 @@ pip install pyinstaller
 python -m PyInstaller --clean --noconfirm MarkEase.spec
 ```
 
-macOS / Linux のビルドとパッケージング手順は [docs/CROSS_PLATFORM.md](docs/CROSS_PLATFORM.md) を参照してください。
+macOS / Linux のビルドとパッケージング手順は [docs/CROSS_PLATFORM.md](CROSS_PLATFORM.md) を参照してください。
 
 ---
 
@@ -196,16 +196,16 @@ MarkEase はユーザーデータを収集・送信せず、テレメトリー�
 
 ## 📄 ライセンス
 
-本プロジェクトは [MIT License](LICENSE) で公開されています。Copyright (c) 2026 zbt00123.
+本プロジェクトは [MIT License](../LICENSE) で公開されています。Copyright (c) 2026 zbt00123.
 
 - **できること**：本ソフトウェアを使用、コピー、変更、結合、公開、配布、再許諾、販売できます。商用プロジェクトでも利用可能です。
 - **唯一の条件**：ソフトウェアのすべての複製または重要な部分に、上記の著作権表示と本ライセンス表示を残してください。
 - **免責**：本ソフトウェアは「現状のまま」提供され、明示・黙示を問わずいかなる保証も伴いません。
 
-第三者コンポーネントはそれぞれのライセンスで公開されています。詳細は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照してください。
+第三者コンポーネントはそれぞれのライセンスで公開されています。詳細は [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) を参照してください。
 
 > **注意**：PDF 機能は **PyMuPDF**（**AGPL-3.0** または Artifex の商用ライセンス）を使用しています。
-> コンポーネント一覧とコンプライアンスについては [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照してください。
+> コンポーネント一覧とコンプライアンスについては [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) を参照してください。
 
 ---
 
