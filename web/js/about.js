@@ -29,7 +29,21 @@
         }
     }
 
-    async function loadVersion() {
+    function reportContentSize() {
+    try {
+        const api = window.pywebview && window.pywebview.api;
+        if (!api || !api.fit_about_window) return;
+        const html = document.documentElement;
+        const body = document.body;
+        const width = Math.ceil(Math.max(html.scrollWidth, body.scrollWidth));
+        const height = Math.ceil(Math.max(html.scrollHeight, body.scrollHeight));
+        if (width > 0 && height > 0) {
+            api.fit_about_window(width, height).catch(() => {});
+        }
+    } catch (e) { /* ignore */ }
+}
+
+async function loadVersion() {
         try {
             const v = await api.get_version();
             if (v && v.ok) {

@@ -3662,6 +3662,7 @@ async function _handleDroppedHtml(file) {
 
 async function _handleDroppedMarkdown(file) {
     console.log('[drag md] name=', file.name, 'path=', file.path);
+    const _name = (file && file.name) || '';
 
     if (isDirty) {
         const ok = await showConfirm(
@@ -3689,10 +3690,14 @@ async function _handleDroppedMarkdown(file) {
 
     if (path) {
         setFilePathDisplay(path);
+        setStatus(T('已打开', '已打开') + '：' +
+            String(path).replace(/[\\/][^\\/]+$/, ''));
     } else {
-        setFilePathDisplay('', '（来自拖拽）');
+        // Windows/macOS 的浏览器拖入拿不到完整路径，只能显示文件名；
+        // 保存一次后路径即可正常显示。
+        setFilePathDisplay('', _name || '（拖入）');
+        setStatus(T('已打开', '已打开') + '：' + (_name || '（拖入）'));
     }
-    setStatus(T('已打开', '已打开'));
 
     try {
         await window.pywebview.api.set_current_file(currentFile || '');

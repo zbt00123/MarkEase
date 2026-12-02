@@ -388,6 +388,12 @@ class AboutApi:
     def set_window(self, window):
         self._window = window
 
+    def fit_about_window(self, width, height):
+        main = self._main_api
+        if main is not None and hasattr(main, 'fit_about_window'):
+            return main.fit_about_window(width, height)
+        return {'ok': False, 'error': 'main api missing'}
+
     def close_window(self):
         if self._window is not None:
             try:
@@ -1369,6 +1375,16 @@ class Api:
             about_pos = platform.child_window_position(self._window, 520, 580)
         except Exception:
             about_pos = None
+        if not about_pos:
+            try:
+                info = self._window.evaluate_js(
+                    '({x: window.screenX, y: window.screenY,'
+                    ' w: window.outerWidth, h: window.outerHeight})')
+                if isinstance(info, dict) and info.get('w'):
+                    about_pos = (int(info['x'] + (info['w'] - 520) / 2),
+                                 int(info['y'] + (info['h'] - 580) / 2))
+            except Exception:
+                about_pos = None
         try:
             about_kwargs = dict(
                 title=title,
@@ -1378,7 +1394,7 @@ class Api:
                 height=580,
                 min_size=(460, 500),
                 resizable=True,
-                on_top=True,
+                on_top=False,
             )
             if about_pos:
                 about_kwargs['x'] = about_pos[0]
@@ -2364,6 +2380,40 @@ class Api:
     # ---------- 设置 / 主题 / 语言 ----------
     def get_settings(self):
         return self._settings.get_all()
+
+    def fit_about_window(self, width, height):
+        """按内容尺寸调整关于窗口，并限制在屏幕可用区域内、重新居中。"""
+        try:
+            win = self._about_window
+            if win is None:
+                return {'ok': False, 'error': 'no about window'}
+            import tkinter  # 仅用于取屏幕工作区，失败则退回固定上限
+        except Exception:
+            pass
+        try:
+            max_w, max_h = 1400, 1000
+            try:
+                import ctypes
+                user32 = ctypes.windll.user32
+                max_w = int(user32.GetSystemMetrics(0) * 0.9)
+                max_h = int(user32.GetSystemMetrics(1) * 0.85)
+            except Exception:
+                pass
+            w = max(420, min(int(width) + 8, max_w))
+            h = max(360, min(int(height) + 8, max_h))
+            try:
+                win.resize(w, h)
+            except Exception:
+                pass
+            try:
+                pos = platform.child_window_position(self._window, w, h)
+                if pos:
+                    win.move(pos[0], pos[1])
+            except Exception:
+                pass
+            return {'ok': True, 'w': w, 'h': h}
+        except Exception as e:
+            return {'ok': False, 'error': str(e)}
 
     def get_sync_diagnostic(self):
         """给「关于 → 调试」用：返回主窗口的同步诊断文本。"""
