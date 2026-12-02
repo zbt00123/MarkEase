@@ -1,4 +1,8 @@
 // MarkEase 渲染管线（阶段 16-13 修复 2）
+//   ★ v2.1.9 修复：
+//     1) BUILD_TAG 更新为 render-v28
+//     2) 任务列表项的可编辑区间包含复选框后的分隔空格，修复预览编辑
+//        加粗 / 取消格式后每次多出一个空格的问题
 //   ★ v2.1.7 修改：
 //     1) BUILD_TAG 更新为 render-v27
 //     2) 预览任务列表去掉额外的 “- ” 前缀，只保留复选框
@@ -28,7 +32,7 @@
 (function (global) {
     'use strict';
 
-    var BUILD_TAG = 'render-v27';
+    var BUILD_TAG = 'render-v28';
     console.log('[MarkEase] ' + BUILD_TAG + ' loaded');
 
     var KATEX_OPTS = {
@@ -1279,6 +1283,20 @@
         return false;
     }
 
+    // ★ v2.1.9 修复：任务列表项（markEditableBlocks 运行时 task-list-item
+    //   类还没加上，因此直接看复选框 span）
+    function hasDirectTaskCheckbox(el) {
+        if (!el || !el.children) return false;
+        for (var i = 0; i < el.children.length; i++) {
+            var child = el.children[i];
+            if (child.classList &&
+                child.classList.contains('task-list-checkbox')) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // ★ 只有“链接内的图标图片”不阻止编辑；
     //   普通正文图片仍保持不可双击编辑，避免误改图片块。
     function hasImageOutsideLink(el) {
@@ -1436,6 +1454,20 @@
 
             var startInSource = map[idx];
             var endInSource = map[idx + targetNorm.length - 1] + 1;
+
+            // ★ v2.1.9 修复：任务列表项渲染为「复选框 + 空格 + 正文」，
+            //   复选框后的分隔空格属于 Markdown 前缀（m[5]），而正文的
+            //   data-md-start 原本从第一个非空白字符开始；提交时
+            //   extractLiInlineText() 又把这个空格带回，于是每编辑一次
+            //   就多出一个空格（- [ ]  尚未完成）。把可编辑起点回退到
+            //   复选框后的分隔空白，使区间完整覆盖「[ ] 」之后的正文。
+            if (kind === 'li' && hasDirectTaskCheckbox(el)) {
+                while (startInSource > 0) {
+                    var prevCh = markdownText.charAt(startInSource - 1);
+                    if (prevCh !== ' ' && prevCh !== '\t') break;
+                    startInSource--;
+                }
+            }
 
             el.setAttribute('data-md-editable', '1');
             el.setAttribute('data-md-start', String(startInSource));

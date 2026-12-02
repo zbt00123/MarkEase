@@ -1,4 +1,7 @@
 // MarkEase 主逻辑（阶段 16-13 修复 2）
+//   ★ v2.1.9 修复：
+//     1) 任务列表项预览编辑提交时把前缀分隔空格收敛为一个，
+//        修复加粗 / 取消格式后 "- [ ]  正文" 空格翻倍的问题
 //   ★ v2.1.7 新增：
 //     1) 有序列表自动编号（list-autonumber.js）：改号/删行自动续号
 //     2) 自动编号后显示 ⚡，可保持自动或转为手动（仅当前会话）
@@ -5650,6 +5653,21 @@ function extractLiInlineText(li) {
     return out;
 }
 
+// ★ v2.1.9：判断 li 是否任务列表项（渲染时先加复选框，稍后才加
+//   task-list-item 类，所以两种标记都要认）
+function isTaskListItemEl(el) {
+    if (!el) return false;
+    if (el.classList && el.classList.contains('task-list-item')) return true;
+    if (!el.children) return false;
+    for (let i = 0; i < el.children.length; i++) {
+        const child = el.children[i];
+        if (child.classList && child.classList.contains('task-list-checkbox')) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function applyPreviewEdit(el) {
     if (!el || !el.getAttribute) return;
     const editable = el.getAttribute('data-md-editable');
@@ -5672,6 +5690,13 @@ function applyPreviewEdit(el) {
     let newText;
     if (isLi) {
         newText = extractLiInlineText(el).replace(/[\s\u200B\uFEFF]+$/g, '');
+        // ★ v2.1.9 修复：任务列表项的可编辑区间从复选框后的空格开始
+        //   （见 render.js markEditableBlocks），这里统一收敛为一个空格，
+        //   否则每次加粗 / 取消格式都会把前缀空格再叠一层。
+        if (isTaskListItemEl(el)) {
+            newText = newText.replace(/^[ \t\u00A0]+/, '');
+            if (newText) newText = ' ' + newText;
+        }
     } else if (isPre) {
         newText = extractPreText(el);
     } else {
