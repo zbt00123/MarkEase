@@ -497,6 +497,7 @@ Click the table button in the toolbar and pick rows and columns in the grid to i
   - Manual numbering keeps your edited number and reverts this automatic renumbering.
 - Supports `1.`, `1、`, `1)`, `A/B/C`, `一/二/三`, and bold numbers such as `**1**`.
 - Digit width is preserved: changing `8,9,10,11` to `7` gives `7,8,9,10`; changing `08,09,10,11` to `7` gives `07,08,09,10`; the same applies to `001` and `0001`.
+- If only leading zeros are deleted (for example `01` to `1`), numbering continues with the new width: `1,2,3`.
 
 ![Table numbering menu](assets/en_US/09-table-number.png)
 

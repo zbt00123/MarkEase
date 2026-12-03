@@ -17,6 +17,7 @@ import {
     groupAtLine,
     parseNumberLabel,
     formatNumberLabel,
+    isLeadingZeroDeletion,
 } from './table-model.js';
 
 const addPrompt = StateEffect.define();
@@ -352,7 +353,9 @@ function computeAutoChanges(tr) {
 
         const oldGroups = getNumberGroups(oldDoc, oldTable, oldCol);
         const oldGroup = groupAtLine(oldGroups, oldLineNo);
-        const width = Math.max(groupNumberWidth(oldGroup), newLabel.width || 0);
+        const width = isLeadingZeroDeletion(oldLabel.core, newLabel.core)
+            ? newLabel.width
+            : Math.max(groupNumberWidth(oldGroup), newLabel.width || 0);
 
         const groups = getNumberGroups(newDoc, newTable, newCol);
         const group = groupAtLine(groups, newLineNo);

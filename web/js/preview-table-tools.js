@@ -11,6 +11,7 @@ import {
     groupAtLine,
     parseNumberLabel,
     formatNumberLabel,
+    isLeadingZeroDeletion,
     alignmentOf,
     buildAlignmentCell,
 } from './table-model.js';
@@ -356,7 +357,7 @@ export function createPreviewTableTools(options) {
         const row = state.row;
         const col = state.col;
         const sourceGroup = state.group;
-        const widthOverride = sourceGroup && sourceGroup.rows &&
+        const sourceWidth = sourceGroup && sourceGroup.rows &&
             sourceGroup.rows[0] && sourceGroup.rows[0].label &&
             sourceGroup.rows[0].label.kind === 'arabic'
             ? sourceGroup.rows[0].label.width : 0;
@@ -369,6 +370,20 @@ export function createPreviewTableTools(options) {
         const groups = getNumberGroups(info.doc, info.table, col);
         const group = groupAtLine(groups, row + 2);
         if (!group) return;
+
+        let widthOverride = sourceWidth;
+        const sourceRow = sourceGroup && sourceGroup.rows
+            ? sourceGroup.rows.find(r => r.lineNo === row + 2) : null;
+        const currentRow = group.rows.find(r => r.lineNo === row + 2);
+        if (sourceRow && currentRow) {
+            if (isLeadingZeroDeletion(
+                sourceRow.label.core, currentRow.label.core)) {
+                widthOverride = currentRow.label.width;
+            } else {
+                widthOverride = Math.max(
+                    sourceWidth, currentRow.label.width || 0);
+            }
+        }
 
         const changes = [];
         const targets = [];

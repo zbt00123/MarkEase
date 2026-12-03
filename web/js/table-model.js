@@ -301,6 +301,20 @@ export function formatNumberLabel(label, value, widthOverride) {
     return label.prefix + core + label.suffix + label.tail;
 }
 
+// 判断用户是否只删除了数字开头的 0（例如 01 → 1、001 → 01）。
+// 这种情况下允许用户主动缩短序号位数；替换整个单元格（08 → 7）则不缩短。
+export function isLeadingZeroDeletion(oldCore, newCore) {
+    const oldText = String(oldCore == null ? '' : oldCore);
+    const newText = String(newCore == null ? '' : newCore);
+    if (!/^0+/.test(oldText) || !newText) return false;
+    if (newText.length >= oldText.length) return false;
+    for (let cut = 1; cut < oldText.length; cut++) {
+        if (!/^0+$/.test(oldText.slice(0, cut))) continue;
+        if (oldText.slice(cut) === newText) return true;
+    }
+    return false;
+}
+
 function isNumberHeader(text) {
     return NUMBER_HEADER_RE.test(stripInlineMarkup(text));
 }
