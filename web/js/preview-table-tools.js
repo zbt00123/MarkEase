@@ -183,14 +183,13 @@ export function createPreviewTableTools(options) {
             return;
         }
 
-        const tableRect = state.tableEl.getBoundingClientRect();
         const cellRect = cell.getBoundingClientRect();
         const previewEl = getPreviewEl && getPreviewEl();
         const previewRect = previewEl
             ? previewEl.getBoundingClientRect()
             : { left: 0 };
 
-        let left = tableRect.left - 30;
+        let left = cellRect.left - 30;
         if (left < previewRect.left + 2) left = previewRect.left + 2;
         if (left < 2) left = 2;
 

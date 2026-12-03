@@ -756,7 +756,7 @@ If this document does not answer your question, please open a GitHub Issue and i
 
 ### A.5 Editing Tables in the Preview
 
-- Double-click a table cell in the preview to edit it; the alignment button appears on the left of the table. If the column is a number column, `⚡` also appears.
+- Double-click a table cell in the preview to edit it; the alignment button appears on the left of the cell being edited. If the column is a number column, `⚡` also appears.
 - The alignment button changes the whole column; the `⚡` menu offers Auto numbering / Manual numbering.
 - Edits in the preview are synced back to the Markdown source and added to undo history.
 
