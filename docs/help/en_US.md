@@ -236,6 +236,16 @@ Use 1–6 `#` characters followed by a space to set the heading level:
 
 ![Emphasis, lists and task lists in Split mode](assets/en_US/02-inline-lists.png)
 
+#### Automatic Numbering for Ordered Lists
+
+- With the cursor on an ordered-list item, `⚡` appears on the left.
+- Choose Auto numbering / Manual numbering.
+- Auto numbering continues sibling numbers after edits or row deletions.
+- Manual numbering keeps the numbers you typed, reverts this automatic renumbering, and stops automatic renumbering for that list block.
+- Only the current list block and level are affected.
+
+![Ordered list numbering menu](assets/en_US/10-list-number.png)
+
 ### 4.5 Quotes
 
 ```markdown
@@ -326,6 +336,27 @@ def hello(name):
 
 ![Tables and alignment in Split mode](assets/en_US/03-table.png)
 
+#### Table Column Alignment
+
+- When the cursor is inside a cell, an alignment icon appears next to the `|` on its left.
+- Click it to choose Default / Align left / Center / Align right.
+- Only the current table's column format is changed; other columns are unaffected.
+- In a number cell, the alignment icon is stacked below the numbering `⚡` so they do not overlap.
+
+![Table alignment menu](assets/en_US/08-table-align.png)
+
+#### Automatic Table Row Numbering
+
+- When a table has a number column (the header contains Number / No. / #, or the column is a sequence of numbers, letters, or Chinese numerals), place the cursor in a number cell to show `⚡` on the left.
+- Editing a number or deleting a whole row renumbers the current contiguous group automatically.
+- A non-number row, or a sequence restarting at `1` / `A` / `一`, starts a new group; automatic numbering only affects the group containing the cursor.
+- Click `⚡` to choose Auto numbering / Manual numbering:
+  - Auto numbering restores sequential numbering for the group.
+  - Manual numbering keeps your edited number and reverts this automatic renumbering.
+- Supports `1.`, `1、`, `1)`, `A/B/C`, `一/二/三`, and bold numbers such as `**1**`.
+
+![Table numbering menu](assets/en_US/09-table-number.png)
+
 ### 4.10 Horizontal Rules
 
 Put three or more `-`, `*` or `_` on a line of their own:
@@ -408,7 +439,11 @@ This content is collapsed and can contain **Markdown**, lists, code blocks and t
 - A blank line is required between `<summary>` and `<details>` for the inner content to be parsed as Markdown.
 - Collapsible blocks suit secondary content such as appendices, long code and FAQs.
 
+- **Folding**: a single selected line becomes the summary; with no selection, the fold button inserts a localized "Collapsed title / Collapsed content" template.
+
 ![Footnotes and collapsible blocks in Split mode](assets/en_US/05-footnote-details.png)
+
+
 
 ### 4.14 HTML and Safety
 
@@ -493,6 +528,14 @@ Double-click a paragraph, list item, table cell or footnote in the preview to st
 - Bold, italic and inline code still work inside table cells.
 - Editing in the preview does not handle complex work such as inserting images or footnotes; if a prompt appears, click a blank area to finish editing and use the editor instead.
 
+#### Editing Tables in the Preview
+
+- Double-click a table cell in the preview to edit it; the alignment button appears on the left of the cell being edited. If the column is a number column, `⚡` also appears.
+- The alignment button changes the whole column; the `⚡` menu offers Auto numbering / Manual numbering.
+- Edits in the preview are synced back to the Markdown source and added to undo history.
+
+![Preview table tools](assets/en_US/11-preview-table-tools.png)
+
 ### 5.5 Task Lists
 
 - Type `- [ ]` or `- [x]` in the editor to create a task.
@@ -502,9 +545,7 @@ Double-click a paragraph, list item, table cell or footnote in the preview to st
 
 ### 5.6 Automatic Numbering for Ordered Lists
 
-- Change one item's number and the following items at the same level adjust themselves.
-- The numbering is maintained when you insert or delete lines.
-- If you would rather not renumber automatically, follow the prompt to switch that list to manual numbering.
+See "4.4 Lists" for the Auto numbering / Manual numbering menu, grouping rules, and screenshot.
 
 ### 5.7 Find and Replace
 
@@ -683,13 +724,18 @@ This is the normal safeguard. "Save" saves to the current file, and "Save As" ap
 - Control pagination with page breaks or by adjusting the content structure; custom margins are not available yet.
 - Long code lines wrap automatically, so avoid inserting very long lines by hand.
 
+- **PDF pagination**: long tables follow their heading and paginate at the page bottom; headers repeat across pages and a row is never split. If the next row is taller than the remaining space, it moves to the next page.
+
 ### 8.7 How to Recover Accidentally Deleted Content
 
 - The editor supports undo with `Ctrl+Z` (`⌘ Z` on macOS).
 - If the WebView2 render process fails, MarkEase tries to recover the current edit and shows "Recovered unsaved content after a UI error" in the status bar.
 - Save important documents regularly, or keep them in a folder with version control.
+- **Crash recovery**: unsaved edits are cached in the system temp folder; after an abnormal exit MarkEase restarts and offers the recovered content. Saving, choosing Discard, or closing normally clears the cache.
+
 
 ---
+
 
 ## 9. Privacy and License
 
@@ -713,54 +759,6 @@ If this document does not answer your question, please open a GitHub Issue and i
 1. your operating system and MarkEase version;
 2. the steps to reproduce;
 3. relevant screenshots or logs (check first that the logs contain nothing sensitive).
-
-
-## Appendix A: Table and Numbering Tips
-
-### A.1 Table Column Alignment
-
-- When the cursor is inside a cell, an alignment icon appears next to the `|` on its left.
-- Click it to choose Default / Align left / Center / Align right.
-- Only the current table's column format is changed; other columns are unaffected.
-- In a number cell, the alignment icon is stacked below the numbering `⚡` so they do not overlap.
-
-![Table alignment menu](assets/en_US/08-table-align.png)
-
-### A.2 Automatic Table Row Numbering
-
-- When a table has a number column (the header contains Number / No. / #, or the column is a sequence of numbers, letters, or Chinese numerals), place the cursor in a number cell to show `⚡` on the left.
-- Editing a number or deleting a whole row renumbers the current contiguous group automatically.
-- A non-number row, or a sequence restarting at `1` / `A` / `一`, starts a new group; automatic numbering only affects the group containing the cursor.
-- Click `⚡` to choose Auto numbering / Manual numbering:
-  - Auto numbering restores sequential numbering for the group.
-  - Manual numbering keeps your edited number and reverts this automatic renumbering.
-- Supports `1.`, `1、`, `1)`, `A/B/C`, `一/二/三`, and bold numbers such as `**1**`.
-
-![Table numbering menu](assets/en_US/09-table-number.png)
-
-### A.3 Automatic Numbering for Ordered Lists
-
-- With the cursor on an ordered-list item, `⚡` appears on the left.
-- Choose Auto numbering / Manual numbering.
-- Auto numbering continues sibling numbers after edits or row deletions.
-- Manual numbering keeps the numbers you typed, reverts this automatic renumbering, and stops automatic renumbering for that list block.
-- Only the current list block and level are affected.
-
-![Ordered list numbering menu](assets/en_US/10-list-number.png)
-
-### A.4 Folding, Crash Recovery, and PDF Pagination
-
-- **Folding**: a single selected line becomes the summary; with no selection, the fold button inserts a localized "Collapsed title / Collapsed content" template.
-- **Crash recovery**: unsaved edits are cached in the system temp folder; after an abnormal exit MarkEase restarts and offers the recovered content. Saving, choosing Discard, or closing normally clears the cache.
-- **PDF pagination**: long tables follow their heading and paginate at the page bottom; headers repeat across pages and a row is never split. If the next row is taller than the remaining space, it moves to the next page.
-
-### A.5 Editing Tables in the Preview
-
-- Double-click a table cell in the preview to edit it; the alignment button appears on the left of the cell being edited. If the column is a number column, `⚡` also appears.
-- The alignment button changes the whole column; the `⚡` menu offers Auto numbering / Manual numbering.
-- Edits in the preview are synced back to the Markdown source and added to undo history.
-
-![Preview table tools](assets/en_US/11-preview-table-tools.png)
 
 ---
 

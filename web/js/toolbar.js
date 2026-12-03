@@ -49,6 +49,7 @@
     // ---- 链接弹窗 ----
     let _linkModal = null;
     let _linkModalBuilt = false;
+    let _linkBackdropPressed = false;
 
     // ---- JS tooltip ----
     let _tooltipEl = null;
@@ -2816,6 +2817,7 @@
 
         _linkModal.classList.remove('hidden');
         _linkModal.style.display = '';
+        _linkBackdropPressed = false;
 
         setTimeout(() => {
             urlInput.focus();
@@ -2832,6 +2834,7 @@
             _linkModal.classList.add('hidden');
             _linkModal.style.display = 'none';
         }
+        _linkBackdropPressed = false;
     }
 
     function escapeAttr(s) {
@@ -2935,8 +2938,18 @@ body.dark .tb-link-modal-actions .tb-link-confirm { background: #1f6feb; color: 
         const cancelBtn = modal.querySelector('.tb-link-cancel');
         const confirmBtn = modal.querySelector('.tb-link-confirm');
 
+        modal.addEventListener('mousedown', (e) => {
+            // 只有从遮罩层（而非弹窗内容）开始的点击才允许关闭。
+            // 在输入框内拖选文字时鼠标可能移到遮罩上再松开，
+            // 这种操作不应被当成“点击弹窗外部”。
+            _linkBackdropPressed = (e.target === modal);
+        });
+
         modal.addEventListener('click', (e) => {
-            if (e.target === modal) closeLinkDialog();
+            if (e.target === modal && _linkBackdropPressed) {
+                closeLinkDialog();
+            }
+            _linkBackdropPressed = false;
         });
 
         cancelBtn.addEventListener('click', () => closeLinkDialog());

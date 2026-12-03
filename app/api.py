@@ -1715,12 +1715,34 @@ class Api:
 
         help_window = None
         help_pos = None
-        width, height = 1120, 780
+
+        # 主窗口当前几何信息（优先取 pywebview 的实时属性，兼容多显示器）。
+        main_rect = None
         try:
-            help_pos = platform.child_window_position(
-                self._window, width, height)
+            wx = float(self._window.x)
+            wy = float(self._window.y)
+            ww = float(self._window.width)
+            wh = float(self._window.height)
+            if ww > 0 and wh > 0:
+                main_rect = (wx, wy, ww, wh)
         except Exception:
-            help_pos = None
+            main_rect = None
+
+        width, height = 1120, 780
+        if main_rect:
+            # 帮助窗口按主窗口大小适度收缩，并严格居中于主窗口。
+            width = int(max(820, min(1120, round(main_rect[2] * 0.90))))
+            height = int(max(560, min(780, round(main_rect[3] * 0.86))))
+            help_pos = (
+                int(round(main_rect[0] + (main_rect[2] - width) / 2)),
+                int(round(main_rect[1] + (main_rect[3] - height) / 2)),
+            )
+        if not help_pos:
+            try:
+                help_pos = platform.child_window_position(
+                    self._window, width, height)
+            except Exception:
+                help_pos = None
         if not help_pos:
             try:
                 info = self._window.evaluate_js(

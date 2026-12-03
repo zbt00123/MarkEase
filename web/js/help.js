@@ -14,6 +14,7 @@
     let searchTimer = null;
     let activeId = '';
     let scrollRaf = 0;
+    let scrollRequest = 0;
 
     const $ = (id) => document.getElementById(id);
 
@@ -179,7 +180,7 @@
                     img.setAttribute('src', baseUrl + src);
                 }
             }
-            img.setAttribute('loading', 'lazy');
+            img.setAttribute('loading', 'eager');
             img.addEventListener('error', () => {
                 img.classList.add('help-img-broken');
                 img.setAttribute('title', img.getAttribute('alt') || '');
@@ -249,14 +250,51 @@
         if (!contentEl || !contentWrap) return;
         const el = document.getElementById(id);
         if (!el) return;
-        const top = el.getBoundingClientRect().top -
-            contentWrap.getBoundingClientRect().top +
-            contentWrap.scrollTop - 16;
-        contentWrap.scrollTo({
-            top: Math.max(0, top),
-            behavior: (smooth === false) ? 'auto' : 'smooth',
-        });
+
+        // 首次打开帮助时图片可能仍在解码，目录点击后目标高度会变化。
+        // 这里先立即定位，再在图片加载完成后校正一次，避免第一次点击
+        // 停在上一节（例如点“九、隐私”却停在 5.14）。
+        scrollRequest += 1;
+        const token = scrollRequest;
+        const targetTop = () => {
+            const current = document.getElementById(id);
+            if (!current) return null;
+            return Math.max(0,
+                current.getBoundingClientRect().top -
+                contentWrap.getBoundingClientRect().top +
+                contentWrap.scrollTop - 16);
+        };
+        const top = targetTop();
+        if (top == null) return;
+        contentWrap.scrollTop = top;
         setActive(id, false);
+
+        const correct = () => {
+            if (token !== scrollRequest) return;
+            const next = targetTop();
+            if (next == null) return;
+            if (Math.abs(contentWrap.scrollTop - next) > 3) {
+                contentWrap.scrollTop = next;
+            }
+            setActive(id, false);
+        };
+
+        const images = Array.from(contentEl.querySelectorAll('img'));
+        const pending = images.filter(img => !img.complete);
+        if (pending.length) {
+            let left = pending.length;
+            const done = () => {
+                left -= 1;
+                if (left <= 0) setTimeout(correct, 0);
+            };
+            pending.forEach(img => {
+                img.addEventListener('load', done, { once: true });
+                img.addEventListener('error', done, { once: true });
+            });
+            setTimeout(correct, 700);
+        } else {
+            setTimeout(correct, 60);
+        }
     }
 
     function setActive(id, scrollToc) {
@@ -364,6 +402,7 @@
         hits = [];
         hitIndex = -1;
         activeId = '';
+        scrollRequest += 1;
         if (searchInput) searchInput.value = '';
         if (searchCount) searchCount.textContent = '';
         if (searchStatus) searchStatus.textContent = '';

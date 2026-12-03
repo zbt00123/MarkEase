@@ -305,7 +305,7 @@ body {
     overflow-x: hidden;
     position: relative;
     background: var(--help-bg);
-    scroll-behavior: smooth;
+    scroll-behavior: auto;
 }
 
 .help-content {
@@ -314,6 +314,15 @@ body {
     padding: 26px 46px 110px;
     background: transparent;
     font-size: 15.5px;
+}
+
+/* 给文档末尾留出可滚动空间，保证目录中最后几节也能滚动到顶部
+   （否则点击“九、隐私与许可”会因页面到底而被限制在上一节）。 */
+.help-content::after {
+    content: "";
+    display: block;
+    height: 45vh;
+    min-height: 360px;
 }
 
 /* github-markdown.css 的暗色变量按系统媒体查询定义。
