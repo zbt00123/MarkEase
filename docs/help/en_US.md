@@ -714,6 +714,46 @@ If this document does not answer your question, please open a GitHub Issue and i
 2. the steps to reproduce;
 3. relevant screenshots or logs (check first that the logs contain nothing sensitive).
 
+
+## Appendix A: Table and Numbering Tips
+
+### A.1 Table Column Alignment
+
+- When the cursor is inside a cell, an alignment icon appears next to the `|` on its left.
+- Click it to choose Default / Align left / Center / Align right.
+- Only the current table's column format is changed; other columns are unaffected.
+- In a number cell, the alignment icon is stacked below the numbering `⚡` so they do not overlap.
+
+![Table alignment menu](assets/en_US/08-table-align.png)
+
+### A.2 Automatic Table Row Numbering
+
+- When a table has a number column (the header contains Number / No. / #, or the column is a sequence of numbers, letters, or Chinese numerals), place the cursor in a number cell to show `⚡` on the left.
+- Editing a number or deleting a whole row renumbers the current contiguous group automatically.
+- A non-number row, or a sequence restarting at `1` / `A` / `一`, starts a new group; automatic numbering only affects the group containing the cursor.
+- Click `⚡` to choose Auto numbering / Manual numbering:
+  - Auto numbering restores sequential numbering for the group.
+  - Manual numbering keeps your edited number and reverts this automatic renumbering.
+- Supports `1.`, `1、`, `1)`, `A/B/C`, `一/二/三`, and bold numbers such as `**1**`.
+
+![Table numbering menu](assets/en_US/09-table-number.png)
+
+### A.3 Automatic Numbering for Ordered Lists
+
+- With the cursor on an ordered-list item, `⚡` appears on the left.
+- Choose Auto numbering / Manual numbering.
+- Auto numbering continues sibling numbers after edits or row deletions.
+- Manual numbering keeps the numbers you typed, reverts this automatic renumbering, and stops automatic renumbering for that list block.
+- Only the current list block and level are affected.
+
+![Ordered list numbering menu](assets/en_US/10-list-number.png)
+
+### A.4 Folding, Crash Recovery, and PDF Pagination
+
+- **Folding**: a single selected line becomes the summary; with no selection, the fold button inserts a localized "Collapsed title / Collapsed content" template.
+- **Crash recovery**: unsaved edits are cached in the system temp folder; after an abnormal exit MarkEase restarts and offers the recovered content. Saving, choosing Discard, or closing normally clears the cache.
+- **PDF pagination**: long tables follow their heading and paginate at the page bottom; headers repeat across pages and a row is never split. If the next row is taller than the remaining space, it moves to the next page.
+
 ---
 
 **Happy writing!**
