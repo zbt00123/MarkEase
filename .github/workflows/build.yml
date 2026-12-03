@@ -280,6 +280,10 @@ jobs:
 
       - name: PDF smoke test (Linux)
         if: runner.os == 'Linux'
+        env:
+          # GtkPrintOperation 只需要“打印到文件”；限制为 file 后端，
+          # 避免无打印机的 CI runner 报 WebKitPrintError: Printer not found。
+          GTK_PRINT_BACKENDS: file
         run: |
           set +e
           timeout 90s xvfb-run -a dist/MarkEase/MarkEase \
