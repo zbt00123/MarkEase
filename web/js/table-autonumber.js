@@ -170,16 +170,24 @@ function groupRange(doc, group) {
     return { from: first.from, to: last.to };
 }
 
-function groupCells(group, startIndex, startValue) {
+function groupNumberWidth(group) {
+    const first = group && group.rows && group.rows[0];
+    return first && first.label && first.label.kind === 'arabic'
+        ? first.label.width : 0;
+}
+
+function groupCells(group, startIndex, startValue, widthOverride, skipTargetIndex) {
     const changes = [];
     const targets = [];
     for (let i = startIndex; i < group.rows.length; i++) {
         const row = group.rows[i];
         const cell = row.cells[group.col];
         if (!cell) continue;
-        const text = formatNumberLabel(row.label, startValue + (i - startIndex));
+        const text = formatNumberLabel(
+            row.label, startValue + (i - startIndex), widthOverride);
         if (text === cell.text) continue;
         changes.push({ from: cell.from, to: cell.to, insert: text });
+        if (i === skipTargetIndex) continue;
         targets.push({
             from: cell.from,
             to: cell.from + text.length,
@@ -308,7 +316,8 @@ function computeAutoChanges(tr) {
         }
         const startValue = deletedLines.has(first.group.startLine)
             ? 1 : first.group.rows[0].label.value;
-        const result = groupCells(near.group, 0, startValue);
+        const result = groupCells(
+            near.group, 0, startValue, groupNumberWidth(first.group));
         const built = buildResult(tr, result.changes, near.group);
         if (built) return built;
     }
@@ -341,12 +350,19 @@ function computeAutoChanges(tr) {
         const newLabel = parseNumberLabel(newCells[newCol].text);
         if (!newLabel || newLabel.kind !== oldLabel.kind) continue;
 
+        const oldGroups = getNumberGroups(oldDoc, oldTable, oldCol);
+        const oldGroup = groupAtLine(oldGroups, oldLineNo);
+        const width = Math.max(groupNumberWidth(oldGroup), newLabel.width || 0);
+
         const groups = getNumberGroups(newDoc, newTable, newCol);
         const group = groupAtLine(groups, newLineNo);
         if (!group) continue;
         const idx = group.rows.findIndex(r => r.lineNo === newLineNo);
-        if (idx < 0 || idx >= group.rows.length - 1) continue;
-        const result = groupCells(group, idx + 1, newLabel.value + 1);
+        if (idx < 0) continue;
+        // 从当前单元格开始统一位数：用户输入 7 时，08 组应补成 07；
+        // 当前单元格本身不加入“撤销自动续号”的目标，手动编号时保留用户改的值。
+        const result = groupCells(
+            group, idx, newLabel.value, width, idx);
         const built = buildResult(tr, result.changes, group);
         if (built) return built;
     }
@@ -423,7 +439,8 @@ function applyRestoreAuto(view, info) {
         });
         return;
     }
-    const result = groupCells(near.group, 0, near.group.firstValue);
+    const result = groupCells(
+        near.group, 0, near.group.firstValue, groupNumberWidth(near.group));
     const range = groupRange(view.state.doc, near.group);
     if (!range) return;
     const changes = result.changes;

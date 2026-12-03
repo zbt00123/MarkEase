@@ -355,6 +355,11 @@ export function createPreviewTableTools(options) {
         const index = state.tableEl.getAttribute('data-md-table-index');
         const row = state.row;
         const col = state.col;
+        const sourceGroup = state.group;
+        const widthOverride = sourceGroup && sourceGroup.rows &&
+            sourceGroup.rows[0] && sourceGroup.rows[0].label &&
+            sourceGroup.rows[0].label.kind === 'arabic'
+            ? sourceGroup.rows[0].label.width : 0;
         const tableEl = commitAndFindTable(index);
         if (!tableEl) return;
         const info = readTable(tableEl);
@@ -371,9 +376,11 @@ export function createPreviewTableTools(options) {
             const r = group.rows[i];
             const cell = r.cells[col];
             if (!cell) continue;
-            const text = formatNumberLabel(r.label, group.firstValue + i);
+            const text = formatNumberLabel(
+                r.label, group.firstValue + i, widthOverride);
             if (text === cell.text) continue;
             changes.push({ from: cell.from, to: cell.to, insert: text });
+            if (r.lineNo === row + 2) continue;
             targets.push({
                 lineNo: r.lineNo,
                 col: col,

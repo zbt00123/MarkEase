@@ -286,11 +286,13 @@ export function parseNumberLabel(text) {
     };
 }
 
-export function formatNumberLabel(label, value) {
+export function formatNumberLabel(label, value, widthOverride) {
     let core;
     if (label.kind === 'arabic') {
         core = String(value);
-        if (label.width > 0) core = core.padStart(label.width, '0');
+        const width = (Number.isFinite(widthOverride) && widthOverride > 0)
+            ? widthOverride : label.width;
+        if (width > 0) core = core.padStart(width, '0');
     } else if (label.kind === 'alpha') {
         core = numberToAlpha(value, label.lowerCase);
     } else {
