@@ -217,6 +217,11 @@
                 <div class="menu-dropdown">
                     <div class="menu-entry" data-action="new"><span data-i18n="new">新建</span><span class="shortcut">Ctrl+N</span></div>
                     <div class="menu-entry" data-action="open"><span data-i18n="open">打开</span><span class="shortcut">Ctrl+O</span></div>
+                    <div class="menu-entry has-submenu" data-submenu="recent" id="menu-recent-entry">
+                        <span data-i18n="recent_files">最近打开</span>
+                        <span class="menu-arrow">▶</span>
+                        <div class="submenu" id="menu-recent-submenu"></div>
+                    </div>
                     <div class="menu-entry" data-action="save"><span data-i18n="save">保存</span><span class="shortcut">Ctrl+S</span></div>
                     <div class="menu-entry" data-action="save_as"><span data-i18n="save_as">另存为</span><span class="shortcut">Ctrl+Shift+S</span></div>
                     <div class="menu-separator"></div>
@@ -455,6 +460,7 @@
 
     <script src="js/icons.js"></script>
     <script src="js/menubar.js"></script>
+    <script src="js/recent-files.js"></script>
     <script src="js/toolbar.js"></script>
     <script src="js/preview-search.js"></script>
     <script src="js/find.js"></script>

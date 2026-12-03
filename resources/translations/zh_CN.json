@@ -454,5 +454,8 @@
   "import_html_no_content": "HTML 导入失败：无法提取内容",
   "crash_recovered_notice": "已从上次异常退出中恢复未保存内容，请确认后保存。",
   "table_number_title": "表格序号",
-  "table_number_button": "表格序号编号"
+  "table_number_button": "表格序号编号",
+  "recent_files": "最近打开",
+  "recent_empty": "（空）",
+  "recent_clear": "清除记录"
 }

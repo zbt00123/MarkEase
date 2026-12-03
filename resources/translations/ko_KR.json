@@ -454,5 +454,8 @@
   "import_html_no_content": "HTML 가져오기 실패: 콘텐츠를 추출할 수 없습니다",
   "crash_recovered_notice": "이전 비정상 종료에서 저장하지 않은 내용을 복구했습니다. 확인 후 저장하세요.",
   "table_number_title": "표 번호",
-  "table_number_button": "표 번호 매기기"
+  "table_number_button": "표 번호 매기기",
+  "recent_files": "최근 연 파일",
+  "recent_empty": "(없음)",
+  "recent_clear": "기록 지우기"
 }

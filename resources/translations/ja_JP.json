@@ -454,5 +454,8 @@
   "import_html_no_content": "HTML の読み込みに失敗しました：内容を抽出できません",
   "crash_recovered_notice": "前回の異常終了時の未保存内容を復元しました。確認して保存してください。",
   "table_number_title": "表の番号",
-  "table_number_button": "表の番号付け"
+  "table_number_button": "表の番号付け",
+  "recent_files": "最近開いたファイル",
+  "recent_empty": "（なし）",
+  "recent_clear": "履歴を消去"
 }

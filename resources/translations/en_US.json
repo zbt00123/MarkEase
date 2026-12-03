@@ -454,5 +454,8 @@
   "import_html_no_content": "HTML import failed: no content could be extracted",
   "crash_recovered_notice": "Recovered unsaved content from the previous abnormal exit. Please review and save.",
   "table_number_title": "Table numbering",
-  "table_number_button": "Table numbering"
+  "table_number_button": "Table numbering",
+  "recent_files": "Recent",
+  "recent_empty": "(Empty)",
+  "recent_clear": "Clear Recent"
 }

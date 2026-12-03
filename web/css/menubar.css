@@ -171,6 +171,57 @@
 }
 
 /* ============================================================
+   最近打开
+   ============================================================ */
+#menu-recent-submenu {
+    min-width: 320px;
+    max-width: 460px;
+}
+#menu-recent-submenu .recent-file-entry {
+    display: block;
+    padding: 6px 12px 6px 28px;
+    white-space: normal;
+}
+#menu-recent-submenu .recent-file-name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+}
+#menu-recent-submenu .recent-file-dir {
+    display: block;
+    margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+    color: #6e7781;
+}
+#menu-recent-submenu .recent-file-entry:hover .recent-file-dir {
+    color: #d0d7de;
+}
+#menu-recent-submenu .recent-empty {
+    color: #8b949e;
+    font-style: italic;
+}
+#menu-recent-submenu .recent-clear {
+    color: #0969da;
+}
+body.dark #menu-recent-submenu .recent-file-dir {
+    color: #888;
+}
+body.dark #menu-recent-submenu .recent-file-entry:hover .recent-file-dir {
+    color: #d0d7de;
+}
+body.dark #menu-recent-submenu .recent-empty {
+    color: #777;
+}
+body.dark #menu-recent-submenu .recent-clear {
+    color: #58a6ff;
+}
+
+/* ============================================================
    深色模式
    ============================================================ */
 body.dark #menubar {

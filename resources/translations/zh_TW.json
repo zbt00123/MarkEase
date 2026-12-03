@@ -454,5 +454,8 @@
   "import_html_no_content": "HTML 匯入失敗：無法擷取內容",
   "crash_recovered_notice": "已從上次異常退出中恢復未儲存內容，請確認後儲存。",
   "table_number_title": "表格序號",
-  "table_number_button": "表格序號編號"
+  "table_number_button": "表格序號編號",
+  "recent_files": "最近開啟",
+  "recent_empty": "（空）",
+  "recent_clear": "清除記錄"
 }

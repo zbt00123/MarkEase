@@ -199,6 +199,7 @@ _UI_ASSOC_WARNING_RE = re.compile(
 UPDATE_CHECK_INTERVAL = 30 * 24 * 60 * 60
 
 CURRENT_SHELL_NEW_VERSION = 2
+RECENT_FILES_LIMIT = 10
 
 DEFAULT_SETTINGS = {
     'theme': 'system',
@@ -209,6 +210,7 @@ DEFAULT_SETTINGS = {
     'zoom_percent': 100,
     'last_update_check': 0,
     'shell_new_registered': 0,
+    'recent_files': [],
 }
 
 
@@ -1045,6 +1047,7 @@ class Api:
                 content = f.read()
             self._current_file = path
             self._current_content = content
+            self._record_recent_file(path)
             return {
                 'ok': True,
                 'path': path,
@@ -1057,6 +1060,7 @@ class Api:
                     content = f.read()
                 self._current_file = path
                 self._current_content = content
+                self._record_recent_file(path)
                 return {
                     'ok': True,
                     'path': path,
@@ -2131,11 +2135,132 @@ class Api:
     # ---------- 当前文件同步 ----------
     def set_current_file(self, path):
         self._current_file = path or ''
+        self._record_recent_file(self._current_file)
         # 文件生命周期切换（保存 / 打开 / 新建 / 导入）后，旧草稿不再需要
         try:
             self._crash_cache.clear_draft()
         except Exception:
             pass
+        return {'ok': True}
+
+    # ---------- 最近打开 ----------
+    def _normalize_recent_path(self, path):
+        if not path:
+            return ''
+        try:
+            p = os.path.normpath(os.path.abspath(os.path.expanduser(str(path))))
+        except Exception:
+            return ''
+        if os.path.splitext(p)[1].lower() not in ('.md', '.markdown'):
+            return ''
+        return p
+
+    def _record_recent_file(self, path):
+        p = self._normalize_recent_path(path)
+        if not p or not os.path.isfile(p):
+            return
+        raw = self._settings.get('recent_files', [])
+        if not isinstance(raw, list):
+            raw = []
+        items = []
+        seen = set()
+        for old in raw:
+            q = self._normalize_recent_path(old)
+            if not q or not os.path.isfile(q):
+                continue
+            key = os.path.normcase(q)
+            if key in seen:
+                continue
+            seen.add(key)
+            items.append(q)
+        key = os.path.normcase(p)
+        items = [p] + [x for x in items if os.path.normcase(x) != key]
+        self._settings.set('recent_files', items[:RECENT_FILES_LIMIT])
+
+    def _remove_recent_file(self, path):
+        p = self._normalize_recent_path(path)
+        if not p:
+            return
+        key = os.path.normcase(p)
+        raw = self._settings.get('recent_files', [])
+        if not isinstance(raw, list):
+            raw = []
+        items = [x for x in raw
+                 if self._normalize_recent_path(x) and
+                 os.path.normcase(self._normalize_recent_path(x)) != key]
+        self._settings.set('recent_files', items[:RECENT_FILES_LIMIT])
+
+    def get_recent_files(self):
+        raw = self._settings.get('recent_files', [])
+        if not isinstance(raw, list):
+            raw = []
+        items = []
+        seen = set()
+        changed = False
+        for old in raw:
+            q = self._normalize_recent_path(old)
+            if not q or not os.path.isfile(q):
+                changed = True
+                continue
+            key = os.path.normcase(q)
+            if key in seen:
+                changed = True
+                continue
+            seen.add(key)
+            items.append(q)
+        items = items[:RECENT_FILES_LIMIT]
+        if changed or len(items) != len(raw):
+            self._settings.set('recent_files', items)
+        return {
+            'ok': True,
+            'items': [{
+                'path': p,
+                'name': os.path.basename(p),
+                'dir': os.path.dirname(p),
+            } for p in items],
+        }
+
+    def open_recent_file(self, path):
+        p = self._normalize_recent_path(path)
+        if not p:
+            return {'ok': False, 'error': '文件不存在',
+                    'error_key': 'err_file_not_found'}
+        if not os.path.isfile(p):
+            self._remove_recent_file(p)
+            return {'ok': False, 'error': '文件不存在',
+                    'error_key': 'err_file_not_found'}
+        try:
+            try:
+                with open(p, 'r', encoding='utf-8') as f:
+                    content = f.read()
+                encoding = 'utf-8'
+            except UnicodeDecodeError:
+                with open(p, 'r', encoding='gbk', errors='replace') as f:
+                    content = f.read()
+                encoding = 'gbk'
+            self._current_file = p
+            self._current_content = content
+            try:
+                self._crash_cache.clear_draft()
+            except Exception:
+                pass
+            self._record_recent_file(p)
+            return {
+                'ok': True,
+                'path': p,
+                'content': content,
+                'encoding': encoding,
+                'imported': False,
+            }
+        except Exception as e:
+            _log_error('open_recent_file_failed',
+                       'Failed to open recent file',
+                       exception=e, path=p)
+            return {'ok': False, 'error': str(e),
+                    'error_key': 'err_file_not_found'}
+
+    def clear_recent_files(self):
+        self._settings.set('recent_files', [])
         return {'ok': True}
 
     # ---------- 文件 ----------
@@ -2176,6 +2301,7 @@ class Api:
                 content = f.read()
             self._current_file = path
             self._current_content = content
+            self._record_recent_file(path)
             try:
                 self._crash_cache.clear_draft()
             except Exception:
@@ -2197,6 +2323,7 @@ class Api:
             with open(self._current_file, 'w', encoding='utf-8') as f:
                 f.write(new_content)
             self._current_content = new_content
+            self._record_recent_file(self._current_file)
             try:
                 self._crash_cache.clear_draft()
             except Exception:
@@ -2247,6 +2374,7 @@ class Api:
                 f.write(new_content)
             self._current_file = path
             self._current_content = new_content
+            self._record_recent_file(path)
             try:
                 self._crash_cache.clear_draft()
             except Exception:

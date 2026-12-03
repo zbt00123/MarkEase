@@ -230,22 +230,8 @@ Use 1–6 `#` characters followed by a space to set the heading level:
 
 - Unordered lists accept `-`, `*` or `+`; staying with `-` is recommended.
 - Nest lists by indenting, usually with 2 or 4 spaces.
-- Ordered lists number themselves: change one item and the following items at the same level renumber.
-- Task-list checkboxes can be clicked in the preview, and the source updates with them.
-- Select several lines and click any checkbox to toggle them all.
 
 ![Emphasis, lists and task lists in Split mode](assets/en_US/02-inline-lists.png)
-
-#### Automatic Numbering for Ordered Lists
-
-- With the cursor on an ordered-list item, `⚡` appears on the left.
-- Choose Auto numbering / Manual numbering.
-- Auto numbering continues sibling numbers after edits or row deletions.
-- Manual numbering keeps the numbers you typed, reverts this automatic renumbering, and stops automatic renumbering for that list block.
-- Only the current list block and level are affected.
-
-![Ordered list numbering menu](assets/en_US/10-list-number.png)
-
 ### 4.5 Quotes
 
 ```markdown
@@ -332,31 +318,8 @@ def hello(name):
 - The first row is the header, the second the delimiter row, and the rest are data rows.
 - Cells accept inline formatting such as bold, italic and inline code.
 - Cells cannot contain line breaks directly; for multi-line content, split it across rows or use a list.
-- Double-click a cell in the preview to edit its content, including bold, italic and inline code.
 
 ![Tables and alignment in Split mode](assets/en_US/03-table.png)
-
-#### Table Column Alignment
-
-- When the cursor is inside a cell, an alignment icon appears next to the `|` on its left.
-- Click it to choose Default / Align left / Center / Align right.
-- Only the current table's column format is changed; other columns are unaffected.
-- In a number cell, the alignment icon is stacked below the numbering `⚡` so they do not overlap.
-
-![Table alignment menu](assets/en_US/08-table-align.png)
-
-#### Automatic Table Row Numbering
-
-- When a table has a number column (the header contains Number / No. / #, or the column is a sequence of numbers, letters, or Chinese numerals), place the cursor in a number cell to show `⚡` on the left.
-- Editing a number or deleting a whole row renumbers the current contiguous group automatically.
-- A non-number row, or a sequence restarting at `1` / `A` / `一`, starts a new group; automatic numbering only affects the group containing the cursor.
-- Click `⚡` to choose Auto numbering / Manual numbering:
-  - Auto numbering restores sequential numbering for the group.
-  - Manual numbering keeps your edited number and reverts this automatic renumbering.
-- Supports `1.`, `1、`, `1)`, `A/B/C`, `一/二/三`, and bold numbers such as `**1**`.
-
-![Table numbering menu](assets/en_US/09-table-number.png)
-
 ### 4.10 Horizontal Rules
 
 Put three or more `-`, `*` or `_` on a line of their own:
@@ -434,12 +397,8 @@ This content is collapsed and can contain **Markdown**, lists, code blocks and t
 </details>
 ```
 
-- Click the summary line to expand or collapse.
-- The expanded state is remembered and restored the next time the same document is opened.
 - A blank line is required between `<summary>` and `<details>` for the inner content to be parsed as Markdown.
-- Collapsible blocks suit secondary content such as appendices, long code and FAQs.
 
-- **Folding**: a single selected line becomes the summary; with no selection, the fold button inserts a localized "Collapsed title / Collapsed content" template.
 
 ![Footnotes and collapsible blocks in Split mode](assets/en_US/05-footnote-details.png)
 
@@ -517,8 +476,28 @@ Click the link button in the toolbar, or use the menu item, to open the "Insert 
 Click the table button in the toolbar and pick rows and columns in the grid to insert a standard table. Afterwards:
 
 - Change the header and delimiter rows in the editor to adjust alignment.
-- Double-click a cell in the preview to edit its content directly.
 - To add or remove rows or columns, edit the Markdown source.
+
+#### Table Column Alignment
+
+- When the cursor is inside a cell, an alignment icon appears next to the `|` on its left.
+- Click it to choose Default / Align left / Center / Align right.
+- Only the current table's column format is changed; other columns are unaffected.
+- In a number cell, the alignment icon is stacked below the numbering `⚡` so they do not overlap.
+
+![Table alignment menu](assets/en_US/08-table-align.png)
+
+#### Automatic Table Row Numbering
+
+- When a table has a number column (the header contains Number / No. / #, or the column is a sequence of numbers, letters, or Chinese numerals), place the cursor in a number cell to show `⚡` on the left.
+- Editing a number or deleting a whole row renumbers the current contiguous group automatically.
+- A non-number row, or a sequence restarting at `1` / `A` / `一`, starts a new group; automatic numbering only affects the group containing the cursor.
+- Click `⚡` to choose Auto numbering / Manual numbering:
+  - Auto numbering restores sequential numbering for the group.
+  - Manual numbering keeps your edited number and reverts this automatic renumbering.
+- Supports `1.`, `1、`, `1)`, `A/B/C`, `一/二/三`, and bold numbers such as `**1**`.
+
+![Table numbering menu](assets/en_US/09-table-number.png)
 
 ### 5.4 Editing in the Preview
 
@@ -540,12 +519,17 @@ Double-click a paragraph, list item, table cell or footnote in the preview to st
 
 - Type `- [ ]` or `- [x]` in the editor to create a task.
 - Click a checkbox in the preview to toggle it.
-- Select several lines and click any checkbox to toggle them together.
 - Copied content stays as the literal `- [x]` / `- [ ]` text, so other editors recognize it too.
 
 ### 5.6 Automatic Numbering for Ordered Lists
 
-See "4.4 Lists" for the Auto numbering / Manual numbering menu, grouping rules, and screenshot.
+- With the cursor on an ordered-list item, `⚡` appears on the left.
+- Choose Auto numbering / Manual numbering.
+- Auto numbering continues sibling numbers after edits or row deletions.
+- Manual numbering keeps the numbers you typed, reverts this automatic renumbering, and stops automatic renumbering for that list block.
+- Only the current list block and level are affected.
+
+![Ordered list numbering menu](assets/en_US/10-list-number.png)
 
 ### 5.7 Find and Replace
 
@@ -641,6 +625,22 @@ Click the file path in the status bar to reveal the current document in your sys
 - The update check bypasses the system proxy so a VPN cannot cause a false result.
 
 ---
+
+### 5.15 Collapsible Button
+
+- **Folding**: a single selected line becomes the summary; with no selection, the fold button inserts a localized "Collapsed title / Collapsed content" template.
+- Click the summary line to expand or collapse.
+- The expanded state is remembered and restored the next time the same document is opened.
+- Collapsible blocks suit secondary content such as appendices, long code and FAQs.
+
+### 5.16 Recent
+
+- File → Recent records the last 10 Markdown documents you opened.
+- Each entry shows the file name on top and its folder below; long folders are shortened in the middle while keeping the beginning and end.
+- Click an entry to open that document.
+- When records exist, Clear Recent appears at the bottom; otherwise the menu shows (Empty).
+
+![Recent menu](assets/en_US/12-recent-files.png)
 
 ## 6. Keyboard Shortcuts
 

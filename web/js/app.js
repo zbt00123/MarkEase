@@ -917,6 +917,10 @@ function initMenubarByHandlers() {
     });
 
     window.MenuBar.setChecked('toggle_toc', !tocEl.classList.contains('hidden'));
+
+    if (window.RecentFiles) {
+        window.RecentFiles.init({ openRecent: onOpenRecent });
+    }
 }
 
 // ★ macOS 原生菜单 → 前端统一动作入口
@@ -5959,12 +5963,12 @@ async function onNew() {
     _forceSaveAsNextTime = false;
 }
 
-async function onOpen() {
+async function confirmReplaceCurrentDocument() {
     commitActivePreviewEdit();
     if (isDirty) {
         try { await window.pywebview.api.flush_recovery_cache(); } catch (e) { /* ignore */ }
         const choice = await showUnsavedCloseDialog();
-        if (choice === 'cancel') return;
+        if (choice === 'cancel') return false;
         if (choice === 'save') {
             let saved = false;
             try {
@@ -5973,20 +5977,13 @@ async function onOpen() {
                 setStatus(T('保存失败: ', '保存失败: ') + (e && e.message ? e.message : e));
                 saved = false;
             }
-            if (!saved) return;
+            if (!saved) return false;
         }
     }
-    const result = await window.pywebview.api.open_file_dialog();
-    if (!result.ok) {
-        if (!result.cancelled) setStatus(T('打开失败: ', '打开失败: ') + (result.error || ''));
-        return;
-    }
+    return true;
+}
 
-    if (result.need_frontend_convert && result.html) {
-        await _applyImportedHtmlResult(result, /* dirtyChecked */ false);
-        return;
-    }
-
+function applyOpenedDocument(result) {
     currentFile = result.path || '';
     currentDocDir = result.doc_dir
         ? String(result.doc_dir)
@@ -6007,11 +6004,56 @@ async function onOpen() {
     } else {
         setStatus(T('已打开', '已打开'));
     }
-    try { await window.pywebview.api.set_current_file(currentFile || ''); } catch (e) {}
+    try { window.pywebview.api.set_current_file(currentFile || ''); } catch (e) { /* ignore */ }
 
     _openedOriginalContent = getContent();
     _openedFilePath = currentFile || '';
     _forceSaveAsNextTime = false;
+
+    if (window.RecentFiles && window.RecentFiles.refresh) {
+        window.RecentFiles.refresh();
+    }
+}
+
+async function onOpen() {
+    if (!(await confirmReplaceCurrentDocument())) return;
+    const result = await window.pywebview.api.open_file_dialog();
+    if (!result.ok) {
+        if (!result.cancelled) setStatus(T('打开失败: ', '打开失败: ') + (result.error || ''));
+        return;
+    }
+
+    if (result.need_frontend_convert && result.html) {
+        await _applyImportedHtmlResult(result, /* dirtyChecked */ false);
+        if (window.RecentFiles && window.RecentFiles.refresh) {
+            window.RecentFiles.refresh();
+        }
+        return;
+    }
+
+    applyOpenedDocument(result);
+}
+
+async function onOpenRecent(path) {
+    if (!path) return;
+    if (!(await confirmReplaceCurrentDocument())) return;
+    let result = null;
+    try {
+        result = await window.pywebview.api.open_recent_file(path);
+    } catch (e) {
+        result = { ok: false, error: String(e && e.message ? e.message : e) };
+    }
+    if (!result || !result.ok) {
+        const msg = result && result.error_key
+            ? T(result.error_key, result.error || '')
+            : (result && result.error ? result.error : '');
+        setStatus(T('打开失败: ', '打开失败: ') + msg);
+        if (window.RecentFiles && window.RecentFiles.refresh) {
+            window.RecentFiles.refresh();
+        }
+        return;
+    }
+    applyOpenedDocument(result);
 }
 
 // ★ 返回 true 表示文档已写入 Markdown 文件；
