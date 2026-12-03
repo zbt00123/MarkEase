@@ -1,4 +1,10 @@
 // MarkEase 主逻辑（阶段 16-13 修复 2）
+//   ★ v2.2.0 新增：
+//     1) 有序列表 ⚡ 菜单“自动编号 / 手动编号”
+//     2) 折叠按钮支持无选区插入模板
+//     3) 表格列对齐 ⚡（见 table-align.js）
+//     4) 用户可见文案统一走 i18n
+//     5) 编辑内容写入崩溃恢复缓存；异常退出后自动重启并恢复
 //   ★ v2.1.9 修复：
 //     1) 任务列表项预览编辑提交时把前缀分隔空格收敛为一个，
 //        修复加粗 / 取消格式后 "- [ ]  正文" 空格翻倍的问题
@@ -26,6 +32,8 @@ import { EditorView, keymap, lineNumbers, highlightActiveLineGutter, Decoration 
 import { defaultKeymap, history, historyKeymap, undo, redo, isolateHistory } from './vendor/commands.mjs';
 import { markdown } from './vendor/lang-markdown.mjs';
 import { orderedListAutoNumber } from './list-autonumber.js';
+import { tableColumnAlign } from './table-align.js';
+import { tableAutoNumber } from './table-autonumber.js';
 import { syntaxHighlighting, HighlightStyle, syntaxTree } from './vendor/language.mjs';
 import { tags } from './vendor/lezer-highlight.mjs';
 
@@ -151,6 +159,7 @@ let pendingDragConflict = null;
 
 let _forceSaveAsNextTime = false;
 let _recoveryNoticePending = false;
+let _recoveryNoticeKey = 'recovered_after_crash';
 let _openedOriginalContent = '';
 let _openedFilePath = '';
 
@@ -514,7 +523,10 @@ async function startMarkEase() {
         window.__mkInitStage = 'done';
         if (_recoveryNoticePending) {
             _recoveryNoticePending = false;
-            setStatus(T('recovered_after_crash', '界面异常后已恢复编辑内容'));
+            setStatus(T(_recoveryNoticeKey,
+                _recoveryNoticeKey === 'crash_recovered_notice'
+                    ? '已从上次异常退出中恢复未保存内容，请确认后保存。'
+                    : '界面异常后已恢复编辑内容'));
         }
         console.log('[MarkEase] 初始化完成');
 
@@ -544,7 +556,8 @@ async function startMarkEase() {
             message: (err && err.message) ? String(err.message) : String(err),
             stack: (err && err.stack) || ''
         };
-        setStatus('Init failed: ' + (err && err.message ? err.message : err));
+        setStatus(T('init_failed', '初始化失败') + ': ' +
+            (err && err.message ? err.message : err));
 
         // ★ v2.1.2：初始化失败也走一次错误上报
         try {
@@ -615,7 +628,9 @@ async function restoreRecoveryStateIfAny() {
         return;
     }
     try {
-        const r = await window.pywebview.api.take_recovery_state();
+        // 已通过命令行/双击打开文件时，不用旧草稿覆盖它
+        const allowOrphan = !currentFile;
+        const r = await window.pywebview.api.take_recovery_state(allowOrphan);
         if (!r || !r.ok) return;
 
         const content = r.content == null ? '' : String(r.content);
@@ -630,9 +645,16 @@ async function restoreRecoveryStateIfAny() {
         setContent(content);
         setFilePathDisplay(currentFile || '');
         setDirty(!!r.dirty);
+        const source = r.source || 'reload';
         _recoveryNoticePending = true;
-        setStatus(T('recovered_after_crash', '界面异常后已恢复编辑内容'));
-        console.log('[recovery] restored after WebView2 failure');
+        _recoveryNoticeKey = (source === 'crash' || source === 'orphan')
+            ? 'crash_recovered_notice'
+            : 'recovered_after_crash';
+        setStatus(T(_recoveryNoticeKey,
+            _recoveryNoticeKey === 'crash_recovered_notice'
+                ? '已从上次异常退出中恢复未保存内容，请确认后保存。'
+                : '界面异常后已恢复编辑内容'));
+        console.log('[recovery] restored, source=' + source);
     } catch (e) {
         console.warn('[recovery] restore failed', e);
     }
@@ -659,7 +681,7 @@ async function openStartupFileIfAny() {
             if (r.path) {
                 setFilePathDisplay(r.path);
             } else if (r.source_pdf) {
-                setFilePathDisplay('', '（来自 PDF）');
+                setFilePathDisplay('', T('imported_from_pdf', '（来自 PDF）'));
             } else {
                 setFilePathDisplay('');
             }
@@ -667,7 +689,9 @@ async function openStartupFileIfAny() {
             if (r.imported) {
                 setStatus(T('已从 PDF 导入', '已从 PDF 导入'));
             } else if (r.encoding && r.encoding !== 'utf-8') {
-                setStatus(T('已打开（编码: ', '已打开（编码: ') + r.encoding + '）');
+                setStatus(T('opened_with_encoding',
+                    '已打开（编码: {encoding}）')
+                    .replace('{encoding}', r.encoding));
             } else {
                 setStatus(T('已打开', '已打开'));
             }
@@ -691,9 +715,10 @@ async function openStartupFileIfAny() {
 window.MKOpenStartupFile = async function () {
     try {
         if (isDirty) {
-            const ok = await showConfirm(T('打开新文件', '打开新文件'),
-                '当前文档有未保存的修改，仍要打开新文件吗？',
-                { okText: '打开', cancelText: '取消' }
+            const ok = await showConfirm(T('open_new_file_confirm_title', '打开新文件'),
+                T('open_new_file_confirm_message',
+                    '当前文档有未保存的修改，仍要打开新文件吗？'),
+                { okText: T('confirm_open', '打开'), cancelText: T('cancel', '取消') }
             );
             if (!ok) return;
         }
@@ -750,6 +775,8 @@ function initEditor() {
                 keymap.of([...defaultKeymap, ...historyKeymap]),
                 markdown(),
                 orderedListAutoNumber(),
+                tableColumnAlign(),
+                tableAutoNumber(),
                 themeCompartment.of(syntaxHighlighting(lightHighlight)),
                 EditorView.lineWrapping,
                 EditorState.allowMultipleSelections.of(true),
@@ -989,6 +1016,16 @@ window.MKSetPdfMode = function (enable) {
                 '  height: auto !important; }',
                 'html.mk-pdf-mode .markdown-body {',
                 '  background: #fff !important; color: #000 !important; }',
+                'html.mk-pdf-mode #preview table { display: table !important;',
+                '  width: 100% !important; max-width: 100% !important;',
+                '  table-layout: auto !important; overflow: visible !important; }',
+                'html.mk-pdf-mode #preview thead { display: table-header-group !important; }',
+                'html.mk-pdf-mode #preview tbody { display: table-row-group !important; }',
+                'html.mk-pdf-mode #preview tr { page-break-inside: avoid !important;',
+                '  break-inside: avoid !important; }',
+                'html.mk-pdf-mode #preview th,',
+                'html.mk-pdf-mode #preview td {',
+                '  overflow-wrap: anywhere !important; word-break: break-word !important; }',
                 'html.mk-pdf-mode ::selection,',
                 'html.mk-pdf-mode *::selection { background: transparent !important; }',
                 'html.mk-pdf-mode ::highlight(mk-find-match),',
@@ -1062,7 +1099,8 @@ async function onSetDefaultProgram() {
             showMessage(
                 T('set_default_program_failed_title', '设置失败'),
                 T('set_default_program_failed_msg', '无法完成设置：{error}')
-                    .replace('{error}', (r && r.error) || '未知错误')
+                    .replace('{error}', (r && r.error) ||
+                        T('unknown_error', '未知错误'))
             );
         }
     } catch (e) {
@@ -1086,7 +1124,8 @@ async function onRegisterShellNew() {
         const r = await window.pywebview.api.register_shell_new();
         setStatus(T('ready', '就绪'));
         if (r && r.ok) {
-            const name = r.name || 'Markdown File';
+            const name = T('markdown_file_name',
+                r.name || 'Markdown File');
             showMessage(
                 T('register_shell_new_success_title', '注册成功'),
                 T('register_shell_new_success_msg', '已在桌面右键 → 新建中添加「{name}」。')
@@ -1096,7 +1135,8 @@ async function onRegisterShellNew() {
             showMessage(
                 T('register_shell_new_failed_title', '注册失败'),
                 T('register_shell_new_failed_msg', '无法写入注册表：{error}')
-                    .replace('{error}', (r && r.error) || '未知错误')
+                    .replace('{error}', (r && r.error) ||
+                        T('unknown_error', '未知错误'))
             );
         }
     } catch (e) {
@@ -1269,12 +1309,16 @@ async function maybeRestartForLanguage() {
 
     if (isDirty) {
         let choice = 'cancel';
+        try { await window.pywebview.api.flush_recovery_cache(); } catch (e) { /* ignore */ }
         try {
             choice = await showUnsavedCloseDialog();
         } catch (e) {
             choice = 'cancel';
         }
         if (choice === 'cancel') return;
+        if (choice === 'discard') {
+            try { await window.pywebview.api.clear_recovery_cache(); } catch (e) { /* ignore */ }
+        }
         if (choice === 'save') {
             let saved = false;
             try {
@@ -1314,6 +1358,14 @@ function onLanguageChanged() {
     if (window.I18N && window.I18N.applyToDOM) {
         window.I18N.applyToDOM(document);
     }
+    // 预览中由渲染管线生成的 ARIA / 公式错误等文字也跟随语言刷新
+    try { updatePreview(); } catch (e) { /* ignore */ }
+    // 未打开文件时，状态栏的“未命名”跟随语言刷新
+    if (filePathEl && filePathEl.dataset.displayKind === 'untitled') {
+        setFilePathDisplay('');
+    }
+    // 让 ⚡ 浮层按钮重新读取本地化的 title / aria-label
+    try { window.dispatchEvent(new Event('resize')); } catch (e) { /* ignore */ }
     if (window.FindBar && typeof window.FindBar.isOpen === 'function' &&
         window.FindBar.isOpen() && typeof window.FindBar.refresh === 'function') {
         try { window.FindBar.refresh(); } catch (e) { /* ignore */ }
@@ -2930,7 +2982,8 @@ function setupEditorCtrlClick() {
                 const key = dm[3];
                 const jumpPos = findFirstFootnoteRefPos(doc, key);
                 if (jumpPos == null) {
-                    setStatus(T('未找到脚注 [^', '未找到脚注 [^') + key + '] 的引用');
+                    setStatus(T('footnote_ref_not_found',
+                        '未找到脚注 [^{key}] 的引用').replace('{key}', key));
                     return;
                 }
                 e.preventDefault();
@@ -2954,7 +3007,8 @@ function setupEditorCtrlClick() {
                     } catch (err) { /* ignore */ }
                 });
 
-                setStatus(T('已回到脚注 [^', '已回到脚注 [^') + key + '] 引用位置');
+                setStatus(T('footnote_back_done',
+                    '已回到脚注 [^{key}] 引用位置').replace('{key}', key));
                 return;
             }
         }
@@ -2984,7 +3038,8 @@ function setupEditorCtrlClick() {
         }
 
         if (targetLineNum < 0) {
-            setStatus(T('未找到脚注 [^', '未找到脚注 [^') + matchedKey + '] 的定义');
+            setStatus(T('footnote_def_not_found',
+                '未找到脚注 [^{key}] 的定义').replace('{key}', matchedKey));
             return;
         }
 
@@ -3009,7 +3064,8 @@ function setupEditorCtrlClick() {
             } catch (err) { /* ignore */ }
         });
 
-        setStatus(T('已跳转到脚注 [^', '已跳转到脚注 [^') + matchedKey + ']');
+        setStatus(T('footnote_jump_done', '已跳转到脚注 [^{key}]')
+            .replace('{key}', matchedKey));
     }, true);
 }
 
@@ -3455,7 +3511,7 @@ async function _handleDroppedPdf(file) {
         try {
             const r = await window.pywebview.api.import_dropped_pdf(path);
             if (!r || !r.ok) {
-                setStatus(T('PDF 导入失败: ', 'PDF 导入失败: ') + ((r && r.error) || '未知错误'));
+                setStatus(T('PDF 导入失败: ', 'PDF 导入失败: ') + ((r && r.error) || T('unknown_error', '未知错误')));
                 return;
             }
             await _applyDroppedPdfResult(r, path);
@@ -3479,7 +3535,8 @@ async function _handleDroppedPdf(file) {
     }
 
     const sizeKB = Math.round(buf.byteLength / 1024);
-    setStatus(T('正在解析 PDF（', '正在解析 PDF（') + sizeKB + ' KB）...');
+    setStatus(T('opening_pdf_size', '正在解析 PDF（{size} KB）...')
+        .replace('{size}', String(sizeKB)));
 
     let b64;
     try {
@@ -3493,7 +3550,7 @@ async function _handleDroppedPdf(file) {
         const r = await window.pywebview.api.import_dropped_pdf_bytes(
             file.name || 'dropped.pdf', b64);
         if (!r || !r.ok) {
-            setStatus(T('PDF 导入失败: ', 'PDF 导入失败: ') + ((r && r.error) || '未知错误'));
+            setStatus(T('PDF 导入失败: ', 'PDF 导入失败: ') + ((r && r.error) || T('unknown_error', '未知错误')));
             return;
         }
         await _applyDroppedPdfResult(r, '');
@@ -3671,7 +3728,7 @@ async function _handleDroppedHtml(file) {
     try {
         const r = await window.pywebview.api.import_dropped_html(path);
         if (!r || !r.ok) {
-            setStatus(T('HTML 导入失败: ', 'HTML 导入失败: ') + ((r && r.error) || '未知错误'));
+            setStatus(T('HTML 导入失败: ', 'HTML 导入失败: ') + ((r && r.error) || T('unknown_error', '未知错误')));
             return;
         }
         await _applyImportedHtmlResult(r, /* dirtyChecked */ true);
@@ -3710,14 +3767,15 @@ async function _handleDroppedMarkdown(file) {
 
     if (path) {
         setFilePathDisplay(path);
-        setStatus(T('已打开', '已打开') + '：' +
-            String(path).replace(/[\\/][^\\/]+$/, ''));
+        setStatus(T('opened_with_path', '已打开：{path}').replace('{path}',
+            String(path).replace(/[\\/][^\\/]+$/, '')));
     } else {
         // 兜底：原生拖放钩子不可用 / 路径转发失败时，浏览器只能给文件名；
         // 保存一次后路径即可正常显示。（Windows / macOS 正常情况下会先走
         // handleImageDrop 里的 take_native_drop，不会到这里。）
-        setFilePathDisplay('', _name || '（拖入）');
-        setStatus(T('已打开', '已打开') + '：' + (_name || '（拖入）'));
+        setFilePathDisplay('', _name || T('dropped_file_label', '（拖入）'));
+        setStatus(T('opened_with_path', '已打开：{path}').replace('{path}',
+            (_name || T('dropped_file_label', '（拖入）'))));
     }
 
     try {
@@ -3768,7 +3826,7 @@ async function importDroppedPath(path) {
             setStatus(T('正在导入 PDF...', '正在导入 PDF...'));
             const r = await window.pywebview.api.import_dropped_pdf(path);
             if (!r || !r.ok) {
-                setStatus(T('PDF 导入失败: ', 'PDF 导入失败: ') + ((r && r.error) || '未知错误'));
+                setStatus(T('PDF 导入失败: ', 'PDF 导入失败: ') + ((r && r.error) || T('unknown_error', '未知错误')));
                 return;
             }
             await _applyDroppedPdfResult(r, path);
@@ -3779,7 +3837,7 @@ async function importDroppedPath(path) {
             setStatus(T('正在导入 HTML...', '正在导入 HTML...'));
             const r = await window.pywebview.api.import_dropped_html(path);
             if (!r || !r.ok) {
-                setStatus(T('HTML 导入失败: ', 'HTML 导入失败: ') + ((r && r.error) || '未知错误'));
+                setStatus(T('HTML 导入失败: ', 'HTML 导入失败: ') + ((r && r.error) || T('unknown_error', '未知错误')));
                 return;
             }
             await _applyImportedHtmlResult(r, true);
@@ -3798,7 +3856,7 @@ async function importDroppedPath(path) {
                 if (r.reused) setStatus(T('图片内容相同，已复用 assets 中的文件', '图片内容相同，已复用 assets 中的文件'));
                 return;
             }
-            setStatus(T('导入失败: ', '导入失败: ') + ((r && r.error) || '未知错误'));
+            setStatus(T('导入失败: ', '导入失败: ') + ((r && r.error) || T('unknown_error', '未知错误')));
             return;
         }
 
@@ -3806,7 +3864,7 @@ async function importDroppedPath(path) {
             setStatus(T('正在打开 Markdown...', '正在打开 Markdown...'));
             const r = await window.pywebview.api.read_markdown_file(path);
             if (!r || !r.ok) {
-                setStatus(T('打开失败: ', '打开失败: ') + ((r && r.error) || '未知错误'));
+                setStatus(T('打开失败: ', '打开失败: ') + ((r && r.error) || T('unknown_error', '未知错误')));
                 return;
             }
             _openMarkdownFromPath(r.path || path, r.content || '');
@@ -3827,7 +3885,9 @@ function _openMarkdownFromPath(path, content) {
     setContent(content);
     if (path) setFilePathDisplay(path);
     const _dir = path ? String(path).replace(/[\\/][^\\/]+$/, '') : '';
-    setStatus(T('已打开', '已打开') + (_dir ? ('：' + _dir) : ''));
+    setStatus(_dir
+        ? T('opened_with_path', '已打开：{path}').replace('{path}', _dir)
+        : T('已打开', '已打开'));
     try { window.pywebview.api.set_current_file(currentFile || ''); }
     catch (e) { /* ignore */ }
     _openedOriginalContent = getContent();
@@ -3885,7 +3945,7 @@ async function importDroppedLocalFile(file) {
                 setStatus(T('图片内容相同，已复用 assets 中的文件', '图片内容相同，已复用 assets 中的文件'));
             }
         } else {
-            setStatus(T('导入失败: ', '导入失败: ') + ((r && r.error) || '未知错误'));
+            setStatus(T('导入失败: ', '导入失败: ') + ((r && r.error) || T('unknown_error', '未知错误')));
         }
     } catch (e) {
         setStatus(T('导入异常: ', '导入异常: ') + (e && e.message ? e.message : e));
@@ -4041,7 +4101,7 @@ async function resolveDragConflict(action) {
         } else if (r && r.cancelled) {
             setStatus(T('已取消', '已取消'));
         } else {
-            setStatus(T('操作失败: ', '操作失败: ') + ((r && r.error) || '未知错误'));
+            setStatus(T('操作失败: ', '操作失败: ') + ((r && r.error) || T('unknown_error', '未知错误')));
         }
     } catch (e) {
         hideDragConflictModal();
@@ -4578,7 +4638,9 @@ function editorExecCommand(cmd) {
         console.warn('[editor exec]', cmd, e);
     }
     if (!ok) {
-        setStatus(cmd === 'cut' ? '请先选中要剪切的文字' : '请先选中要复制的文字');
+        setStatus(cmd === 'cut'
+            ? T('select_cut_hint', '请先选中要剪切的文字')
+            : T('select_copy_hint', '请先选中要复制的文字'));
     }
     return ok;
 }
@@ -4702,7 +4764,9 @@ function previewExecCommand(cmd) {
     if (ok) {
         savePreviewSelection();
     } else if (cmd === 'cut' || cmd === 'copy') {
-        setStatus(cmd === 'cut' ? '请先选中要剪切的文字' : '请先选中要复制的文字');
+        setStatus(cmd === 'cut'
+            ? T('select_cut_hint', '请先选中要剪切的文字')
+            : T('select_copy_hint', '请先选中要复制的文字'));
     }
     return ok;
 }
@@ -5005,6 +5069,13 @@ function applyTableCellEdit(cell) {
     isSyncing = false;
     syncingFromPreview = false;
 
+    // 预览编辑绕过了 CodeMirror 的普通 update_content 路径，主动写入崩溃缓存
+    try {
+        if (window.pywebview && window.pywebview.api) {
+            window.pywebview.api.update_content(getContent());
+        }
+    } catch (e) { /* ignore */ }
+
     setStatus(T('表格编辑已同步到 Markdown', '表格编辑已同步到 Markdown'));
 }
 
@@ -5258,7 +5329,9 @@ function fragmentToMarkdown(node) {
             out += tableToMarkdown(child) + '\n\n';
         } else if (tag === 'details') {
             const summary = child.querySelector(':scope > summary');
-            const title = summary ? summary.textContent.trim() : '展开';
+            const title = summary
+                ? summary.textContent.trim()
+                : T('fold_expand', '展开');
             let body = '';
             for (const sub of child.childNodes) {
                 if (sub === summary) continue;
@@ -5349,12 +5422,14 @@ function setFilePathDisplay(path, customText) {
         filePathEl.title = path;
         filePathEl.classList.remove('no-file');
         filePathEl.dataset.path = path;
+        filePathEl.dataset.displayKind = 'path';
     } else {
-        const txt = customText || '未命名';
+        const txt = customText || T('untitled', '未命名');
         filePathEl.textContent = txt;
         filePathEl.title = txt;
         filePathEl.classList.add('no-file');
         filePathEl.dataset.path = '';
+        filePathEl.dataset.displayKind = customText ? 'custom' : 'untitled';
     }
 }
 
@@ -5763,6 +5838,13 @@ function applyPreviewEdit(el) {
     isSyncing = false;
     syncingFromPreview = false;
 
+    // 预览编辑绕过了 CodeMirror 的普通 update_content 路径，主动写入崩溃缓存
+    try {
+        if (window.pywebview && window.pywebview.api) {
+            window.pywebview.api.update_content(getContent());
+        }
+    } catch (e) { /* ignore */ }
+
     const newEnd = start + newText.length;
     el.setAttribute('data-md-old-text', newText);
     el.setAttribute('data-md-end', String(newEnd));
@@ -5775,10 +5857,16 @@ function applyPreviewEdit(el) {
 async function onNew() {
     commitActivePreviewEdit();
     if (isDirty) {
+        // 先把最新内容落盘，避免关闭提示期间崩溃丢内容
+        try { await window.pywebview.api.flush_recovery_cache(); } catch (e) { /* ignore */ }
         // ★ 与关闭窗口一致：取消 / 不保存 / 保存
         const choice = await showUnsavedCloseDialog();
 
         if (choice === 'cancel') return;
+
+        if (choice === 'discard') {
+            try { await window.pywebview.api.clear_recovery_cache(); } catch (e) { /* ignore */ }
+        }
 
         if (choice === 'save') {
             // 保存被取消、失败或只导出了 PDF 时，不新建文档
@@ -5792,6 +5880,9 @@ async function onNew() {
             if (!saved) return;
         }
     }
+
+    // 新文档从空白开始，旧草稿不应继续保留
+    try { await window.pywebview.api.clear_recovery_cache(); } catch (e) { /* ignore */ }
 
     currentFile = '';
     currentDocDir = '';
@@ -5809,6 +5900,21 @@ async function onNew() {
 
 async function onOpen() {
     commitActivePreviewEdit();
+    if (isDirty) {
+        try { await window.pywebview.api.flush_recovery_cache(); } catch (e) { /* ignore */ }
+        const choice = await showUnsavedCloseDialog();
+        if (choice === 'cancel') return;
+        if (choice === 'save') {
+            let saved = false;
+            try {
+                saved = await onSave();
+            } catch (e) {
+                setStatus(T('保存失败: ', '保存失败: ') + (e && e.message ? e.message : e));
+                saved = false;
+            }
+            if (!saved) return;
+        }
+    }
     const result = await window.pywebview.api.open_file_dialog();
     if (!result.ok) {
         if (!result.cancelled) setStatus(T('打开失败: ', '打开失败: ') + (result.error || ''));
@@ -5831,7 +5937,7 @@ async function onOpen() {
     if (result.path) {
         setFilePathDisplay(result.path);
     } else if (result.source_pdf) {
-        setFilePathDisplay('', '（来自 PDF）');
+        setFilePathDisplay('', T('imported_from_pdf', '（来自 PDF）'));
     } else {
         setFilePathDisplay('');
     }
@@ -5865,7 +5971,7 @@ async function onSave() {
         currentFile = '';
         currentDocDir = '';
         syncGlobalFileState();
-        setFilePathDisplay('', '（已导出 PDF）');
+        setFilePathDisplay('', T('exported_pdf_label', '（已导出 PDF）'));
         setStatus(T('已导出 PDF：', '已导出 PDF：') + result.path);
         return false;
     }
@@ -5879,7 +5985,9 @@ async function onSave() {
         setDirty(false);
         const mig = result.migrated_images || 0;
         if (mig > 0) {
-            setStatus(T('已保存（迁移 ', '已保存（迁移 ') + mig + ' 张图片到 assets/）');
+            setStatus(T('saved_migrated',
+                '已保存（迁移 {count} 张图片到 assets/）')
+                .replace('{count}', String(mig)));
         } else {
             setStatus(T('已保存', '已保存'));
         }
@@ -5913,7 +6021,7 @@ async function onSaveAs() {
         currentFile = '';
         currentDocDir = '';
         syncGlobalFileState();
-        setFilePathDisplay('', '（已导出 PDF）');
+        setFilePathDisplay('', T('exported_pdf_label', '（已导出 PDF）'));
         setStatus(T('已导出 PDF：', '已导出 PDF：') + result.path);
         return false;
     }
@@ -5927,7 +6035,9 @@ async function onSaveAs() {
         setDirty(false);
         const mig = result.migrated_images || 0;
         if (mig > 0) {
-            setStatus(T('已另存为（迁移 ', '已另存为（迁移 ') + mig + ' 张图片到 assets/）');
+            setStatus(T('saved_as_migrated',
+                '已另存为（迁移 {count} 张图片到 assets/）')
+                .replace('{count}', String(mig)));
         } else {
             setStatus(T('已另存为', '已另存为'));
         }
@@ -5961,7 +6071,7 @@ async function onInsertImage() {
     try {
         const result = await window.pywebview.api.open_image_picker();
         if (!result || !result.ok) {
-            setStatus(T('打开图片选择器失败: ', '打开图片选择器失败: ') + ((result && result.error) || '未知错误'));
+            setStatus(T('打开图片选择器失败: ', '打开图片选择器失败: ') + ((result && result.error) || T('unknown_error', '未知错误')));
         } else {
             setStatus(T('请选择图片...', '请选择图片...'));
         }
@@ -6002,8 +6112,9 @@ function insertImageMarkdown_fromText(mdText, unsaved) {
     editorView.focus();
     updatePreview();
     setStatus(unsaved
-        ? '图片已插入（文档未保存，使用绝对路径）'
-        : '图片已插入');
+        ? T('图片已插入（文档未保存，使用绝对路径）',
+            '图片已插入（文档未保存，使用绝对路径）')
+        : T('图片已插入', '图片已插入'));
 }
 
 // ---------------- PDF ----------------
@@ -6023,7 +6134,7 @@ async function onImportPdf() {
     syncGlobalFileState();
 
     setContent(result.content);
-    setFilePathDisplay('', '（来自 PDF）');
+    setFilePathDisplay('', T('imported_from_pdf', '（来自 PDF）'));
     setStatus(T('PDF 导入完成', 'PDF 导入完成'));
     try { await window.pywebview.api.set_current_file(''); } catch (e) {}
 
@@ -6040,7 +6151,8 @@ function showExportProgress(label) {
     if (!box) return;
     const text = box.querySelector('.ep-label');
     box.classList.remove('hidden', 'done');
-    if (text) text.textContent = label || '正在导出...';
+    if (text) text.textContent = label ||
+        T('export_progress_exporting', '正在导出...');
 }
 
 function finishExportProgress(label, autoHideMs) {
@@ -6049,7 +6161,8 @@ function finishExportProgress(label, autoHideMs) {
     const text = box.querySelector('.ep-label');
     box.classList.remove('hidden');
     box.classList.add('done');
-    if (text) text.textContent = label || '导出完成';
+    if (text) text.textContent = label ||
+        T('export_progress_done', '导出完成');
     if (_exportProgressTimer) clearTimeout(_exportProgressTimer);
     _exportProgressTimer = setTimeout(() => {
         box.classList.add('hidden');
@@ -6120,7 +6233,7 @@ async function onExportHtml() {
             markdown: markdown,
             title: currentFile
                 ? currentFile.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '')
-                : 'MarkEase 导出',
+                : T('export_dialog_title', 'MarkEase 导出'),
             doc_dir: currentDocDir || '',
         });
 
@@ -6131,7 +6244,7 @@ async function onExportHtml() {
                 return;
             }
             setStatus(T('export_html_failed', '导出失败') + ': ' +
-                      ((r && r.error) || '未知错误'));
+                      ((r && r.error) || T('unknown_error', '未知错误')));
             failExportProgress();
             return;
         }
@@ -6140,11 +6253,19 @@ async function onExportHtml() {
         const stats = r.stats || {};
         let msg = T('export_html_success', 'HTML 导出成功');
         const details = [];
-        if (stats.embedded) details.push('内嵌图片 ' + stats.embedded);
-        if (stats.transcoded) details.push('转码 ' + stats.transcoded);
-        if (stats.compressed) details.push('压缩 ' + stats.compressed);
-        if (stats.remote) details.push('保留网络图 ' + stats.remote);
-        if (details.length > 0) msg += '（' + details.join('，') + '）';
+        if (stats.embedded) details.push(T('html_stats_embedded', '内嵌图片 {count}')
+            .replace('{count}', String(stats.embedded)));
+        if (stats.transcoded) details.push(T('html_stats_transcoded', '转码 {count}')
+            .replace('{count}', String(stats.transcoded)));
+        if (stats.compressed) details.push(T('html_stats_compressed', '压缩 {count}')
+            .replace('{count}', String(stats.compressed)));
+        if (stats.remote) details.push(T('html_stats_remote', '保留网络图 {count}')
+            .replace('{count}', String(stats.remote)));
+        if (details.length > 0) {
+            msg += T('stats_wrapper', '（{details}）')
+                .replace('{details}',
+                    details.join(T('stats_separator', '，')));
+        }
         setStatus(msg);
     } catch (e) {
         setStatus(T('export_html_failed', '导出失败') + ': ' +
@@ -6168,7 +6289,7 @@ async function onImportHtml() {
                 return;
             }
             setStatus(T('import_html_failed', '导入失败') + ': ' +
-                      (r.error || '未知错误'));
+                      (r.error || T('unknown_error', '未知错误')));
             return;
         }
 
@@ -6226,7 +6347,7 @@ async function _applyImportedHtmlResult(r, dirtyChecked) {
     }
 
     if (!content && content !== '') {
-        setStatus(T('import_html_failed', '导入失败') + '：无法提取内容');
+        setStatus(T('import_html_no_content', 'HTML 导入失败：无法提取内容'));
         return;
     }
 
@@ -6407,7 +6528,9 @@ function htmlNodeOneToMarkdown(node) {
 
     if (tag === 'details') {
         const summary = node.querySelector(':scope > summary');
-        const title = summary ? (summary.textContent || '').trim() : '展开';
+        const title = summary
+            ? (summary.textContent || '').trim()
+            : T('fold_expand', '展开');
         let body = '';
         for (const sub of node.childNodes) {
             if (sub === summary) continue;
@@ -6835,6 +6958,8 @@ async function loadSettings(preloaded) {
             settings = await window.pywebview.api.get_settings();
         }
         applyTheme(settings.theme || 'system');
+        // 未打开文件时，状态栏文件名也按当前界面语言显示
+        setFilePathDisplay('');
         // 每次启动固定 100%（不恢复上次的缩放比例）
         zoomLevel = 100;
     } catch (e) {
@@ -6894,11 +7019,14 @@ window.onCloseRequested = async function () {
     if (_closeDialogOpen) return;
     _closeDialogOpen = true;
     try {
+        // 先把最新内容落盘，避免关闭提示期间崩溃丢内容
+        try { await window.pywebview.api.flush_recovery_cache(); } catch (e) { /* ignore */ }
         const choice = await showUnsavedCloseDialog();
 
         if (choice === 'cancel') return;
 
         if (choice === 'discard') {
+            try { await window.pywebview.api.clear_recovery_cache(); } catch (e) { /* ignore */ }
             try {
                 await window.pywebview.api.force_close();
             } catch (e) { /* ignore */ }

@@ -6,14 +6,28 @@
 (function () {
     'use strict';
 
-    const FALLBACK_SVG =
-        'data:image/svg+xml;utf8,' + encodeURIComponent(
+    function _t(key, fallback) {
+        try {
+            if (window.I18N && typeof window.I18N.t === 'function') {
+                return window.I18N.t(key);
+            }
+        } catch (e) { /* ignore */ }
+        return fallback || key;
+    }
+
+    function _fallbackSvg() {
+        return 'data:image/svg+xml;utf8,' + encodeURIComponent(
             '<svg xmlns="http://www.w3.org/2000/svg" width="140" height="80" viewBox="0 0 140 80">' +
             '<rect x="0.5" y="0.5" width="139" height="79" fill="#f6f6f6" stroke="#d0d0d0" stroke-dasharray="4 3" rx="4"/>' +
-            '<text x="70" y="38" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#888">图片加载失败</text>' +
-            '<text x="70" y="56" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#aaa">点击重试</text>' +
+            '<text x="70" y="38" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#888">' +
+            _t('image_load_failed', '图片加载失败').replace(/[<>&]/g, '') +
+            '</text>' +
+            '<text x="70" y="56" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#aaa">' +
+            _t('click_retry', '点击重试').replace(/[<>&]/g, '') +
+            '</text>' +
             '</svg>'
         );
+    }
 
     function _isRemote(url) {
         return /^https?:\/\//i.test(url || '');
@@ -40,7 +54,7 @@
         if (img.dataset.mefClickBound === '1') return;
         img.dataset.mefClickBound = '1';
         img.addEventListener('click', (e) => {
-            if (img.src !== FALLBACK_SVG && img.dataset.mefFallback !== '1') return;
+            if (img.dataset.mefFallback !== '1') return;
             e.preventDefault();
             e.stopPropagation();
             _retryViaProxy(img);
@@ -49,16 +63,17 @@
 
     function _markFailed(img) {
         const original = img.dataset.mefOriginal || img.src;
-        if (!original || original === FALLBACK_SVG) return;
+        if (!original || original.indexOf('data:image/svg+xml') === 0) return;
         if (!img.dataset.mefOriginal) img.dataset.mefOriginal = original;
         if (img.dataset.mefTitle === undefined && img.title) {
             img.dataset.mefTitle = img.title;
         }
         img.dataset.mefFallback = '1';
         img.dataset.mefStage = 'failed';
-        img.src = FALLBACK_SVG;
+        img.src = _fallbackSvg();
         img.style.cursor = 'pointer';
-        img.title = '图片加载失败：' + original + '（点击重试）';
+        img.title = _t('image_load_failed_title',
+            '图片加载失败：{url}（点击重试）').replace('{url}', original);
         _bindClickOnce(img);
     }
 

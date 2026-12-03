@@ -152,6 +152,15 @@ class ImagePickerApi:
     def set_window(self, window):
         self._window = window
 
+    # ---------- 多语言 ----------
+    def _t(self, key, fallback):
+        try:
+            if self._main_api is not None:
+                return self._main_api._get_translation(key, fallback)
+        except Exception:
+            pass
+        return fallback
+
     # ---------- 窗口 ----------
     def close_window(self):
         if self._window is not None:
@@ -219,13 +228,13 @@ class ImagePickerApi:
     # ---------- 目录列表 ----------
     def list_directory(self, path):
         if not path:
-            return {'ok': False, 'error': '空路径'}
+            return {'ok': False, 'error': self._t('err_empty_path', '空路径')}
         try:
             path = os.path.normpath(os.path.abspath(path))
         except Exception as e:
             return {'ok': False, 'error': str(e)}
         if not os.path.isdir(path):
-            return {'ok': False, 'error': '目录不存在'}
+            return {'ok': False, 'error': self._t('err_dir_not_exist', '目录不存在')}
 
         folders, images, others = [], [], []
         try:
@@ -290,10 +299,11 @@ class ImagePickerApi:
         _log(f'select_local_image: path={path!r}, action={action!r}')
 
         if not path or not os.path.isfile(path):
-            return {'ok': False, 'error': '文件不存在'}
+            return {'ok': False, 'error': self._t('err_file_not_found', '文件不存在')}
         ext = os.path.splitext(path)[1].lower()
         if ext not in IMAGE_EXTS:
-            return {'ok': False, 'error': '不是支持的图片格式'}
+            return {'ok': False, 'error': self._t(
+                'err_unsupported_image_format', '不是支持的图片格式')}
 
         if action not in ('probe', 'replace', 'keep_both', 'cancel'):
             action = 'probe'
@@ -390,13 +400,15 @@ class ImagePickerApi:
         这样既不会因为 SSL/防盗链失败，也不会把用户文档变成"半本地化"。
         """
         if not url or not isinstance(url, str):
-            return {'ok': False, 'error': '空 URL'}
+            return {'ok': False, 'error': self._t('err_empty_url', '空 URL')}
         url = url.strip()
         parsed = urlparse(url)
         if parsed.scheme not in ('http', 'https'):
-            return {'ok': False, 'error': '仅支持 http/https 链接'}
+            return {'ok': False, 'error': self._t(
+                'err_http_only', '仅支持 http/https 链接')}
         if not parsed.netloc:
-            return {'ok': False, 'error': 'URL 缺少主机名'}
+            return {'ok': False, 'error': self._t(
+                'err_url_no_host', 'URL 缺少主机名')}
 
         # alt 取 URL 最后一段文件名（去掉扩展名和查询参数）
         name = os.path.basename(parsed.path.rstrip('/'))
@@ -433,7 +445,7 @@ class ImagePickerApi:
                       title=''):
         md_path = (md_path or '').strip()
         if not md_path:
-            return {'ok': False, 'error': '空路径'}
+            return {'ok': False, 'error': self._t('err_empty_path', '空路径')}
 
         src = md_path
         if re.search(r'[\s()<>]', src) and not src.startswith('<'):

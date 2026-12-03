@@ -35,6 +35,15 @@
     var BUILD_TAG = 'render-v28';
     console.log('[MarkEase] ' + BUILD_TAG + ' loaded');
 
+    function _t(key, fallback) {
+        try {
+            if (global.I18N && typeof global.I18N.t === 'function') {
+                return global.I18N.t(key);
+            }
+        } catch (e) { /* ignore */ }
+        return fallback || key;
+    }
+
     var KATEX_OPTS = {
         throwOnError: false,
         strict: false,
@@ -524,13 +533,15 @@
                     '<a href="#fnref-' + kEsc2 + '" ' +
                     'class="footnote-backref" data-footnote-backref="1" ' +
                     'data-no-edit="1" contenteditable="false" ' +
-                    'role="doc-backlink" aria-label="返回引用">↩</a>' +
+                    'role="doc-backlink" aria-label="' +
+                    _escapeAttr(_t('aria_footnote_back', '返回引用')) + '">↩</a>' +
                     '</li>'
                 );
             }
             html +=
                 '<section class="footnotes" data-footnotes="1" ' +
-                'role="doc-endnotes" aria-label="脚注">' +
+                'role="doc-endnotes" aria-label="' +
+                _escapeAttr(_t('aria_footnote', '脚注')) + '">' +
                 '<hr class="footnotes-sep">' +
                 '<ol class="footnotes-list">' + items.join('') + '</ol>' +
                 '</section>';
@@ -1026,7 +1037,8 @@
             var opts = Object.assign({}, KATEX_OPTS, { displayMode: !!display });
             return katex.renderToString(tex, opts);
         } catch (e) {
-            return '<span class="katex-error">[公式错误] ' +
+            return '<span class="katex-error">[' +
+                   _escHtml(_t('math_error', '公式错误')) + '] ' +
                    _escHtml(tex) + '</span>';
         }
     }
@@ -1049,7 +1061,8 @@
                     output: 'htmlAndMathml'
                 });
             } catch (e) {
-                el.innerHTML = '<span class="katex-error">[公式错误] ' +
+                el.innerHTML = '<span class="katex-error">[' +
+                               _escHtml(_t('math_error', '公式错误')) + '] ' +
                                _escHtml(String(e.message || e)) +
                                '</span><br><code>' +
                                _escHtml(tex) + '</code>';

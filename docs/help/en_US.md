@@ -1,6 +1,6 @@
 # MarkEase Help
 
-> Applies to: **v2.1.9**  
+> Applies to: **v2.2.0**  
 > This document covers the MarkEase layout, common tasks, Markdown syntax rules and frequently asked questions, and serves as a reference for everyday writing and troubleshooting.
 
 ---
@@ -657,7 +657,7 @@ Logs use the JSON Lines format and are written only on errors or crashes; normal
 
 MarkEase gets the full path through the native drag-and-drop hook. Normally the status bar shows the document's folder after a `.md` file is dropped. If it still shows only the file name:
 
-- Make sure you are on a recent version (v2.1.9 or later).
+- Make sure you are on a recent version (v2.2.0 or later).
 - Try dropping the file inside the editor or the preview rather than on the menu bar or status bar.
 - If it persists, send the logs from "Help → Logs" and mention your operating system version.
 

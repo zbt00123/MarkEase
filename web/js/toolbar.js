@@ -1116,14 +1116,16 @@
         btnMain.type = 'button';
         btnMain.className = 'tb-btn tb-h-btn-main';
         btnMain.setAttribute('data-i18n-key', 'heading');
-        btnMain.setAttribute('data-tooltip', headingLabel + '（H1~H6）');
+        btnMain.setAttribute('data-tooltip',
+            headingLabel + T('heading_range', '（H1~H6）'));
         btnMain.innerHTML = '<span class="tb-h-label">H</span>';
 
         const btnCaret = document.createElement('button');
         btnCaret.type = 'button';
         btnCaret.className = 'tb-btn tb-h-btn-caret';
         btnCaret.setAttribute('data-i18n-key', 'heading');
-        btnCaret.setAttribute('data-tooltip', headingLabel + ' H1~H6');
+        btnCaret.setAttribute('data-tooltip',
+            headingLabel + T('heading_range', '（H1~H6）'));
         btnCaret.innerHTML = '<svg viewBox="0 0 8 8" width="8" height="8" fill="currentColor" aria-hidden="true"><path d="M1 3l3 3 3-3z"/></svg>';
 
         const menu = document.createElement('div');
@@ -1296,7 +1298,8 @@
                 return;
             }
             if (action === 'insert_image') {
-                setStatusHint('预览编辑状态下不支持插入图片，请先点击空白处结束编辑');
+                setStatusHint(T('preview_edit_unsupported',
+                    '预览编辑状态下不支持该操作，请先点击空白处结束编辑'));
                 return;
             }
         }
@@ -1319,7 +1322,8 @@
 
         // ★ v2.1.3：预览编辑态不支持插入脚注
         if (isPreviewEditing()) {
-            setStatusHint('预览编辑状态下不支持插入脚注，请先点击空白处结束编辑');
+            setStatusHint(T('preview_edit_unsupported',
+                '预览编辑状态下不支持该操作，请先点击空白处结束编辑'));
             return;
         }
 
@@ -1350,7 +1354,7 @@
         // 2) 定义内容：trim 掉首尾空白/换行（★ 修复 1）
         const rawSelText = range.empty ? '' : state.sliceDoc(range.from, range.to);
         const selText = rawSelText.replace(/^\s+|\s+$/g, '');
-        const defContent = selText || '脚注内容';
+        const defContent = selText || T('footnote_content_placeholder', '脚注内容');
         const defText = '[^' + nextIdx + ']: ' + defContent;
 
         // 3) 引用插入点：有选区时回退掉末尾空白（★ 修复 2）
@@ -1399,7 +1403,8 @@
         view.focus();
         forceRefreshPreview();
         refreshToolbarState();
-        setStatusHint('已插入脚注 ' + refText);
+        setStatusHint(T('footnote_inserted', '已插入脚注 {ref}')
+            .replace('{ref}', refText));
     }
 
     // ============================================================
@@ -1660,7 +1665,8 @@
                 window.MKPreviewEdit.format(fmt);
                 refreshToolbarState();
             } else {
-                setStatusHint('预览编辑状态下不支持该操作，请先点击空白处结束编辑');
+                setStatusHint(T('preview_edit_unsupported',
+                    '预览编辑状态下不支持该操作，请先点击空白处结束编辑'));
             }
             return;
         }
@@ -1854,7 +1860,9 @@
         });
         editorView.focus();
         forceRefreshPreview();
-        setStatusHint(allMatch ? '已取消任务列表' : '已添加任务列表');
+        setStatusHint(allMatch
+            ? T('task_list_removed', '已取消任务列表')
+            : T('task_list_added', '已添加任务列表'));
     }
 
     function toggleList(editorView, type) {
@@ -1940,7 +1948,8 @@
 
         // ★ v2.1.3：预览编辑态不支持修改标题层级
         if (isPreviewEditing()) {
-            setStatusHint('预览编辑状态下不支持修改标题，请先点击空白处结束编辑');
+            setStatusHint(T('preview_edit_unsupported',
+                '预览编辑状态下不支持该操作，请先点击空白处结束编辑'));
             return;
         }
 
@@ -2074,7 +2083,8 @@
     function handlePainterClick() {
         // ★ v2.1.3：预览编辑态不支持格式刷
         if (isPreviewEditing()) {
-            setStatusHint('预览编辑状态下不支持格式刷，请先点击空白处结束编辑');
+            setStatusHint(T('preview_edit_unsupported',
+                '预览编辑状态下不支持该操作，请先点击空白处结束编辑'));
             return;
         }
 
@@ -2089,7 +2099,7 @@
                     if (removed) {
                         refreshToolbarState();
                         forceRefreshPreview();
-                        setStatusHint('格式刷：已删除脚注');
+                        setStatusHint(T('painter_footnote_removed', '格式刷：已删除脚注'));
                         return;
                     }
                 }
@@ -2119,7 +2129,7 @@
     function enterFormatPainter(continuous) {
         if (!view) return;
         const fmt = captureFormat(view);
-        if (!fmt) { setStatusHint('格式刷：请先在带格式的文本上放置光标'); return; }
+        if (!fmt) { setStatusHint(T('painter_need_format', '格式刷：请先在带格式的文本上放置光标')); return; }
         _painter.active = true;
         _painter.continuous = continuous;
         _painter.format = fmt;
@@ -2351,7 +2361,7 @@
                                 }
                                 refreshToolbarState();
                                 forceRefreshPreview();
-                                setStatusHint('格式刷：已删除脚注引用');
+                                setStatusHint(T('painter_footnote_ref_removed', '格式刷：已删除脚注引用'));
                                 return;
                             }
                         }
@@ -2465,9 +2475,9 @@
             if (footnoteRemoved) {
                 refreshToolbarState();
                 forceRefreshPreview();
-                setStatusHint('橡皮擦：已删除脚注');
+                setStatusHint(T('eraser_footnote_removed', '橡皮擦：已删除脚注'));
             } else {
-                setStatusHint('橡皮擦：当前选区无格式可清除');
+                setStatusHint(T('eraser_no_format', '橡皮擦：当前选区无格式可清除'));
             }
             return;
         }
@@ -2487,7 +2497,9 @@
             annotations: [_IH.of('full')],
         });
         view.focus();
-        setStatusHint(footnoteRemoved ? '橡皮擦：已删除脚注并清除格式' : '橡皮擦：已清除格式');
+        setStatusHint(footnoteRemoved
+            ? T('eraser_footnote_and_cleared', '橡皮擦：已删除脚注并清除格式')
+            : T('eraser_cleared', '橡皮擦：已清除格式'));
         refreshToolbarState();
         forceRefreshPreview();
     }
@@ -2575,7 +2587,8 @@
     function toggleTableMenu() {
         // ★ v2.1.3：预览编辑态不支持插入表格
         if (isPreviewEditing()) {
-            setStatusHint('预览编辑状态下不支持插入表格，请先点击空白处结束编辑');
+            setStatusHint(T('preview_edit_unsupported',
+                '预览编辑状态下不支持该操作，请先点击空白处结束编辑'));
             return;
         }
         if (_tableOpen) { closeTableMenu(); return; }
@@ -2660,7 +2673,8 @@
         const range = state.selection.main;
 
         const header = '| ' +
-            Array.from({ length: cols }, (_, i) => 'Col' + (i + 1)).join(' | ') +
+            Array.from({ length: cols }, (_, i) =>
+                T('table_col_prefix', 'Col') + (i + 1)).join(' | ') +
             ' |';
         const sep = '| ' + Array.from({ length: cols }, () => '---').join(' | ') + ' |';
         const bodyRows = [];
@@ -2693,16 +2707,40 @@
 
         // ★ v2.1.3：预览编辑态不支持折叠
         if (isPreviewEditing()) {
-            setStatusHint('预览编辑状态下不支持折叠，请先点击空白处结束编辑');
+            setStatusHint(T('preview_edit_unsupported',
+                '预览编辑状态下不支持该操作，请先点击空白处结束编辑'));
             return;
         }
 
         restoreSavedSelection();
         const state = view.state;
         const range = state.selection.main;
+        const foldTitlePlaceholder = T('fold_title_placeholder', '折叠标题');
+        const foldContentPlaceholder = T('fold_content_placeholder', '(折叠内容)');
 
+        // 无选区：插入带本地化占位符的折叠模板
         if (range.empty) {
-            setStatusHint('折叠：请先选中要折叠的多行文本');
+            const doc = state.doc;
+            const pos = range.from;
+            let insert = '<details>\n<summary>' + foldTitlePlaceholder +
+                '</summary>\n\n' + foldContentPlaceholder + '\n\n</details>';
+
+            // 与插入表格/图片一致：避免把折叠块粘进上下文字
+            const before = doc.slice(Math.max(0, pos - 2), pos);
+            if (pos > 0 && !/\n\s*$/.test(before)) {
+                insert = '\n\n' + insert;
+            }
+            if (pos < doc.length && !/^\s*\n/.test(doc.slice(pos, pos + 2))) {
+                insert = insert + '\n\n';
+            }
+
+            view.dispatch({
+                changes: { from: pos, to: pos, insert },
+                selection: { anchor: pos + insert.length },
+                annotations: [_IH.of('full')],
+            });
+            view.focus();
+            forceRefreshPreview();
             return;
         }
 
@@ -2714,7 +2752,9 @@
 
         if (m) {
             const summary = (m[1] || '').trim();
-            const body = (m[2] || '').trim();
+            let body = (m[2] || '').trim();
+            // 模板里的占位内容在展开时不应变成正文
+            if (body === foldContentPlaceholder) body = '';
             const unfolded = summary ? (summary + '\n\n' + body).trim() : body;
             view.dispatch({
                 changes: { from: range.from, to: range.to, insert: unfolded },
@@ -2726,19 +2766,17 @@
         }
 
         const lines = text.split('\n');
-        let summary = '展开';
+        let summary = foldTitlePlaceholder;
         let body = '';
 
+        summary = lines[0].replace(/^#+\s*/, '').trim() || foldTitlePlaceholder;
         if (lines.length > 1) {
-            summary = lines[0].replace(/^#+\s*/, '').trim() || '展开';
             body = lines.slice(1).join('\n').replace(/^\n+/, '').replace(/\n+$/, '');
-        } else {
-            summary = lines[0].replace(/^#+\s*/, '').trim() || '展开';
-            body = '';
         }
+        if (!body.trim()) body = foldContentPlaceholder;
 
         let folded = '<details>\n<summary>' + summary + '</summary>\n\n';
-        if (body) folded += body + '\n\n';
+        folded += body + '\n\n';
         folded += '</details>';
 
         view.dispatch({
@@ -2755,7 +2793,8 @@
     function openLinkDialog() {
         // ★ v2.1.3：预览编辑态不支持插入链接
         if (isPreviewEditing()) {
-            setStatusHint('预览编辑状态下不支持插入链接，请先点击空白处结束编辑');
+            setStatusHint(T('preview_edit_unsupported',
+                '预览编辑状态下不支持该操作，请先点击空白处结束编辑'));
             return;
         }
         ensureLinkModalBuilt();
@@ -2904,7 +2943,7 @@ body.dark .tb-link-modal-actions .tb-link-confirm { background: #1f6feb; color: 
 
         fetchBtn.addEventListener('click', async () => {
             const url = urlInput.value.trim();
-            if (!url) { setStatusHint('请输入网址'); return; }
+            if (!url) { setStatusHint(T('link_url_required', '请输入网址')); return; }
             fetchBtn.disabled = true;
             const originalText = fetchBtn.textContent;
             fetchBtn.textContent = '...';
@@ -3104,7 +3143,7 @@ body.dark .tb-link-modal-actions .tb-link-confirm { background: #1f6feb; color: 
             if (b.classList.contains('tb-h-wrap')) {
                 const item = document.createElement('div');
                 item.className = 'tb-overflow-item';
-                item.textContent = T('heading', '标题') + ' H1~H6';
+                item.textContent = T('heading', '标题') + T('heading_range', '（H1~H6）');
                 item.addEventListener('click', (e) => {
                     e.stopPropagation();
                     closeOverflowMenu();
@@ -3178,8 +3217,10 @@ body.dark .tb-link-modal-actions .tb-link-confirm { background: #1f6feb; color: 
         const hMain = el.querySelector('.tb-h-btn-main');
         const hCaret = el.querySelector('.tb-h-btn-caret');
         const hLabel = T('heading', '标题');
-        if (hMain) hMain.setAttribute('data-tooltip', hLabel + '（H1~H6）');
-        if (hCaret) hCaret.setAttribute('data-tooltip', hLabel + ' H1~H6');
+        if (hMain) hMain.setAttribute('data-tooltip',
+            hLabel + T('heading_range', '（H1~H6）'));
+        if (hCaret) hCaret.setAttribute('data-tooltip',
+            hLabel + T('heading_range', '（H1~H6）'));
 
         hideTooltip();
 

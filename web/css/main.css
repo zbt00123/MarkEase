@@ -856,19 +856,42 @@ body.dark .markdown-body {
         -webkit-box-decoration-break: clone;
         box-decoration-break: clone;
     }
-    /* 表格：整表尽量不拆，拆也只从行之间断开，不拆单行里的多行文字 */
+    /* 表格：整表跟随标题，允许跨页；只在行之间分页，不拆单行。
+       github-markdown.css 默认把 table 设为 display:block + overflow:auto，
+       打印时会产生空白页/裁切，这里还原成真正的表格布局。 */
     #preview table {
-        page-break-inside: avoid !important;
-        break-inside: avoid !important;
+        display: table !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        table-layout: auto !important;
+        overflow: visible !important;
+        page-break-inside: auto !important;
+        break-inside: auto !important;
+    }
+    #preview thead {
+        display: table-header-group !important;
+    }
+    #preview tbody {
+        display: table-row-group !important;
+    }
+    #preview tfoot {
+        display: table-footer-group !important;
     }
     #preview tr {
         page-break-inside: avoid !important;
         break-inside: avoid !important;
     }
+    #preview th,
+    #preview td {
+        overflow-wrap: anywhere !important;
+        word-break: break-word !important;
+    }
     #preview h1, #preview h2, #preview h3,
     #preview h4, #preview h5, #preview h6 {
         break-after: avoid;
         page-break-after: avoid;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
     }
     #preview p, #preview li, #preview blockquote {
         orphans: 3;
@@ -1451,6 +1474,33 @@ body.dark .cm-list-auto-float:hover {
 
 .list-auto-menu-item:hover {
     background: #f3f4f6;
+}
+
+.list-auto-menu-item.is-active {
+    background: #eef4ff;
+    color: #0969da;
+    font-weight: 600;
+}
+
+body.dark .list-auto-menu-item.is-active {
+    background: #1f6feb33;
+    color: #79c0ff;
+}
+
+/* 表格列对齐按钮：复用有序列表按钮的透明度和悬浮样式 */
+.cm-table-align-float {
+    z-index: 901;
+}
+
+.cm-table-align-float svg {
+    display: block;
+    width: 15px;
+    height: 15px;
+}
+
+/* 表格序号 ⚡：与对齐按钮上下排列 */
+.cm-table-number-float {
+    z-index: 902;
 }
 
 body.dark .list-auto-menu {

@@ -562,7 +562,7 @@ function t(key, fallback) {
         } catch (e) {
             hideConflictModal();
             localSelected.textContent =
-                '异常: ' + (e && e.message ? e.message : e);
+                t('exception', '异常: ') + (e && e.message ? e.message : e);
             localSelected.classList.add('error');
         } finally {
             conflictCancel.disabled = false;

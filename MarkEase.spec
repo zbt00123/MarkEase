@@ -61,6 +61,8 @@ hiddenimports += [
     'docx.parts.image', 'docx.parts.styles', 'docx.oxml',
     'docx.oxml.ns', 'docx.shared', 'docx.enum', 'docx.enum.text',
     'docx.enum.style',
+    # ★ v2.2.0：崩溃守护进程使用
+    'psutil',
 ]
 
 # ---------- Pillow ----------

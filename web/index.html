@@ -159,6 +159,14 @@
 
     <script>
       (function () {
+        function tr(key, fallback) {
+          try {
+            if (window.I18N && typeof window.I18N.t === 'function') {
+              return window.I18N.t(key);
+            }
+          } catch (e) { /* ignore */ }
+          return fallback || key;
+        }
         function showError(msg) {
           var splash = document.getElementById('splash');
           if (!splash) return;
@@ -171,24 +179,26 @@
         }
 
         window.addEventListener('error', function (e) {
-          var msg = e.message || String(e.error) || '未知错误';
+          var msg = e.message || String(e.error) ||
+            tr('unknown_error', '未知错误');
           if (e.filename) {
             msg = e.filename.split('/').pop() + ': ' + msg;
           }
-          showError('JS 错误: ' + msg);
+          showError(tr('js_error_prefix', 'JS 错误: ') + msg);
         });
 
         window.addEventListener('unhandledrejection', function (e) {
           var reason = e.reason;
-          var msg = (reason && reason.message) || String(reason) || '未知错误';
-          showError('JS 异步错误: ' + msg);
+          var msg = (reason && reason.message) || String(reason) ||
+            tr('unknown_error', '未知错误');
+          showError(tr('js_async_error_prefix', 'JS 异步错误: ') + msg);
         });
 
         window.__markEaseSplashFallback = {
           soft: setTimeout(function () {
             var txt = document.getElementById('splash-text');
             if (txt && !txt.classList.contains('error')) {
-              txt.textContent = '启动较慢，请稍候…';
+              txt.textContent = tr('starting_slow', '启动较慢，请稍候…');
             }
           }, 5000),
           hard: setTimeout(function () {
@@ -359,10 +369,13 @@
             <span id="stats-text"></span>
             <span id="file-path" class="no-file" title="未命名">未命名</span>
             <div id="zoom-control">
-                <button id="zoom-display" type="button" title="点击选择缩放级别">100%</button>
+                <button id="zoom-display" type="button"
+                        data-i18n-title="zoom_pick_level"
+                        title="点击选择缩放级别">100%</button>
                 <div id="zoom-slider-wrap">
                     <input type="range" id="zoom-slider" min="10" max="500" step="10" value="100">
-                    <div id="zoom-tick-100" title="点击恢复 100%"></div>
+                    <div id="zoom-tick-100" title="点击恢复 100%"
+                         data-i18n-title="zoom_reset_100"></div>
                 </div>
             </div>
         </footer>

@@ -36,6 +36,7 @@
             <input id="help-search-input" type="search" autocomplete="off"
                    spellcheck="false" placeholder="搜索帮助…"
                    data-i18n-placeholder="help_search_placeholder"
+                   data-i18n-aria-label="help_search_aria"
                    aria-label="搜索帮助">
             <span id="help-search-count" class="help-search-count" aria-live="polite"></span>
             <button id="help-search-prev" type="button" class="help-icon-btn"
@@ -48,7 +49,8 @@
     </header>
 
     <div id="help-body">
-        <aside id="help-sidebar" aria-label="帮助目录">
+        <aside id="help-sidebar" data-i18n-aria-label="help_toc_aria"
+               aria-label="帮助目录">
             <div class="help-sidebar-head">
                 <span id="help-toc-title" class="help-sidebar-title">目录</span>
                 <span id="help-search-status" class="help-search-status"></span>
@@ -70,7 +72,8 @@
 </div>
 
 <div id="help-lightbox" class="help-lightbox hidden" role="dialog"
-     aria-modal="true" aria-label="图片预览">
+     aria-modal="true" data-i18n-aria-label="help_image_preview"
+     aria-label="图片预览">
     <img id="help-lightbox-img" alt="">
 </div>
 

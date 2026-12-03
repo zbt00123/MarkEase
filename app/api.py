@@ -49,6 +49,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import functools
 import webview
 from converters.html_exporter import (
     export_html as _export_html_impl,
@@ -65,6 +66,12 @@ except Exception:
 # ★ 平台层：剪贴板 / PDF / 文件关联 / 文件管理器全部走这里
 from app.platform import platform
 from app import net_utils
+from app.crash_recovery import (
+    CrashRecoveryCache,
+    cleanup_stale_sessions,
+    find_pending_sessions,
+    start_guardian,
+)
 
 
 def _log_event(event, message=None, **context):
@@ -127,6 +134,68 @@ IMAGE_EXTS = {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico'}
 GITHUB_REPO = 'zbt00123/MarkEase'
 GITHUB_RELEASES_API = f'https://api.github.com/repos/{GITHUB_REPO}/releases/latest'
 GITHUB_RELEASES_PAGE = f'https://github.com/{GITHUB_REPO}/releases'
+
+# ★ v2.2.0：后端返回给前端的用户可见文字（错误 / 警告）按界面语言本地化。
+#   这里把历史中文文案映射到翻译键；未命中的动态文本保持原样。
+_UI_ERROR_KEYS = {
+    '窗口未就绪': 'err_window_not_ready',
+    '标题为空': 'err_title_empty',
+    '主 Api 未就绪': 'err_main_api_not_ready',
+    '未找到图标文件': 'err_icon_not_found',
+    'asset server 未就绪': 'err_asset_server_not_ready',
+    'URL 为空': 'err_url_empty',
+    '空 URL': 'err_empty_url',
+    '未找到翻译文件': 'err_translation_not_found',
+    '未找到帮助文档': 'err_help_doc_not_found',
+    '当前平台不支持自动重启': 'err_restart_unsupported',
+    '路径为空': 'err_path_empty',
+    '空路径': 'err_empty_path',
+    '文件不存在': 'err_file_not_found',
+    '缺少 web/image_picker.html': 'err_picker_html_missing',
+    '不是 Markdown 文件': 'err_not_markdown',
+    '不是支持的图片格式': 'err_unsupported_image_format',
+    '空数据': 'err_empty_data',
+    '未知操作': 'err_unknown_operation',
+    '文档未保存': 'err_document_unsaved',
+    '当前系统缺少 PDF 导出组件': 'err_pdf_export_unavailable',
+    'PDF 无可提取文本': 'err_pdf_no_text',
+    '导出 PDF 失败': 'err_pdf_export_failed',
+    '未生成 PDF 文件': 'err_pdf_not_generated',
+    '无内容可导出': 'err_no_content_export',
+    'PDF 解析失败': 'err_pdf_parse_failed',
+    '解码后数据为空': 'err_decoded_data_empty',
+    '文件不是有效的 PDF': 'err_invalid_pdf',
+    'HTML 解析失败': 'err_html_parse_failed',
+    '页面中未找到标题': 'err_title_not_found',
+    'URL 格式无效': 'err_invalid_url',
+    '无法解码 HTML 文件': 'err_html_decode_failed',
+    '当前系统不支持注册表操作': 'err_registry_unsupported',
+    '未知错误': 'unknown_error',
+    '目录不存在': 'err_dir_not_exist',
+    '仅支持 http/https 链接': 'err_http_only',
+    'URL 缺少主机名': 'err_url_no_host',
+    '未安装 PyMuPDF，请先运行: pip install PyMuPDF': 'err_pymupdf_missing',
+    'PyMuPDF 未安装，无法导入 PDF': 'err_pymupdf_missing',
+    'PDF 导入失败': 'err_pdf_import_failed',
+    'HTML 导入失败': 'err_html_import_failed',
+}
+
+_UI_ERROR_PREFIXES = (
+    ('文件不存在：', 'err_file_not_found_prefix'),
+    ('PDF 解析失败: ', 'err_pdf_parse_failed_prefix'),
+    ('数据转换失败: ', 'err_data_convert_failed_prefix'),
+    ('base64 解码失败: ', 'err_base64_decode_failed_prefix'),
+)
+
+_UI_ERROR_PATTERNS = (
+    (re.compile(r'^图片超过 (\d+)MB$'), 'err_image_too_large'),
+    (re.compile(r'^PDF 超过 (\d+)MB$'), 'err_pdf_too_large'),
+)
+
+_UI_ASSOC_WARNING_RE = re.compile(
+    r'^(\S+) 已被用户在「设置 → 默认应用」里指定过，'
+    r'请手动改选 MarkEase 才能生效$')
+
 UPDATE_CHECK_INTERVAL = 30 * 24 * 60 * 60
 
 CURRENT_SHELL_NEW_VERSION = 2
@@ -393,6 +462,14 @@ class AboutApi:
     def set_window(self, window):
         self._window = window
 
+    def _t(self, key, fallback):
+        try:
+            if self._main_api is not None:
+                return self._main_api._get_translation(key, fallback)
+        except Exception:
+            pass
+        return fallback
+
     def fit_about_window(self, width, height):
         main = self._main_api
         if main is not None and hasattr(main, 'fit_about_window'):
@@ -409,11 +486,11 @@ class AboutApi:
 
     def set_window_title(self, title):
         if self._window is None:
-            return {'ok': False, 'error': '窗口未就绪'}
+            return {'ok': False, 'error': self._t('err_window_not_ready', '窗口未就绪')}
         try:
             t = str(title or '')
             if not t:
-                return {'ok': False, 'error': '标题为空'}
+                return {'ok': False, 'error': self._t('err_title_empty', '标题为空')}
             try:
                 self._window.title = t
             except Exception:
@@ -433,7 +510,8 @@ class AboutApi:
     def get_translations(self, lang=None):
         if self._main_api is not None and hasattr(self._main_api, 'get_translations'):
             return self._main_api.get_translations(lang)
-        return {'ok': False, 'error': '主 Api 未就绪', 'lang': 'zh_CN', 'dict': {}}
+        return {'ok': False, 'error': self._t('err_main_api_not_ready', '主 Api 未就绪'),
+                'lang': 'zh_CN', 'dict': {}}
 
     def get_version(self):
         info = dict(APP_INFO)
@@ -445,8 +523,8 @@ class AboutApi:
         """帮助窗口：读取对应语言的 docs/help/<lang>.md。"""
         if self._main_api is not None and hasattr(self._main_api, 'get_help_doc'):
             return self._main_api.get_help_doc(lang)
-        return {'ok': False, 'error': '主 Api 未就绪', 'lang': 'zh_CN',
-                'markdown': '', 'base_url': ''}
+        return {'ok': False, 'error': self._t('err_main_api_not_ready', '主 Api 未就绪'),
+                'lang': 'zh_CN', 'markdown': '', 'base_url': ''}
 
     def _find_icon_path(self):
         candidates = []
@@ -468,10 +546,11 @@ class AboutApi:
 
         icon_path = self._find_icon_path()
         if not icon_path:
-            return {'ok': False, 'error': '未找到图标文件'}
+            return {'ok': False, 'error': self._t('err_icon_not_found', '未找到图标文件')}
 
         if self._main_api is None or not hasattr(self._main_api, '_asset_port'):
-            return {'ok': False, 'error': 'asset server 未就绪'}
+            return {'ok': False, 'error': self._t(
+                'err_asset_server_not_ready', 'asset server 未就绪')}
 
         port = self._main_api._asset_port
         abs_norm = os.path.abspath(icon_path).replace('\\', '/')
@@ -480,7 +559,7 @@ class AboutApi:
 
     def open_external_url(self, url):
         if not url:
-            return {'ok': False, 'error': 'URL 为空'}
+            return {'ok': False, 'error': self._t('err_url_empty', 'URL 为空')}
         try:
             import webbrowser
             webbrowser.open(url)
@@ -493,7 +572,7 @@ class AboutApi:
 #  主 Api
 # ============================================================
 class Api:
-    def __init__(self, web_dir):
+    def __init__(self, web_dir, recovery_dir=None):
         self._web_dir = web_dir or ''
         if self._web_dir:
             self._app_root = os.path.dirname(os.path.abspath(self._web_dir))
@@ -551,6 +630,36 @@ class Api:
         self._force_close = False
         # ★ WebView2 进程异常 reload 后，前端取一次恢复内容
         self._recovery_pending = False
+        self._recovery_source = ''
+
+        # ★ v2.2.0：磁盘草稿缓存 + 崩溃自动恢复。
+        #   有 --crash-restart 传入的 recovery_dir 时接管该会话并加载草稿。
+        try:
+            cleanup_stale_sessions()
+        except Exception:
+            pass
+        try:
+            self._crash_cache = CrashRecoveryCache(recovery_dir)
+        except Exception as _cache_err:
+            self._crash_cache = None
+            _log_error('crash_cache_init_failed',
+                       'Crash recovery cache init failed',
+                       exception=_cache_err)
+        if recovery_dir and self._crash_cache is not None:
+            try:
+                draft = self._crash_cache.load_draft()
+            except Exception:
+                draft = None
+            if draft is not None:
+                self._current_content = draft.get('content') or ''
+                self._current_file = draft.get('path') or ''
+                self._is_dirty = True
+                self._recovery_pending = True
+                self._recovery_source = 'crash'
+                try:
+                    self._crash_cache.begin_restore()
+                except Exception:
+                    pass
 
     def set_window(self, window):
         self._window = window
@@ -695,6 +804,12 @@ class Api:
 
     def force_close(self):
         self._force_close = True
+        # 主动关闭（保存后 / 选择不保存）不再保留崩溃草稿；
+        # 同时标记为正常退出，避免 macOS 直接退出时守护进程误重启。
+        try:
+            self._crash_cache.mark_clean_exit()
+        except Exception:
+            pass
         try:
             self.close_all_pickers()
         except Exception:
@@ -1406,7 +1521,8 @@ class Api:
             return {'ok': False, 'error': str(e)}
 
     # ---------- 关于 / 帮助窗口 ----------
-    def _get_translation(self, key, fallback):
+    def _lookup_translation(self, key):
+        """按当前界面语言查翻译键；找不到返回 None。"""
         try:
             lang = self._settings.get('language', 'system')
             if not lang or lang == 'system':
@@ -1423,7 +1539,58 @@ class Api:
                     return str(value)
         except Exception:
             pass
-        return fallback
+        return None
+
+    def _t(self, key, fallback=None):
+        value = self._lookup_translation(key)
+        return value if value is not None else (fallback if fallback is not None else key)
+
+    def _get_translation(self, key, fallback):
+        value = self._lookup_translation(key)
+        return value if value is not None else fallback
+
+    def _localize_message(self, msg):
+        """把后端历史中文错误/警告转换为当前界面语言。"""
+        if not isinstance(msg, str) or not msg:
+            return msg
+
+        key = _UI_ERROR_KEYS.get(msg)
+        if key:
+            return self._get_translation(key, msg)
+
+        for prefix, prefix_key in _UI_ERROR_PREFIXES:
+            if msg.startswith(prefix):
+                translated = self._get_translation(prefix_key, prefix)
+                return translated + msg[len(prefix):]
+
+        for pattern, pattern_key in _UI_ERROR_PATTERNS:
+            m = pattern.match(msg)
+            if m:
+                template = self._get_translation(pattern_key, msg)
+                return template.replace('{size}', m.group(1))
+
+        m = _UI_ASSOC_WARNING_RE.match(msg)
+        if m:
+            template = self._get_translation(
+                'err_file_assoc_user_choice', msg)
+            return template.replace('{ext}', m.group(1))
+
+        return msg
+
+    def _localize_result(self, result):
+        if not isinstance(result, dict):
+            return result
+        err = result.get('error')
+        if isinstance(err, str):
+            result['error'] = self._localize_message(err)
+        warnings = result.get('warnings')
+        if isinstance(warnings, list):
+            result['warnings'] = [
+                self._localize_message(w) if isinstance(w, str) else w
+                for w in warnings
+            ]
+        return result
+
 
     def _get_about_window_title(self):
         return self._get_translation('about_title', '关于 MarkEase')
@@ -1679,7 +1846,7 @@ class Api:
 
         try:
             picker_kwargs = dict(
-                title='插入图片',
+                title=self._get_translation('insert_image', '插入图片'),
                 url=picker_url,
                 js_api=picker_api,
                 width=960,
@@ -1712,6 +1879,10 @@ class Api:
                 return {'ok': False, 'error': '不是 Markdown 文件'}
             with open(path, 'r', encoding='utf-8', errors='replace') as f:
                 content = f.read()
+            try:
+                self._crash_cache.clear_draft()
+            except Exception:
+                pass
             return {'ok': True, 'path': path, 'content': content}
         except Exception as e:
             return {'ok': False, 'error': str(e)}
@@ -1938,6 +2109,11 @@ class Api:
     # ---------- 当前文件同步 ----------
     def set_current_file(self, path):
         self._current_file = path or ''
+        # 文件生命周期切换（保存 / 打开 / 新建 / 导入）后，旧草稿不再需要
+        try:
+            self._crash_cache.clear_draft()
+        except Exception:
+            pass
         return {'ok': True}
 
     # ---------- 文件 ----------
@@ -1949,10 +2125,12 @@ class Api:
             _OPEN_DIALOG,
             allow_multiple=False,
             file_types=(
-                'Markdown 文件 (*.md;*.markdown)',
-                'PDF 文件 (*.pdf)',
-                'HTML 文件 (*.html;*.htm)',
-                '所有文件 (*.*)'
+                self._get_translation('file_filter_markdown_open',
+                                      'Markdown 文件 (*.md;*.markdown)'),
+                self._get_translation('file_filter_pdf', 'PDF 文件 (*.pdf)'),
+                self._get_translation('file_filter_html_open',
+                                      'HTML 文件 (*.html;*.htm)'),
+                self._get_translation('file_filter_all', '所有文件 (*.*)')
             )
         )
         if not result:
@@ -1976,6 +2154,10 @@ class Api:
                 content = f.read()
             self._current_file = path
             self._current_content = content
+            try:
+                self._crash_cache.clear_draft()
+            except Exception:
+                pass
             return {'ok': True, 'path': path, 'content': content}
         except Exception as e:
             _log_error('open_file_dialog_failed',
@@ -1993,6 +2175,10 @@ class Api:
             with open(self._current_file, 'w', encoding='utf-8') as f:
                 f.write(new_content)
             self._current_content = new_content
+            try:
+                self._crash_cache.clear_draft()
+            except Exception:
+                pass
             return {
                 'ok': True,
                 'path': self._current_file,
@@ -2010,11 +2196,12 @@ class Api:
 
         result = self._window.create_file_dialog(
             _SAVE_DIALOG,
-            save_filename='未命名.md',
+            save_filename=self._get_translation('untitled_filename', '未命名.md'),
             file_types=(
-                'Markdown 文件 (*.md)',
-                'PDF 文件 (*.pdf)',
-                '所有文件 (*.*)'
+                self._get_translation('file_filter_markdown_save',
+                                      'Markdown 文件 (*.md)'),
+                self._get_translation('file_filter_pdf', 'PDF 文件 (*.pdf)'),
+                self._get_translation('file_filter_all', '所有文件 (*.*)')
             )
         )
         if not result:
@@ -2038,6 +2225,10 @@ class Api:
                 f.write(new_content)
             self._current_file = path
             self._current_content = new_content
+            try:
+                self._crash_cache.clear_draft()
+            except Exception:
+                pass
             return {
                 'ok': True,
                 'path': path,
@@ -2054,16 +2245,119 @@ class Api:
 
     def update_content(self, content):
         self._current_content = content
+        try:
+            doc_dir = ''
+            if self._current_file:
+                doc_dir = os.path.dirname(os.path.abspath(self._current_file))
+            self._crash_cache.note_content(
+                content, self._current_file, doc_dir)
+        except Exception:
+            pass
         return True
 
-    def take_recovery_state(self):
+    # ---------- 崩溃恢复 ----------
+    def start_crash_guardian(self):
+        """启动独立守护进程；主进程崩溃后自动重启并恢复草稿。"""
+        try:
+            if self._crash_cache is None:
+                return {'ok': False, 'error': 'crash cache unavailable'}
+            ok = start_guardian(self._crash_cache.dir, os.getpid())
+            _log_event('crash_guardian_started',
+                       'Crash recovery guardian started',
+                       ok=bool(ok), session_dir=self._crash_cache.dir)
+            print('[MarkEase][crash] guardian started: %s' % bool(ok))
+            return {'ok': bool(ok), 'dir': self._crash_cache.dir}
+        except Exception as e:
+            _log_error('start_crash_guardian_failed',
+                       'start_crash_guardian raised', exception=e)
+            return {'ok': False, 'error': str(e)}
+
+    def flush_recovery_cache(self):
+        try:
+            self._crash_cache.flush()
+            return {'ok': True}
+        except Exception as e:
+            return {'ok': False, 'error': str(e)}
+
+    def clear_recovery_cache(self):
+        try:
+            self._crash_cache.clear_draft()
+            return {'ok': True}
+        except Exception as e:
+            return {'ok': False, 'error': str(e)}
+
+    def mark_clean_exit(self):
+        try:
+            self._crash_cache.mark_clean_exit()
+            return {'ok': True}
+        except Exception as e:
+            return {'ok': False, 'error': str(e)}
+
+    def _take_orphan_draft(self):
+        """正常启动时若发现上次异常退出留下的草稿，接管并返回。"""
+        try:
+            pending = find_pending_sessions(self._crash_cache.dir)
+        except Exception:
+            pending = []
+        if not pending:
+            return None
+        item = pending[0]
+        content = item.get('content') or ''
+        meta = item.get('meta') or {}
+        file_path = meta.get('file_path') or ''
+        doc_dir = meta.get('doc_dir') or ''
+        if not content and not file_path:
+            # 没有实际内容，清掉，避免下次再次询问
+            try:
+                import shutil
+                shutil.rmtree(item.get('dir') or '', ignore_errors=True)
+            except Exception:
+                pass
+            return None
+
+        self._current_content = content
+        self._current_file = file_path
+        self._is_dirty = True
+        self._recovery_pending = False
+        self._recovery_source = ''
+        # 接管到当前会话，确保下一次崩溃仍能恢复
+        try:
+            self._crash_cache.note_content(content, file_path, doc_dir)
+            self._crash_cache.flush()
+            import shutil
+            shutil.rmtree(item.get('dir') or '', ignore_errors=True)
+        except Exception:
+            pass
+        _log_event('crash_recovery_orphan',
+                   'Took orphan crash recovery draft',
+                   path=file_path, length=len(content))
+        return {
+            'ok': True,
+            'content': content,
+            'path': file_path,
+            'doc_dir': doc_dir,
+            'dirty': True,
+            'source': 'orphan',
+        }
+
+    def take_recovery_state(self, allow_orphan=True):
         """
-        WebView2 renderer/GPU 进程异常、页面自动 reload 后，由前端调用一次：
-        返回后端保存的最新编辑内容，并清除恢复标记。
-        正常启动时直接返回 ok=False，不影响任何逻辑。
+        页面 reload / 崩溃重启后，由前端调用一次：
+        返回缓存中的最新编辑内容，并清除恢复标记。
+        正常启动时若存在上次异常退出的草稿，也会在这里自动接管；
+        ``allow_orphan=False`` 时不会用旧草稿覆盖刚打开的文件。
         """
         try:
+            if self._crash_cache is None:
+                return {'ok': False}
             if not self._recovery_pending:
+                if not allow_orphan:
+                    return {'ok': False}
+                orphan = self._take_orphan_draft()
+                if orphan:
+                    print('[MarkEase][crash] took orphan draft: len=%s'
+                          % len(orphan.get('content') or ''))
+                    return orphan
                 return {'ok': False}
             self._recovery_pending = False
 
@@ -2075,9 +2369,18 @@ class Api:
                 except Exception:
                     doc_dir = ''
 
-            print('[MarkEase][recovery] frontend took recovery state: '
-                  'path=%s dirty=%s len=%s'
-                  % (path or '<none>', bool(self._is_dirty),
+            source = self._recovery_source or 'reload'
+            self._recovery_source = ''
+
+            if source in ('crash', 'orphan'):
+                _log_event('crash_recovery_restored',
+                           'Restored unsaved content after crash',
+                           source=source, path=path,
+                           length=len(self._current_content or ''))
+
+            print('[MarkEase][crash] frontend took recovery state: '
+                  'source=%s path=%s dirty=%s len=%s'
+                  % (source, path or '<none>', bool(self._is_dirty),
                      len(self._current_content or '')))
 
             return {
@@ -2086,6 +2389,7 @@ class Api:
                 'path': path,
                 'doc_dir': doc_dir,
                 'dirty': bool(self._is_dirty),
+                'source': source,
             }
         except Exception as e:
             _log_error('take_recovery_state_failed',
@@ -2101,7 +2405,10 @@ class Api:
         result = self._window.create_file_dialog(
             _OPEN_DIALOG,
             allow_multiple=False,
-            file_types=('PDF 文件 (*.pdf)', '所有文件 (*.*)')
+            file_types=(
+                self._get_translation('file_filter_pdf', 'PDF 文件 (*.pdf)'),
+                self._get_translation('file_filter_all', '所有文件 (*.*)')
+            )
         )
         if not result:
             return {'ok': False, 'cancelled': True}
@@ -2125,7 +2432,8 @@ class Api:
 
             markdown_text = PdfImporter.convert(
                 path,
-                image_placeholder='[图片]',
+                image_placeholder=self._get_translation(
+                    'pdf_image_placeholder', '[图片]'),
                 image_dir_override=assets_dir,   # ★ 图片落盘到 <pdf_dir>/assets/
             )
         except Exception as e:
@@ -2216,7 +2524,7 @@ class Api:
                 if text:
                     base = text[:60]
                     break
-        return (base or '未命名') + ext
+        return (base or self._get_translation('untitled', '未命名')) + ext
 
     def _export_pdf_to_path(self, content, pdf_path):
         if self._window is None:
@@ -2317,7 +2625,9 @@ class Api:
         result = self._window.create_file_dialog(
             _SAVE_DIALOG,
             save_filename=default_name,
-            file_types=('PDF 文件 (*.pdf)',)
+            file_types=(
+                self._get_translation('file_filter_pdf', 'PDF 文件 (*.pdf)'),
+            )
         )
         if not result:
             return {'ok': False, 'cancelled': True}
@@ -2336,7 +2646,9 @@ class Api:
         try:
             html = (payload or {}).get('html') or ''
             markdown = (payload or {}).get('markdown') or ''
-            title = (payload or {}).get('title') or 'MarkEase 导出'
+            title = ((payload or {}).get('title') or
+                     self._get_translation('export_dialog_title',
+                                           'MarkEase 导出'))
             doc_dir = (payload or {}).get('doc_dir') or ''
 
             if not html:
@@ -2347,7 +2659,11 @@ class Api:
             result = self._window.create_file_dialog(
                 _SAVE_DIALOG,
                 save_filename=default_name,
-                file_types=('HTML 文件 (*.html;*.htm)', '所有文件 (*.*)')
+                file_types=(
+                    self._get_translation('file_filter_html_open',
+                                          'HTML 文件 (*.html;*.htm)'),
+                    self._get_translation('file_filter_all', '所有文件 (*.*)')
+                )
             )
             if not result:
                 return {'ok': False, 'cancelled': True}
@@ -2385,7 +2701,11 @@ class Api:
             result = self._window.create_file_dialog(
                 _OPEN_DIALOG,
                 allow_multiple=False,
-                file_types=('HTML 文件 (*.html;*.htm)', '所有文件 (*.*)')
+                file_types=(
+                    self._get_translation('file_filter_html_open',
+                                          'HTML 文件 (*.html;*.htm)'),
+                    self._get_translation('file_filter_all', '所有文件 (*.*)')
+                )
             )
             if not result:
                 return {'ok': False, 'cancelled': True}
@@ -2484,7 +2804,8 @@ class Api:
             try:
                 markdown_text = PdfImporter.convert(
                     tmp_pdf,
-                    image_placeholder='[图片]',
+                    image_placeholder=self._get_translation(
+                        'pdf_image_placeholder', '[图片]'),
                     extract_images=False,
                     image_data_url_mode=True,
                     max_image_bytes=500 * 1024,
@@ -2759,3 +3080,19 @@ class Api:
     def set_theme(self, theme):
         self._settings.set('theme', theme)
         return True
+
+
+# ============================================================
+#  ★ v2.2.0：所有公开 API 的返回值自动做一次用户可见错误本地化
+# ============================================================
+def _localized_api_method(fn):
+    @functools.wraps(fn)
+    def wrapper(self, *args, **kwargs):
+        return self._localize_result(fn(self, *args, **kwargs))
+    return wrapper
+
+
+for _api_name, _api_attr in list(Api.__dict__.items()):
+    if _api_name.startswith('_') or not callable(_api_attr):
+        continue
+    setattr(Api, _api_name, _localized_api_method(_api_attr))

@@ -19,9 +19,36 @@ MarkEase 主入口（阶段 15 修订：修复启动缓存导致的偶发空白�
 import os
 import sys
 import re
+import json
 import time
 import threading
 import ctypes
+
+# ============================================================
+#  ★ v2.2.0：崩溃恢复 / 守护进程参数（必须早于日志与平台初始化）
+# ============================================================
+_CRASH_RESTORE_DIR = ''
+
+if __name__ == '__main__':
+    try:
+        if '--crash-guardian' in sys.argv:
+            _i = sys.argv.index('--crash-guardian')
+            _sdir = sys.argv[_i + 1] if len(sys.argv) > _i + 1 else ''
+            _ppid = sys.argv[_i + 2] if len(sys.argv) > _i + 2 else '0'
+            from app.crash_recovery import run_guardian
+            sys.exit(run_guardian(_sdir, _ppid))
+        if '--crash-restart' in sys.argv:
+            _i = sys.argv.index('--crash-restart')
+            _CRASH_RESTORE_DIR = (
+                sys.argv[_i + 1] if len(sys.argv) > _i + 1 else '')
+    except SystemExit:
+        raise
+    except Exception as _crash_arg_err:
+        try:
+            print('[MarkEase][crash] arg handling failed: %s'
+                  % _crash_arg_err)
+        except Exception:
+            pass
 
 # ============================================================
 #  ★ v2.1.2：日志系统必须在最早期初始化
@@ -62,6 +89,55 @@ def _read_version_from_version_info():
     except Exception:
         pass
     return '0.0.0'
+
+
+def _ui_translation(key, fallback):
+    """读取翻译文件（崩溃弹窗等原生 UI 使用）；失败时返回中文兜底。"""
+    try:
+        if getattr(sys, 'frozen', False):
+            base = getattr(sys, '_MEIPASS', os.path.dirname(sys.executable))
+        else:
+            base = os.path.dirname(os.path.abspath(__file__))
+
+        lang = 'system'
+        try:
+            settings_path = os.path.join(
+                os.path.expanduser('~'), '.markease', 'settings.json')
+            with open(settings_path, 'r', encoding='utf-8') as f:
+                settings = json.load(f)
+            lang = str(settings.get('language') or 'system')
+        except Exception:
+            pass
+
+        if not lang or lang == 'system':
+            try:
+                import locale
+                lang = locale.getdefaultlocale()[0] or 'zh_CN'
+            except Exception:
+                lang = 'zh_CN'
+
+        low = str(lang).lower().replace('-', '_')
+        if low.startswith(('zh_tw', 'zh_hk', 'zh_hant')):
+            code = 'zh_TW'
+        elif low.startswith('ja'):
+            code = 'ja_JP'
+        elif low.startswith('ko'):
+            code = 'ko_KR'
+        elif low.startswith('en'):
+            code = 'en_US'
+        else:
+            code = 'zh_CN'
+
+        path = os.path.join(base, 'resources', 'translations', f'{code}.json')
+        if os.path.exists(path):
+            with open(path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            value = data.get(key)
+            if value:
+                return str(value)
+    except Exception:
+        pass
+    return fallback
 
 
 # 前端 BUILD_TAG（与 web/js/render.js 保持一致；仅作日志标识）
@@ -289,7 +365,8 @@ def _webview2_failure_info(args):
 
 def _show_webview2_fatal_dialog(detail=''):
     """WebView2 无法自动恢复时，用系统弹窗告诉用户怎么做（避免“静默空白”）。"""
-    message = (
+    message = _ui_translation(
+        'webview2_crash_message',
         '界面渲染组件（WebView2）已崩溃，自动恢复失败。\n\n'
         '请关闭本窗口后重新打开文档。已保存到磁盘的内容不会丢失。\n'
     )
@@ -549,7 +626,8 @@ def _rebuild_webview2_on_ui(window, api, reason='unknown'):
                               reason=reason,
                               error=str(init_exc) if init_exc else '')
                 _show_webview2_fatal_dialog_async(
-                    '错误：' + str(init_exc) if init_exc else '')
+                    (_ui_translation('webview2_error_prefix', '错误：') +
+                     str(init_exc)) if init_exc else '')
                 return
 
             try:
@@ -586,7 +664,8 @@ def _rebuild_webview2_on_ui(window, api, reason='unknown'):
         _log_critical('webview2_rebuild_failed',
                       'Failed to rebuild WebView2 control',
                       exception=e, reason=reason)
-        _show_webview2_fatal_dialog('错误：' + str(e))
+        _show_webview2_fatal_dialog(
+            _ui_translation('webview2_error_prefix', '错误：') + str(e))
 
 
 def _schedule_webview2_rebuild(window, api, reason='unknown'):
@@ -609,7 +688,8 @@ def _schedule_webview2_rebuild(window, api, reason='unknown'):
                    'WebView2 failed repeatedly; not rebuilding again',
                    reason=reason,
                    rebuilds_within_300s=len(state['rebuilds']))
-        _show_webview2_fatal_dialog_async('界面组件多次崩溃。')
+        _show_webview2_fatal_dialog_async(
+            _ui_translation('webview2_multiple_crash', '界面组件多次崩溃。'))
         return False
 
     state['rebuilding'] = True
@@ -634,7 +714,8 @@ def _schedule_webview2_rebuild(window, api, reason='unknown'):
                 _log_critical('webview2_rebuild_timeout',
                               'WebView2 control rebuild timed out',
                               reason=reason)
-                _show_webview2_fatal_dialog('界面组件初始化超时。')
+                _show_webview2_fatal_dialog(
+                    _ui_translation('webview2_init_timeout', '界面组件初始化超时。'))
         except Exception:
             pass
 
@@ -654,7 +735,8 @@ def _schedule_webview2_rebuild(window, api, reason='unknown'):
             _log_error('webview2_rebuild_attach_failed',
                        'Failed to marshal WebView2 rebuild to UI thread',
                        exception=e)
-            _show_webview2_fatal_dialog('错误：' + str(e))
+            _show_webview2_fatal_dialog(
+                _ui_translation('webview2_error_prefix', '错误：') + str(e))
 
     threading.Thread(target=_worker, daemon=True,
                      name='MarkEaseWebView2Rebuild').start()
@@ -1278,6 +1360,10 @@ def main():
 
     _log_event('main_enter', 'main() started',
                argv_count=len(sys.argv))
+    if _CRASH_RESTORE_DIR:
+        _log_event('crash_restart_enter',
+                   'Starting app from crash recovery',
+                   session_dir=_CRASH_RESTORE_DIR)
 
     web_dir = get_web_dir()
     index_path = os.path.join(web_dir, 'index.html')
@@ -1301,12 +1387,25 @@ def main():
         raise
 
     try:
-        api = Api(web_dir)
+        api = Api(web_dir, recovery_dir=_CRASH_RESTORE_DIR or None)
     except Exception as e:
         _log_critical('api_init_failed',
                       'Failed to construct Api instance',
                       exception=e)
         raise
+
+    # ★ v2.2.0：启动独立守护进程（测试模式不启动，避免测试退出后自动重启）
+    _is_test_mode = any(flag in sys.argv for flag in (
+        '--ui-test', '--pdf-test', '--close-test', '--quit-test',
+        '--find-test', '--open-file-test', '--ime-test', '--net-test',
+        '--self-test', '--pdf-check'))
+    if not _is_test_mode:
+        try:
+            api.start_crash_guardian()
+        except Exception as e:
+            _log_error('start_crash_guardian_failed',
+                       'start_crash_guardian raised in main',
+                       exception=e)
 
     # 解析命令行传入的文件（双击 .md 场景）
     startup_file = platform.parse_startup_file(sys.argv)
@@ -1430,6 +1529,16 @@ def main():
     def on_closed():
         global _APP_SHUTTING_DOWN
         _APP_SHUTTING_DOWN = True
+        # 主动关闭流程（保存 / 不保存）或本来就没有未保存内容时才清理草稿；
+        # 其它异常关闭保留草稿，交给守护进程恢复。
+        try:
+            if api._force_close or not api._is_dirty:
+                api.mark_clean_exit()
+            else:
+                api.flush_recovery_cache()
+        except Exception as e:
+            _log_error('mark_clean_exit_failed',
+                       'mark_clean_exit raised', exception=e)
         try:
             platform.set_shutting_down(True)
         except Exception:
@@ -1573,6 +1682,15 @@ def main():
                     if not t.daemon and t is not threading.current_thread()]
         _log_event('shutdown_threads', 'non-daemon threads at shutdown',
                    threads=leftover)
+    except Exception:
+        pass
+
+    # 正常退出兜底：清理草稿；异常状态保留给守护进程
+    try:
+        if api._force_close or not api._is_dirty:
+            api.mark_clean_exit()
+        else:
+            api.flush_recovery_cache()
     except Exception:
         pass
 

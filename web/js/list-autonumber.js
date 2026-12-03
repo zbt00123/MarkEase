@@ -1,9 +1,10 @@
 // ============================================================
-//  MarkEase 有序列表自动编号（v2.1.7）
-//  - 手动修改某一项编号：保留该项编号，后续同级项依次 +1
+//  MarkEase 有序列表自动编号（v2.2.0）
+//  - 自动编号：修改某项编号后，后续同级项依次 +1（原有逻辑）
+//  - 手动编号：保留用户手改的编号，并撤销本次自动续号，后续不再自动重排
 //  - 删除整行列表项：后续同级项从上一项 +1 续号；删除首项则从 1 重排
 //  - 只影响当前列表段落、当前层级；全 1. 列表默认按手动处理
-//  - 自动重排后显示 ⚡，可切换“保持自动 / 转为手动”
+//  - 光标在有序列表上时显示 ⚡，菜单只提供“自动编号 / 手动编号”
 // ============================================================
 import { EditorState, StateField, StateEffect } from './vendor/state.mjs';
 import { ViewPlugin } from './vendor/view.mjs';
@@ -14,6 +15,15 @@ const addManual = StateEffect.define();
 const removeManual = StateEffect.define();
 
 const ITEM_RE = /^([ \t]*)((?:>[ \t]*)*)(\d{1,9})([.)])[ \t]+/;
+
+function T(key, fallback) {
+    try {
+        if (window.I18N && typeof window.I18N.t === 'function') {
+            return window.I18N.t(key);
+        }
+    } catch (e) { /* ignore */ }
+    return fallback || key;
+}
 
 function rangeOverlaps(a, b) {
     return a.from < b.to && b.from < a.to;
@@ -619,6 +629,21 @@ function applyKeepAuto(view, info) {
     });
 }
 
+// “手动编号”：保留用户在自动列表中手改的编号（例如把 2 改成 5），
+// 同时撤销自动续号（6/7 回到 3/4），并让这段列表后续不再自动重排。
+function applyManualMode(view, info) {
+    if (info.prompt) {
+        applyManual(view, info);
+        return;
+    }
+    view.dispatch({
+        effects: [
+            removePrompt.of({ from: info.range.from, to: info.range.to }),
+            addManual.of({ from: info.range.from, to: info.range.to })
+        ]
+    });
+}
+
 function applyRestoreAuto(view, info) {
     const doc = view.state.doc;
     const items = parseItems(doc);
@@ -672,22 +697,22 @@ function openMenu(view, info, anchorEl) {
 
     const title = document.createElement('div');
     title.className = 'list-auto-menu-title';
-    title.textContent = '有序列表编号';
+    title.textContent = T('list_number_title', '有序列表编号');
     menu.appendChild(title);
 
-    if (info.manual) {
-        menu.appendChild(menuButton('恢复自动编号', function () {
+    // 自动编号：手动状态下恢复自动续号；自动状态下保持当前编号。
+    menu.appendChild(menuButton(T('list_number_auto', '自动编号'), function () {
+        if (info.manual) {
             applyRestoreAuto(view, info);
-        }));
-        menu.appendChild(menuButton('保持手动编号', function () {}));
-    } else {
-        menu.appendChild(menuButton('保持当前自动编号', function () {
+        } else {
             applyKeepAuto(view, info);
-        }));
-        menu.appendChild(menuButton('不自动编号（保持手动编号）', function () {
-            applyManual(view, info);
-        }));
-    }
+        }
+    }));
+
+    // 手动编号：保留用户手改的编号，撤销自动续号，并锁定为手动。
+    menu.appendChild(menuButton(T('list_number_manual', '手动编号'), function () {
+        applyManualMode(view, info);
+    }));
 
     document.body.appendChild(menu);
     menuEl = menu;
@@ -793,8 +818,8 @@ class AutoButtonPlugin {
         this.button.type = 'button';
         this.button.className = 'cm-list-auto-float';
         this.button.textContent = '⚡';
-        this.button.title = '自动编号选项';
-        this.button.setAttribute('aria-label', '自动编号选项');
+        this.button.title = T('list_number_button', '有序列表编号');
+        this.button.setAttribute('aria-label', T('list_number_button', '有序列表编号'));
         this.button.style.display = 'none';
         this.button.addEventListener('mousedown', function (e) {
             e.preventDefault();
@@ -841,6 +866,9 @@ class AutoButtonPlugin {
     }
 
     updatePosition() {
+        this.button.title = T('list_number_button', '有序列表编号');
+        this.button.setAttribute('aria-label', T('list_number_button', '有序列表编号'));
+
         const info = listAtCursor(this.view);
         if (!info) {
             this.hide();

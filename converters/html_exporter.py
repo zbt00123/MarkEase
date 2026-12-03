@@ -851,6 +851,40 @@ ul.contains-task-list, ol.contains-task-list {{
         text-indent: calc(var(--md-code-indent, 0) * -1ch - 2ch);
         white-space: pre-wrap;
     }}
+    /* 表格在打印时还原为真正的 table 布局，避免 github-markdown.css
+       默认的 display:block + overflow:auto 造成空白页/横向裁切 */
+    .markdown-body table {{
+        display: table !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        table-layout: auto !important;
+        overflow: visible !important;
+        page-break-inside: auto !important;
+        break-inside: auto !important;
+    }}
+    .markdown-body thead {{ display: table-header-group !important; }}
+    .markdown-body tbody {{ display: table-row-group !important; }}
+    .markdown-body tfoot {{ display: table-footer-group !important; }}
+    .markdown-body tr {{
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }}
+    .markdown-body th,
+    .markdown-body td {{
+        overflow-wrap: anywhere !important;
+        word-break: break-word !important;
+    }}
+    .markdown-body h1,
+    .markdown-body h2,
+    .markdown-body h3,
+    .markdown-body h4,
+    .markdown-body h5,
+    .markdown-body h6 {{
+        break-after: avoid !important;
+        page-break-after: avoid !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+    }}
 }}
 @media (prefers-color-scheme: dark) {{
     html, body {{
