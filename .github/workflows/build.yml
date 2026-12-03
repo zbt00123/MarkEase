@@ -1,8 +1,8 @@
 name: Build all platforms
 
-# MarkEase 唯一构建入口：一次运行生成 Windows / Linux / macOS（Intel + ARM）。
+# MarkEase 唯一构建入口：一次运行生成 Windows / Linux（x64 + ARM64）/ macOS（Intel + ARM）。
 # 触发：手动 workflow_dispatch，或推送 v* 标签。
-# 说明：PyInstaller 不能交叉编译，四个目标分别在各自原生 runner 上构建。
+# 说明：PyInstaller 不能交叉编译，各目标分别在各自原生 runner 上构建。
 
 on:
   workflow_dispatch:
@@ -87,6 +87,10 @@ jobs:
             os: ubuntu-22.04
             target: linux-x64
             arch: ''
+          - name: linux-arm64
+            os: ubuntu-22.04-arm
+            target: linux-arm64
+            arch: ''
           - name: macos-x86_64
             os: macos-15-intel
             target: macos-x64
@@ -154,7 +158,7 @@ jobs:
         env:
           MK_TARGET_ARCH: ${{ matrix.arch }}
         run: |
-          if [ "${{ matrix.target }}" = "linux-x64" ]; then
+          if [ "${{ matrix.target }}" = "linux-x64" ] || [ "${{ matrix.target }}" = "linux-arm64" ]; then
             python -m PyInstaller --clean --noconfirm packaging/linux.spec
           else
             python -m PyInstaller --clean --noconfirm packaging/macos.spec

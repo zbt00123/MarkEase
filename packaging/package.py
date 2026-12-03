@@ -4,12 +4,14 @@ MarkEase Linux / macOS 产物打包脚本（在对应系统的 runner 上执行�
 
 用法：
     python packaging/package.py --target linux-x64  --dist dist --out out
+    python packaging/package.py --target linux-arm64 --dist dist --out out
     python packaging/package.py --target macos-x64  --dist dist --out out
     python packaging/package.py --target macos-arm64 --dist dist --out out
 
 产物：
-    Linux : MarkEase_v<版本>_Linux_amd64.tar.gz + .deb
-    macOS : MarkEase_v<版本>_macOS_x86_64.dmg / _macOS_arm64.dmg
+    Linux amd64 : MarkEase_v<版本>_Linux_amd64.tar.gz + .deb
+    Linux arm64 : MarkEase_v<版本>_Linux_arm64.tar.gz + .deb
+    macOS       : MarkEase_v<版本>_macOS_x86_64.dmg / _macOS_arm64.dmg
 
 可选环境变量（macOS 签名 / 公证）：
     MK_CODESIGN_IDENTITY   Developer ID Application 证书名；缺省为 ad-hoc "-"
@@ -223,7 +225,7 @@ def assert_no_system_libs(app_dir):
             f'_internal: {", ".join(leaked)}')
 
 
-def package_linux(root, dist, out, version, variant=''):
+def package_linux(root, dist, out, version, variant='', arch='amd64'):
     app_dir = os.path.join(dist, 'MarkEase')
     if not os.path.isdir(app_dir):
         raise SystemExit(f'missing build output: {app_dir}')
@@ -232,10 +234,11 @@ def package_linux(root, dist, out, version, variant=''):
     assert_no_system_libs(app_dir)
 
     suffix = f'_{variant}' if variant else ''
+    arch_label = 'arm64' if arch == 'arm64' else 'amd64'
     os.makedirs(out, exist_ok=True)
     artifacts = []
 
-    tar_name = f'MarkEase_v{version}_Linux_amd64{suffix}.tar.gz'
+    tar_name = f'MarkEase_v{version}_Linux_{arch_label}{suffix}.tar.gz'
     tar_path = os.path.join(out, tar_name)
     run(['tar', '-czf', tar_path, '-C', dist, 'MarkEase'])
     artifacts.append(tar_path)
@@ -304,7 +307,7 @@ def package_linux(root, dist, out, version, variant=''):
         os.makedirs(control_dir, exist_ok=True)
         with open(os.path.join(control_dir, 'control'), 'w',
                   encoding='utf-8') as f:
-            f.write(DEB_CONTROL.format(version=version, arch='amd64',
+            f.write(DEB_CONTROL.format(version=version, arch=arch,
                                        installed_size=installed_kb))
 
         # 维护脚本：装/卸时刷新桌面数据库与图标缓存，避免 .md 关联
@@ -316,7 +319,7 @@ def package_linux(root, dist, out, version, variant=''):
                 f.write(body)
             os.chmod(path, 0o755)
 
-        deb_name = f'MarkEase_v{version}_Linux_amd64{suffix}.deb'
+        deb_name = f'MarkEase_v{version}_Linux_{arch_label}{suffix}.deb'
         deb_path = os.path.join(out, deb_name)
         run(['dpkg-deb', '--build', '--root-owner-group', stage, deb_path])
         artifacts.append(deb_path)
@@ -484,7 +487,8 @@ def package_macos(root, dist, out, version, arch):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--target', required=True,
-                        choices=['linux-x64', 'macos-x64', 'macos-arm64'])
+                        choices=['linux-x64', 'linux-arm64',
+                                 'macos-x64', 'macos-arm64'])
     parser.add_argument('--dist', default='dist')
     parser.add_argument('--out', default='out')
     parser.add_argument('--variant', default='',
@@ -502,6 +506,9 @@ def main():
     log(f'version={version} target={args.target} variant={args.variant or "-"}')
     if args.target == 'linux-x64':
         artifacts = package_linux(root, dist, out, version, args.variant)
+    elif args.target == 'linux-arm64':
+        artifacts = package_linux(root, dist, out, version, args.variant,
+                                  arch='arm64')
     elif args.target == 'macos-x64':
         artifacts = package_macos(root, dist, out, version, 'x86_64')
     else:
