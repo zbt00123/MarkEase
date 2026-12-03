@@ -34,6 +34,7 @@ import { markdown } from './vendor/lang-markdown.mjs';
 import { orderedListAutoNumber } from './list-autonumber.js';
 import { tableColumnAlign } from './table-align.js';
 import { tableAutoNumber } from './table-autonumber.js';
+import { createPreviewTableTools } from './preview-table-tools.js';
 import { syntaxHighlighting, HighlightStyle, syntaxTree } from './vendor/language.mjs';
 import { tags } from './vendor/lezer-highlight.mjs';
 
@@ -98,6 +99,7 @@ const darkHighlight = HighlightStyle.define([
 
 // ---------------- 状态 ----------------
 let editorView = null;
+let previewTableTools = null;
 let isSyncing = false;
 let syncingFromPreview = false;
 let currentFile = '';
@@ -785,6 +787,13 @@ function initEditor() {
             ]
         }),
         parent: document.getElementById('editor')
+    });
+
+    previewTableTools = createPreviewTableTools({
+        getContent: function () { return getContent(); },
+        applyContent: function (md) { applyPreviewTableContent(md); },
+        exitCell: function (cell) { exitEditable(cell); },
+        getPreviewEl: function () { return previewEl; },
     });
 }
 
@@ -1682,6 +1691,8 @@ function updatePreview() {
     if (savedScrollTop != null && previewContainer) {
         previewContainer.scrollTop = savedScrollTop;
     }
+
+    if (previewTableTools) previewTableTools.hide();
 
     // ★ 预览重渲染后不再自动重跑查找（同样会拽光标）；高亮由用户手动刷新
 }
@@ -4967,6 +4978,38 @@ function commitActivePreviewEdit() {
     if (el) exitEditable(el);
 }
 
+// 预览区表格工具（对齐 / 序号）修改 Markdown 后统一走这里，
+// 避免绕过 CodeMirror 的历史与崩溃缓存。
+function applyPreviewTableContent(newMd) {
+    if (!editorView) return;
+    const oldMd = getContent();
+    if (newMd === oldMd) return;
+    const change = computeMinimalChange(oldMd, newMd);
+    syncingFromPreview = true;
+    isSyncing = true;
+    try {
+        editorView.dispatch({
+            changes: {
+                from: change.from,
+                to: change.to,
+                insert: change.insert,
+            },
+            annotations: [isolateHistory.of('full')],
+        });
+    } finally {
+        isSyncing = false;
+        syncingFromPreview = false;
+    }
+    setDirty(true);
+    updateStats();
+    updatePreview();
+    try {
+        if (window.pywebview && window.pywebview.api) {
+            window.pywebview.api.update_content(getContent());
+        }
+    } catch (e) { /* ignore */ }
+}
+
 // 工具栏 / 其它模块使用的预览编辑态接口
 window.MKPreviewEdit = {
     isActive: isPreviewEditingActive,
@@ -4984,7 +5027,21 @@ function startTableCellEdit(cell, e) {
     if (cell.getAttribute('contenteditable') === 'true') return;
 
     if (activeEditableEl && activeEditableEl !== cell) {
+        // exitEditable 会触发预览重渲染；先记下目标单元格的位置，
+        // 重渲染后重新取新 DOM，避免继续编辑已经脱离文档的旧节点。
+        const tableIndex = cell.getAttribute('data-md-table-index');
+        const row = cell.getAttribute('data-md-row');
+        const col = cell.getAttribute('data-md-col');
         exitEditable(activeEditableEl);
+        if (tableIndex !== null && row !== null && col !== null) {
+            cell = document.querySelector(
+                '#preview [data-md-table-index="' + tableIndex +
+                '"][data-md-row="' + row +
+                '"][data-md-col="' + col + '"]');
+        } else {
+            cell = null;
+        }
+        if (!cell) return;
     }
 
     cell.setAttribute('contenteditable', 'true');
@@ -5013,6 +5070,8 @@ function startTableCellEdit(cell, e) {
             sel.addRange(range);
         }
     }
+
+    if (previewTableTools) previewTableTools.show(cell);
 }
 
 function applyTableCellEdit(cell) {
@@ -5528,6 +5587,8 @@ function exitEditable(el) {
     if (!el) return;
     // ★ 防止重复退出（blur + mousedown 双重触发）
     if (el.getAttribute('contenteditable') !== 'true') return;
+
+    if (previewTableTools) previewTableTools.hide();
 
     const tag = (el.tagName || '').toLowerCase();
     const isTableCell = (tag === 'td' || tag === 'th') &&

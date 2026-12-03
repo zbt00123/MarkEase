@@ -1503,6 +1503,11 @@ body.dark .list-auto-menu-item.is-active {
     z-index: 902;
 }
 
+/* 预览区表格编辑工具 */
+.preview-table-tool-float {
+    z-index: 903;
+}
+
 body.dark .list-auto-menu {
     background: #2d333b;
     border-color: #444c56;

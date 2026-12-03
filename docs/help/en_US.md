@@ -754,6 +754,14 @@ If this document does not answer your question, please open a GitHub Issue and i
 - **Crash recovery**: unsaved edits are cached in the system temp folder; after an abnormal exit MarkEase restarts and offers the recovered content. Saving, choosing Discard, or closing normally clears the cache.
 - **PDF pagination**: long tables follow their heading and paginate at the page bottom; headers repeat across pages and a row is never split. If the next row is taller than the remaining space, it moves to the next page.
 
+### A.5 Editing Tables in the Preview
+
+- Double-click a table cell in the preview to edit it; the alignment button appears on the left of the table. If the column is a number column, `⚡` also appears.
+- The alignment button changes the whole column; the `⚡` menu offers Auto numbering / Manual numbering.
+- Edits in the preview are synced back to the Markdown source and added to undo history.
+
+![Preview table tools](assets/en_US/11-preview-table-tools.png)
+
 ---
 
 **Happy writing!**

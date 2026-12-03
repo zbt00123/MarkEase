@@ -393,6 +393,74 @@ export function groupAtLine(groups, lineNo) {
     return null;
 }
 
+// 把一段 Markdown 文本包装成与 CodeMirror Text 类似的最小 doc 接口，
+// 供预览区表格工具复用同一套表格解析逻辑。
+export function makeSourceDoc(text) {
+    const source = String(text == null ? '' : text);
+    const lines = source.split('\n');
+    const offsets = [];
+    let acc = 0;
+    for (let i = 0; i < lines.length; i++) {
+        offsets.push(acc);
+        acc += lines[i].length + 1;
+    }
+
+    function line(n) {
+        if (n < 1 || n > lines.length) {
+            throw new RangeError('line out of range: ' + n);
+        }
+        const t = lines[n - 1];
+        return {
+            number: n,
+            text: t,
+            from: offsets[n - 1],
+            to: offsets[n - 1] + t.length,
+        };
+    }
+
+    function lineAt(pos) {
+        const p = Math.max(0, Math.min(Number(pos) || 0, source.length));
+        let n = 1;
+        while (n < lines.length && p > offsets[n - 1] + lines[n - 1].length) {
+            n++;
+        }
+        return line(n);
+    }
+
+    return {
+        length: source.length,
+        lines: lines.length,
+        line: line,
+        lineAt: lineAt,
+    };
+}
+
+export function alignmentOf(cellText) {
+    const core = (cellText || '').trim();
+    const left = core.charAt(0) === ':';
+    const right = core.charAt(core.length - 1) === ':';
+    if (left && right) return 'center';
+    if (left) return 'left';
+    if (right) return 'right';
+    return 'default';
+}
+
+export function buildAlignmentCell(cellText, align) {
+    const m = /^(\s*)(:?)(-+)(:?)(\s*)$/.exec(cellText || '');
+    const lead = m ? m[1] : ' ';
+    const trail = m ? m[5] : ' ';
+    let dashes = m ? m[3].length : 3;
+    if (dashes < 3) dashes = 3;
+    const dash = '-'.repeat(dashes);
+
+    let core = dash;
+    if (align === 'left') core = ':' + dash;
+    else if (align === 'right') core = dash + ':';
+    else if (align === 'center') core = ':' + dash + ':';
+
+    return lead + core + trail;
+}
+
 export function numberColumnAtCursor(view) {
     const doc = view.state.doc;
     const pos = view.state.selection.main.head;

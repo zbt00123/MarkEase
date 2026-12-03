@@ -9,6 +9,8 @@ import {
     tableAtCursor,
     numberColumnAtCursor,
     rowCells,
+    alignmentOf,
+    buildAlignmentCell,
 } from './table-model.js';
 
 const BUTTON_SIZE = 24;
@@ -24,32 +26,6 @@ function T(key, fallback) {
         }
     } catch (e) { /* ignore */ }
     return fallback || key;
-}
-
-function alignmentOf(cellText) {
-    const core = (cellText || '').trim();
-    const left = core.charAt(0) === ':';
-    const right = core.charAt(core.length - 1) === ':';
-    if (left && right) return 'center';
-    if (left) return 'left';
-    if (right) return 'right';
-    return 'default';
-}
-
-function buildAlignmentCell(cellText, align) {
-    const m = /^(\s*)(:?)(-+)(:?)(\s*)$/.exec(cellText || '');
-    let lead = m ? m[1] : ' ';
-    let trail = m ? m[5] : ' ';
-    let dashes = m ? m[3].length : 3;
-    if (dashes < 3) dashes = 3;
-    const dash = '-'.repeat(dashes);
-
-    let core = dash;
-    if (align === 'left') core = ':' + dash;
-    else if (align === 'right') core = dash + ':';
-    else if (align === 'center') core = ':' + dash + ':';
-
-    return lead + core + trail;
 }
 
 // ---------------- 菜单 ----------------

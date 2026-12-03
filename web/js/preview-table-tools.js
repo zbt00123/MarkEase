@@ -1,0 +1,420 @@
+// ============================================================
+//  MarkEase 预览区表格工具（v2.2.0）
+//  双击进入表格单元格编辑时，在表格左侧显示序号 ⚡ / 对齐按钮。
+// ============================================================
+import {
+    makeSourceDoc,
+    findTableAt,
+    rowCells,
+    detectNumberColumn,
+    getNumberGroups,
+    groupAtLine,
+    parseNumberLabel,
+    formatNumberLabel,
+    alignmentOf,
+    buildAlignmentCell,
+} from './table-model.js';
+
+const BUTTON_SIZE = 24;
+const ALIGN_ICON =
+    '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" ' +
+    'stroke="currentColor" stroke-width="1.5" stroke-linecap="round" ' +
+    'aria-hidden="true"><path d="M2 3h12M2 8h8M2 13h12"/></svg>';
+
+function T(key, fallback) {
+    try {
+        if (window.I18N && typeof window.I18N.t === 'function') {
+            return window.I18N.t(key);
+        }
+    } catch (e) { /* ignore */ }
+    return fallback || key;
+}
+
+function findTableByIndex(index) {
+    if (index === null || index === undefined || index === '') return null;
+    return document.querySelector(
+        'table[data-md-table-index="' + String(index) + '"]');
+}
+
+export function createPreviewTableTools(options) {
+    const getContent = options.getContent;
+    const applyContent = options.applyContent;
+    const exitCell = options.exitCell;
+    const getPreviewEl = options.getPreviewEl;
+
+    let state = null;
+    let menuEl = null;
+    let menuCleanup = null;
+    let lastAuto = null;
+
+    const alignBtn = document.createElement('button');
+    alignBtn.type = 'button';
+    alignBtn.className =
+        'cm-list-auto-float cm-table-align-float preview-table-tool-float';
+    alignBtn.innerHTML = ALIGN_ICON;
+    alignBtn.style.display = 'none';
+    alignBtn.addEventListener('mousedown', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+    });
+    alignBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        openAlignMenu();
+    });
+    document.body.appendChild(alignBtn);
+
+    const numBtn = document.createElement('button');
+    numBtn.type = 'button';
+    numBtn.className =
+        'cm-list-auto-float cm-table-number-float preview-table-tool-float';
+    numBtn.textContent = '⚡';
+    numBtn.style.display = 'none';
+    numBtn.addEventListener('mousedown', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+    });
+    numBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        openNumberMenu();
+    });
+    document.body.appendChild(numBtn);
+
+    window.addEventListener('resize', refresh);
+    window.addEventListener('scroll', refresh, true);
+
+    function closeMenu() {
+        if (menuEl && menuEl.parentNode) menuEl.parentNode.removeChild(menuEl);
+        menuEl = null;
+        if (menuCleanup) {
+            menuCleanup();
+            menuCleanup = null;
+        }
+    }
+
+    function hide() {
+        state = null;
+        alignBtn.style.display = 'none';
+        numBtn.style.display = 'none';
+        closeMenu();
+    }
+
+    function readTable(tableEl) {
+        if (!tableEl) return null;
+        const start = parseInt(
+            tableEl.getAttribute('data-md-table-start'), 10);
+        const end = parseInt(tableEl.getAttribute('data-md-table-end'), 10);
+        const md = String(getContent() || '');
+        if (!Number.isFinite(start) || !Number.isFinite(end) ||
+            start < 0 || end > md.length || start >= end) {
+            return null;
+        }
+        const src = md.slice(start, end);
+        const doc = makeSourceDoc(src);
+        const table = findTableAt(doc, 1);
+        if (!table) return null;
+        return {
+            tableEl: tableEl,
+            start: start,
+            end: end,
+            src: src,
+            doc: doc,
+            table: table,
+        };
+    }
+
+    function cellState(cell) {
+        if (!cell) return null;
+        const tableEl = cell.closest('table');
+        const info = readTable(tableEl);
+        if (!info) return null;
+
+        const col = parseInt(cell.getAttribute('data-md-col'), 10);
+        const row = parseInt(cell.getAttribute('data-md-row'), 10);
+        if (!Number.isFinite(col) || !Number.isFinite(row)) return null;
+
+        const tag = (cell.tagName || '').toLowerCase();
+        const isHeader = tag === 'th' ||
+            cell.getAttribute('data-md-cell-header') === '1' || row === 0;
+        const numberCol = detectNumberColumn(info.doc, info.table);
+        let numberCell = false;
+        let group = null;
+        const lineNo = row + 2;
+        if (!isHeader && numberCol === col && lineNo <= info.table.end) {
+            const cells = rowCells(info.doc, lineNo);
+            if (cells && col < cells.length &&
+                parseNumberLabel(cells[col].text)) {
+                const groups = getNumberGroups(
+                    info.doc, info.table, numberCol);
+                group = groupAtLine(groups, lineNo);
+                numberCell = !!group;
+            }
+        }
+
+        return {
+            cell: cell,
+            tableEl: tableEl,
+            info: info,
+            col: col,
+            row: row,
+            isHeader: isHeader,
+            numberCol: numberCol,
+            numberCell: numberCell,
+            group: group,
+            lineNo: lineNo,
+        };
+    }
+
+    function show(cell) {
+        hide();
+        const next = cellState(cell);
+        if (!next) return;
+        state = next;
+        refresh();
+    }
+
+    function refresh() {
+        if (!state) return;
+        const cell = state.cell;
+        if (!cell || !cell.isConnected ||
+            cell.getAttribute('contenteditable') !== 'true') {
+            hide();
+            return;
+        }
+
+        const tableRect = state.tableEl.getBoundingClientRect();
+        const cellRect = cell.getBoundingClientRect();
+        const previewEl = getPreviewEl && getPreviewEl();
+        const previewRect = previewEl
+            ? previewEl.getBoundingClientRect()
+            : { left: 0 };
+
+        let left = tableRect.left - 30;
+        if (left < previewRect.left + 2) left = previewRect.left + 2;
+        if (left < 2) left = 2;
+
+        const center = (cellRect.top + cellRect.bottom) / 2;
+        const alignTop = state.numberCell ? center + 1 : center - BUTTON_SIZE / 2;
+        const numTop = center - BUTTON_SIZE / 2 - 25;
+
+        alignBtn.title = T('table_align_button', '表格对齐');
+        alignBtn.setAttribute('aria-label', T('table_align_button', '表格对齐'));
+        numBtn.title = T('table_number_button', '表格序号编号');
+        numBtn.setAttribute('aria-label', T('table_number_button', '表格序号编号'));
+
+        alignBtn.style.display = 'flex';
+        alignBtn.style.left = left + 'px';
+        alignBtn.style.top = Math.max(2, alignTop) + 'px';
+
+        if (state.numberCell) {
+            numBtn.style.display = 'flex';
+            numBtn.style.left = left + 'px';
+            numBtn.style.top = Math.max(2, numTop) + 'px';
+        } else {
+            numBtn.style.display = 'none';
+        }
+    }
+
+    function menuButton(text, active, onClick) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'list-auto-menu-item' + (active ? ' is-active' : '');
+        btn.textContent = text;
+        btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            closeMenu();
+            onClick();
+        });
+        return btn;
+    }
+
+    function placeMenu(anchor) {
+        const rect = anchor.getBoundingClientRect();
+        const mw = menuEl.offsetWidth;
+        const mh = menuEl.offsetHeight;
+        let left = rect.right + 8;
+        let top = rect.top - 4;
+        if (left + mw > window.innerWidth - 8) left = rect.left - mw - 8;
+        if (top + mh > window.innerHeight - 8) top = window.innerHeight - mh - 8;
+        if (top < 8) top = 8;
+        menuEl.style.left = Math.max(8, left) + 'px';
+        menuEl.style.top = top + 'px';
+    }
+
+    function bindMenuClose() {
+        const onDown = function (e) {
+            if (menuEl && !menuEl.contains(e.target)) closeMenu();
+        };
+        const onKey = function (e) {
+            if (e.key === 'Escape') closeMenu();
+        };
+        document.addEventListener('mousedown', onDown, true);
+        document.addEventListener('keydown', onKey, true);
+        menuCleanup = function () {
+            document.removeEventListener('mousedown', onDown, true);
+            document.removeEventListener('keydown', onKey, true);
+        };
+    }
+
+    function openAlignMenu() {
+        if (!state) return;
+        closeMenu();
+        const delim = rowCells(state.info.doc, state.info.table.delim);
+        if (!delim || state.col >= delim.length) return;
+        const active = alignmentOf(delim[state.col].text);
+
+        const menu = document.createElement('div');
+        menu.className = 'list-auto-menu';
+        menu.setAttribute('role', 'menu');
+        const title = document.createElement('div');
+        title.className = 'list-auto-menu-title';
+        title.textContent = T('table_align_title', '表格对齐');
+        menu.appendChild(title);
+        const options = [
+            ['default', T('table_align_default', '默认')],
+            ['left', T('table_align_left', '左对齐')],
+            ['center', T('table_align_center', '居中')],
+            ['right', T('table_align_right', '右对齐')],
+        ];
+        for (const opt of options) {
+            menu.appendChild(menuButton(opt[1], active === opt[0], function () {
+                applyAlignment(opt[0]);
+            }));
+        }
+        document.body.appendChild(menu);
+        menuEl = menu;
+        bindMenuClose();
+        placeMenu(alignBtn);
+    }
+
+    function openNumberMenu() {
+        if (!state) return;
+        closeMenu();
+        const menu = document.createElement('div');
+        menu.className = 'list-auto-menu';
+        menu.setAttribute('role', 'menu');
+        const title = document.createElement('div');
+        title.className = 'list-auto-menu-title';
+        title.textContent = T('table_number_title', '表格序号');
+        menu.appendChild(title);
+        menu.appendChild(menuButton(T('list_number_auto', '自动编号'), false, function () {
+            applyNumberAuto();
+        }));
+        menu.appendChild(menuButton(T('list_number_manual', '手动编号'), false, function () {
+            applyNumberManual();
+        }));
+        document.body.appendChild(menu);
+        menuEl = menu;
+        bindMenuClose();
+        placeMenu(numBtn);
+    }
+
+    function applyTableChanges(info, changes) {
+        if (!changes.length) return;
+        const sorted = changes.slice().sort((a, b) => b.from - a.from);
+        let tableSrc = info.src;
+        for (const c of sorted) {
+            tableSrc = tableSrc.slice(0, c.from) + c.insert + tableSrc.slice(c.to);
+        }
+        const md = String(getContent() || '');
+        const newMd = md.slice(0, info.start) + tableSrc + md.slice(info.end);
+        if (newMd !== md) applyContent(newMd);
+    }
+
+    function commitAndFindTable(index) {
+        const cell = state.cell;
+        hide();
+        if (cell && cell.getAttribute('contenteditable') === 'true') {
+            exitCell(cell);
+        }
+        return findTableByIndex(index);
+    }
+
+    function applyAlignment(align) {
+        if (!state) return;
+        const index = state.tableEl.getAttribute('data-md-table-index');
+        const col = state.col;
+        const tableEl = commitAndFindTable(index);
+        if (!tableEl) return;
+        const info = readTable(tableEl);
+        if (!info) return;
+        const delim = rowCells(info.doc, info.table.delim);
+        if (!delim || col >= delim.length) return;
+        const next = buildAlignmentCell(delim[col].text, align);
+        if (next === delim[col].text) return;
+        applyTableChanges(info, [{
+            from: delim[col].from,
+            to: delim[col].to,
+            insert: next,
+        }]);
+    }
+
+    function applyNumberAuto() {
+        if (!state) return;
+        const index = state.tableEl.getAttribute('data-md-table-index');
+        const row = state.row;
+        const col = state.col;
+        const tableEl = commitAndFindTable(index);
+        if (!tableEl) return;
+        const info = readTable(tableEl);
+        if (!info) return;
+        const numberCol = detectNumberColumn(info.doc, info.table);
+        if (numberCol !== col) return;
+        const groups = getNumberGroups(info.doc, info.table, col);
+        const group = groupAtLine(groups, row + 2);
+        if (!group) return;
+
+        const changes = [];
+        const targets = [];
+        for (let i = 0; i < group.rows.length; i++) {
+            const r = group.rows[i];
+            const cell = r.cells[col];
+            if (!cell) continue;
+            const text = formatNumberLabel(r.label, group.firstValue + i);
+            if (text === cell.text) continue;
+            changes.push({ from: cell.from, to: cell.to, insert: text });
+            targets.push({
+                lineNo: r.lineNo,
+                col: col,
+                oldText: cell.text,
+                newText: text,
+            });
+        }
+        lastAuto = { index: index, targets: targets };
+        applyTableChanges(info, changes);
+    }
+
+    function applyNumberManual() {
+        if (!state) return;
+        const index = state.tableEl.getAttribute('data-md-table-index');
+        const snapshot = (lastAuto && lastAuto.index === index) ? lastAuto : null;
+        const tableEl = commitAndFindTable(index);
+        if (!tableEl || !snapshot) {
+            lastAuto = null;
+            return;
+        }
+        const info = readTable(tableEl);
+        if (!info) {
+            lastAuto = null;
+            return;
+        }
+        const changes = [];
+        for (const t of snapshot.targets || []) {
+            const cells = rowCells(info.doc, t.lineNo);
+            if (!cells || t.col >= cells.length) continue;
+            const cell = cells[t.col];
+            if (cell.text !== t.newText) continue;
+            changes.push({ from: cell.from, to: cell.to, insert: t.oldText });
+        }
+        lastAuto = null;
+        applyTableChanges(info, changes);
+    }
+
+    return {
+        show: show,
+        hide: hide,
+        refresh: refresh,
+    };
+}
