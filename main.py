@@ -1494,12 +1494,12 @@ def main():
                    'platform.get_native_menu raised',
                    exception=e)
 
-    _geometry_state = {'timer': None}
+    _geometry_state = {'timer': None, 'w': win_w, 'h': win_h}
 
     def _save_window_geometry(width=None, height=None):
         try:
-            w = int(width if width is not None else window.width)
-            h = int(height if height is not None else window.height)
+            w = int(width if width is not None else _geometry_state['w'])
+            h = int(height if height is not None else _geometry_state['h'])
             if w < 800 or h < 600:
                 return
             if (int(api._settings.get('window_width', 1200)) != w or
@@ -1510,6 +1510,8 @@ def main():
             print(f'[MarkEase] save window geometry failed: {e}')
 
     def _queue_window_geometry(width, height):
+        _geometry_state['w'] = width
+        _geometry_state['h'] = height
         if _geometry_state['timer'] is not None:
             try:
                 _geometry_state['timer'].cancel()
