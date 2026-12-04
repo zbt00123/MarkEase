@@ -457,5 +457,14 @@
   "table_number_button": "표 번호 매기기",
   "recent_files": "최근 연 파일",
   "recent_empty": "(없음)",
-  "recent_clear": "기록 지우기"
+  "recent_clear": "기록 지우기",
+  "table_insert_button": "행/열 삽입",
+  "table_insert_title": "행/열 삽입",
+  "table_insert_row_before": "이전 행 앞에 삽입",
+  "table_insert_row_after": "다음 행 뒤에 삽입",
+  "table_insert_col_before": "왼쪽에 열 삽입",
+  "table_insert_col_after": "오른쪽에 열 삽입",
+  "image_resize_width": "너비 조정",
+  "image_resize_height": "높이 조정",
+  "image_resize_proportional": "비율 유지하며 조정"
 }

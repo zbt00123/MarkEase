@@ -457,5 +457,14 @@
   "table_number_button": "Table numbering",
   "recent_files": "Recent",
   "recent_empty": "(Empty)",
-  "recent_clear": "Clear Recent"
+  "recent_clear": "Clear Recent",
+  "table_insert_button": "Insert row/column",
+  "table_insert_title": "Insert row/column",
+  "table_insert_row_before": "Insert row before",
+  "table_insert_row_after": "Insert row after",
+  "table_insert_col_before": "Insert column before",
+  "table_insert_col_after": "Insert column after",
+  "image_resize_width": "Drag to resize width",
+  "image_resize_height": "Drag to resize height",
+  "image_resize_proportional": "Drag to resize proportionally"
 }

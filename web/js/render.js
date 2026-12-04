@@ -1224,6 +1224,7 @@
             var img = imgs[i];
             var src = img.getAttribute('src');
             if (!src) continue;
+            img.setAttribute('data-md-image-index', String(i));
 
             // ★ 保存 Markdown 里的原始 src（可能是相对路径 assets/x.png），
             //   预览编辑回写时用它还原，避免变成 /fs/ 解码后的绝对路径。
@@ -1562,6 +1563,7 @@
                     cell.setAttribute('data-md-cell-header',
                         tag === 'th' ? '1' : '0');
                     cell.setAttribute('data-md-old-html', cell.innerHTML);
+                    cell.setAttribute('data-md-old-text', cell.textContent || '');
                     cell.setAttribute('data-md-editable', '1');
                     cell.setAttribute('contenteditable', 'false');
                     cell.setAttribute('spellcheck', 'false');

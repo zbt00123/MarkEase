@@ -1482,6 +1482,12 @@ body.dark .cm-list-auto-float:hover {
     font-weight: 600;
 }
 
+.list-auto-menu-item.disabled {
+    color: #8b949e;
+    cursor: not-allowed;
+    opacity: 0.7;
+}
+
 body.dark .list-auto-menu-item.is-active {
     background: #1f6feb33;
     color: #79c0ff;
@@ -1498,14 +1504,68 @@ body.dark .list-auto-menu-item.is-active {
     height: 15px;
 }
 
+/* 预览图片缩放 */
+.preview-img-selection {
+    position: fixed;
+    z-index: 905;
+    display: none;
+    border: 1px solid #0969da;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.8);
+    pointer-events: none;
+}
+
+.preview-img-handle {
+    position: fixed;
+    z-index: 906;
+    display: none;
+    width: 10px;
+    height: 10px;
+    border: 1px solid #ffffff;
+    border-radius: 50%;
+    background: #0969da;
+    box-shadow: 0 0 2px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+}
+
+.preview-img-handle-right {
+    cursor: ew-resize;
+}
+
+.preview-img-handle-bottom {
+    cursor: ns-resize;
+}
+
+.preview-img-handle-corner {
+    cursor: nwse-resize;
+}
+
+body.dark .preview-img-selection {
+    border-color: #58a6ff;
+}
+
+body.dark .preview-img-handle {
+    background: #58a6ff;
+    border-color: #ffffff;
+}
+
 /* 表格序号 ⚡：与对齐按钮上下排列 */
 .cm-table-number-float {
     z-index: 902;
 }
 
+.cm-table-insert-float svg {
+    display: block;
+    width: 15px;
+    height: 15px;
+}
+
+.cm-table-insert-float {
+    z-index: 904;
+}
+
 /* 预览区表格编辑工具 */
 .preview-table-tool-float {
-    z-index: 903;
+    z-index: 904;
 }
 
 body.dark .list-auto-menu {

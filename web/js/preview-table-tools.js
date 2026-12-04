@@ -21,6 +21,10 @@ const ALIGN_ICON =
     '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" ' +
     'stroke="currentColor" stroke-width="1.5" stroke-linecap="round" ' +
     'aria-hidden="true"><path d="M2 3h12M2 8h8M2 13h12"/></svg>';
+const INSERT_ICON =
+    '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" ' +
+    'stroke="currentColor" stroke-width="1.5" stroke-linecap="round" ' +
+    'aria-hidden="true"><path d="M8 2v12M2 8h12"/></svg>';
 
 function T(key, fallback) {
     try {
@@ -47,6 +51,11 @@ export function createPreviewTableTools(options) {
     let menuEl = null;
     let menuCleanup = null;
     let lastAuto = null;
+    const manualGroups = new Set();
+
+    function groupKey(index, group) {
+        return String(index) + ':' + String(group ? group.startLine : '');
+    }
 
     const alignBtn = document.createElement('button');
     alignBtn.type = 'button';
@@ -82,6 +91,23 @@ export function createPreviewTableTools(options) {
     });
     document.body.appendChild(numBtn);
 
+    const insertBtn = document.createElement('button');
+    insertBtn.type = 'button';
+    insertBtn.className =
+        'cm-list-auto-float cm-table-insert-float preview-table-tool-float';
+    insertBtn.innerHTML = INSERT_ICON;
+    insertBtn.style.display = 'none';
+    insertBtn.addEventListener('mousedown', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+    });
+    insertBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        openInsertMenu();
+    });
+    document.body.appendChild(insertBtn);
+
     window.addEventListener('resize', refresh);
     window.addEventListener('scroll', refresh, true);
 
@@ -98,6 +124,7 @@ export function createPreviewTableTools(options) {
         state = null;
         alignBtn.style.display = 'none';
         numBtn.style.display = 'none';
+        insertBtn.style.display = 'none';
         closeMenu();
     }
 
@@ -197,15 +224,22 @@ export function createPreviewTableTools(options) {
         const center = (cellRect.top + cellRect.bottom) / 2;
         const alignTop = state.numberCell ? center + 1 : center - BUTTON_SIZE / 2;
         const numTop = center - BUTTON_SIZE / 2 - 25;
+        const insertTop = alignTop + BUTTON_SIZE + 1;
 
         alignBtn.title = T('table_align_button', '表格对齐');
         alignBtn.setAttribute('aria-label', T('table_align_button', '表格对齐'));
         numBtn.title = T('table_number_button', '表格序号编号');
         numBtn.setAttribute('aria-label', T('table_number_button', '表格序号编号'));
+        insertBtn.title = T('table_insert_button', '插入行/列');
+        insertBtn.setAttribute('aria-label', T('table_insert_button', '插入行/列'));
 
         alignBtn.style.display = 'flex';
         alignBtn.style.left = left + 'px';
         alignBtn.style.top = Math.max(2, alignTop) + 'px';
+
+        insertBtn.style.display = 'flex';
+        insertBtn.style.left = left + 'px';
+        insertBtn.style.top = Math.max(2, insertTop) + 'px';
 
         if (state.numberCell) {
             numBtn.style.display = 'flex';
@@ -216,11 +250,17 @@ export function createPreviewTableTools(options) {
         }
     }
 
-    function menuButton(text, active, onClick) {
+    function menuButton(text, active, onClick, disabled) {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'list-auto-menu-item' + (active ? ' is-active' : '');
+        btn.className = 'list-auto-menu-item' +
+            (active ? ' is-active' : '') +
+            (disabled ? ' disabled' : '');
         btn.textContent = text;
+        if (disabled) {
+            btn.disabled = true;
+            return btn;
+        }
         btn.addEventListener('click', function (e) {
             e.preventDefault();
             e.stopPropagation();
@@ -311,6 +351,36 @@ export function createPreviewTableTools(options) {
         placeMenu(numBtn);
     }
 
+    function openInsertMenu() {
+        if (!state) return;
+        closeMenu();
+        const menu = document.createElement('div');
+        menu.className = 'list-auto-menu';
+        menu.setAttribute('role', 'menu');
+        const title = document.createElement('div');
+        title.className = 'list-auto-menu-title';
+        title.textContent = T('table_insert_title', '插入行/列');
+        menu.appendChild(title);
+        const rowDisabled = !!state.isHeader;
+        menu.appendChild(menuButton(
+            T('table_insert_row_before', '在上一行前插入'),
+            false, function () { insertRow('before'); }, rowDisabled));
+        menu.appendChild(menuButton(
+            T('table_insert_row_after', '在下一行后插入'),
+            false, function () { insertRow('after'); }, rowDisabled));
+        menu.appendChild(menuButton(
+            T('table_insert_col_before', '在左侧插入列'),
+            false, function () { insertColumn('before'); }));
+        menu.appendChild(menuButton(
+            T('table_insert_col_after', '在右侧插入列'),
+            false, function () { insertColumn('after'); }));
+        document.body.appendChild(menu);
+        menuEl = menu;
+        bindMenuClose();
+        placeMenu(insertBtn);
+    }
+
+
     function applyTableChanges(info, changes) {
         if (!changes.length) return;
         const sorted = changes.slice().sort((a, b) => b.from - a.from);
@@ -321,6 +391,71 @@ export function createPreviewTableTools(options) {
         const md = String(getContent() || '');
         const newMd = md.slice(0, info.start) + tableSrc + md.slice(info.end);
         if (newMd !== md) applyContent(newMd);
+    }
+
+    function emptyRowLine(lineText, count) {
+        const hasLead = /^\s*\|/.test(lineText);
+        const hasTrail = /\|\s*$/.test(lineText);
+        const cells = Array(count).fill(' ');
+        return (hasLead ? '|' : '') + cells.join('|') +
+            (hasTrail ? '|' : '');
+    }
+
+    function insertRow(side) {
+        if (!state) return;
+        const index = state.tableEl.getAttribute('data-md-table-index');
+        const row = state.row;
+        const isHeader = state.isHeader;
+        if (isHeader || row <= 0) return;
+        const tableEl = commitAndFindTable(index);
+        if (!tableEl) return;
+        const info = readTable(tableEl);
+        if (!info) return;
+        const lineNo = row + 2;
+        if (lineNo > info.table.end) return;
+        const line = info.doc.line(lineNo);
+        const delim = rowCells(info.doc, info.table.delim);
+        const count = delim ? delim.length : (rowCells(info.doc, lineNo) || []).length;
+        if (!count) return;
+        const rowText = emptyRowLine(line.text, count);
+        let change;
+        if (side === 'before') {
+            change = { from: line.from, to: line.from, insert: rowText + '\n' };
+        } else {
+            change = { from: line.to, to: line.to, insert: '\n' + rowText };
+        }
+        applyTableChanges(info, [change]);
+    }
+
+    function insertColumn(side) {
+        if (!state) return;
+        const index = state.tableEl.getAttribute('data-md-table-index');
+        const col = state.col;
+        const tableEl = commitAndFindTable(index);
+        if (!tableEl) return;
+        const info = readTable(tableEl);
+        if (!info) return;
+        const delimCells = rowCells(info.doc, info.table.delim);
+        if (!delimCells || col >= delimCells.length) return;
+
+        const changes = [];
+        for (let ln = info.table.start; ln <= info.table.end; ln++) {
+            const cells = rowCells(info.doc, ln);
+            if (!cells || !cells.length) continue;
+            const line = info.doc.line(ln);
+            const hasLead = /^\s*\|/.test(line.text);
+            const hasTrail = /\|\s*$/.test(line.text);
+            const arr = cells.map(function (c) { return c.text; });
+            const empty = (ln === info.table.delim) ? ' --- ' : ' ';
+            const insertAt = (side === 'before') ? col : col + 1;
+            arr.splice(insertAt, 0, empty);
+            const next = (hasLead ? '|' : '') + arr.join('|') +
+                (hasTrail ? '|' : '');
+            if (next !== line.text) {
+                changes.push({ from: line.from, to: line.to, insert: next });
+            }
+        }
+        applyTableChanges(info, changes);
     }
 
     function commitAndFindTable(index) {
@@ -361,6 +496,7 @@ export function createPreviewTableTools(options) {
             sourceGroup.rows[0] && sourceGroup.rows[0].label &&
             sourceGroup.rows[0].label.kind === 'arabic'
             ? sourceGroup.rows[0].label.width : 0;
+        if (sourceGroup) manualGroups.delete(groupKey(index, sourceGroup));
         const tableEl = commitAndFindTable(index);
         if (!tableEl) return;
         const info = readTable(tableEl);
@@ -407,9 +543,94 @@ export function createPreviewTableTools(options) {
         applyTableChanges(info, changes);
     }
 
+    function autoAfterEdit(cell, oldText, newText) {
+        if (!cell || oldText === newText) return false;
+        const tableEl = cell.closest('table');
+        if (!tableEl || cell.getAttribute('contenteditable') !== 'true') {
+            return false;
+        }
+        const tableIndex = tableEl.getAttribute('data-md-table-index');
+        const start = parseInt(tableEl.getAttribute('data-md-table-start'), 10);
+        const row = parseInt(cell.getAttribute('data-md-row'), 10);
+        const col = parseInt(cell.getAttribute('data-md-col'), 10);
+        if (!Number.isFinite(start) || !Number.isFinite(row) ||
+            !Number.isFinite(col) || row <= 0) {
+            return false;
+        }
+
+        const oldLabel = parseNumberLabel(oldText);
+        const newLabel = parseNumberLabel(newText);
+        if (!oldLabel || !newLabel || oldLabel.kind !== newLabel.kind) {
+            return false;
+        }
+
+        const md = String(getContent() || '');
+        if (start < 0 || start >= md.length) return false;
+        const rest = makeSourceDoc(md.slice(start));
+        const table = findTableAt(rest, 1);
+        if (!table) return false;
+        const src = md.slice(start, start + rest.line(table.end).to);
+        const doc = makeSourceDoc(src);
+        const tableInfo = findTableAt(doc, 1);
+        if (!tableInfo) return false;
+        const numberCol = detectNumberColumn(doc, tableInfo);
+        if (numberCol !== col) return false;
+        const lineNo = row + 2;
+        if (lineNo > tableInfo.end) return false;
+        const groups = getNumberGroups(doc, tableInfo, col);
+        const group = groupAtLine(groups, lineNo);
+        if (!group) return false;
+        const key = groupKey(tableIndex, group);
+        if (manualGroups.has(key)) return false;
+
+        const idx = group.rows.findIndex(r => r.lineNo === lineNo);
+        if (idx < 0) return false;
+        const baseWidth = (lineNo === group.startLine)
+            ? oldLabel.width : group.rows[0].label.width;
+        const widthOverride = isLeadingZeroDeletion(
+            oldLabel.core, newLabel.core)
+            ? newLabel.width
+            : Math.max(baseWidth || 0, newLabel.width || 0);
+
+        const changes = [];
+        const targets = [];
+        for (let i = idx; i < group.rows.length; i++) {
+            const r = group.rows[i];
+            const cellInfo = r.cells[col];
+            if (!cellInfo) continue;
+            const text = formatNumberLabel(
+                r.label, newLabel.value + (i - idx), widthOverride);
+            if (text === cellInfo.text) continue;
+            changes.push({
+                from: cellInfo.from, to: cellInfo.to, insert: text,
+            });
+            if (i === idx) continue;
+            targets.push({
+                lineNo: r.lineNo,
+                col: col,
+                oldText: cellInfo.text,
+                newText: text,
+            });
+        }
+        if (!changes.length) return false;
+
+        const info = {
+            tableEl: tableEl,
+            start: start,
+            end: start + rest.line(table.end).to,
+            src: src,
+            doc: doc,
+            table: tableInfo,
+        };
+        lastAuto = { index: tableIndex, targets: targets };
+        applyTableChanges(info, changes);
+        return true;
+    }
+
     function applyNumberManual() {
         if (!state) return;
         const index = state.tableEl.getAttribute('data-md-table-index');
+        if (state.group) manualGroups.add(groupKey(index, state.group));
         const snapshot = (lastAuto && lastAuto.index === index) ? lastAuto : null;
         const tableEl = commitAndFindTable(index);
         if (!tableEl || !snapshot) {
@@ -437,5 +658,6 @@ export function createPreviewTableTools(options) {
         show: show,
         hide: hide,
         refresh: refresh,
+        autoAfterEdit: autoAfterEdit,
     };
 }

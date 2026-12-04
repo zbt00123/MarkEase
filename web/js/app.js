@@ -795,6 +795,14 @@ function initEditor() {
         exitCell: function (cell) { exitEditable(cell); },
         getPreviewEl: function () { return previewEl; },
     });
+
+    if (window.PreviewImageResize) {
+        window.PreviewImageResize.init({
+            previewEl: previewEl,
+            getContent: function () { return getContent(); },
+            applyContent: function (md) { applyPreviewTableContent(md); },
+        });
+    }
 }
 
 // ============================================================
@@ -1697,6 +1705,7 @@ function updatePreview() {
     }
 
     if (previewTableTools) previewTableTools.hide();
+    if (window.PreviewImageResize) window.PreviewImageResize.hide();
 
     // ★ 预览重渲染后不再自动重跑查找（同样会拽光标）；高亮由用户手动刷新
 }
@@ -1735,8 +1744,25 @@ function rebuildToc() {
     const lines = content.split('\n');
 
     const headings = [];
+    let fence = null;
     for (let i = 0; i < lines.length; i++) {
-        const m = lines[i].match(/^(#{1,6})\s+(.*?)\s*#*\s*$/);
+        const line = lines[i];
+        const fenceMatch = /^[ \t]{0,3}(`{3,}|~{3,})/.exec(line);
+        if (fence) {
+            if (fenceMatch && fenceMatch[1][0] === fence.char &&
+                fenceMatch[1].length >= fence.len) {
+                fence = null;
+            }
+            continue;
+        }
+        if (fenceMatch) {
+            fence = {
+                char: fenceMatch[1][0],
+                len: fenceMatch[1].length,
+            };
+            continue;
+        }
+        const m = line.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/);
         if (m) {
             headings.push({
                 level: m[1].length,
@@ -5599,7 +5625,12 @@ function exitEditable(el) {
         el.getAttribute('data-md-table-index') != null;
 
     if (isTableCell) {
+        const oldText = el.getAttribute('data-md-old-text') || '';
+        const newText = cellToMarkdown(el);
         applyTableCellEdit(el);
+        if (previewTableTools && oldText !== newText) {
+            previewTableTools.autoAfterEdit(el, oldText, newText);
+        }
     } else {
         el.querySelectorAll('[data-md-tmp-cedisabled="1"]').forEach(list => {
             list.removeAttribute('data-md-tmp-cedisabled');

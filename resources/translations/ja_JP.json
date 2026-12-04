@@ -457,5 +457,14 @@
   "table_number_button": "表の番号付け",
   "recent_files": "最近開いたファイル",
   "recent_empty": "（なし）",
-  "recent_clear": "履歴を消去"
+  "recent_clear": "履歴を消去",
+  "table_insert_button": "行/列を挿入",
+  "table_insert_title": "行/列を挿入",
+  "table_insert_row_before": "前の行の前に挿入",
+  "table_insert_row_after": "次の行の後に挿入",
+  "table_insert_col_before": "左に列を挿入",
+  "table_insert_col_after": "右に列を挿入",
+  "image_resize_width": "幅を変更",
+  "image_resize_height": "高さを変更",
+  "image_resize_proportional": "縦横比を保って変更"
 }

@@ -18,6 +18,10 @@ const ALIGN_ICON =
     '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" ' +
     'stroke="currentColor" stroke-width="1.5" stroke-linecap="round" ' +
     'aria-hidden="true"><path d="M2 3h12M2 8h8M2 13h12"/></svg>';
+const INSERT_ICON =
+    '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" ' +
+    'stroke="currentColor" stroke-width="1.5" stroke-linecap="round" ' +
+    'aria-hidden="true"><path d="M8 2v12M2 8h12"/></svg>';
 
 function T(key, fallback) {
     try {
@@ -41,11 +45,16 @@ function closeMenu() {
     }
 }
 
-function menuButton(text, active, onClick) {
+function menuButton(text, active, onClick, disabled) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'list-auto-menu-item' + (active ? ' is-active' : '');
+    btn.className = 'list-auto-menu-item' +
+        (active ? ' is-active' : '') + (disabled ? ' disabled' : '');
     btn.textContent = text;
+    if (disabled) {
+        btn.disabled = true;
+        return btn;
+    }
     btn.addEventListener('click', function (e) {
         e.preventDefault();
         e.stopPropagation();
@@ -123,6 +132,103 @@ function applyAlignment(view, table, col, align) {
     view.focus();
 }
 
+function emptyRowLine(lineText, count) {
+    const hasLead = /^\s*\|/.test(lineText);
+    const hasTrail = /\|\s*$/.test(lineText);
+    const cells = Array(count).fill(' ');
+    return (hasLead ? '|' : '') + cells.join('|') +
+        (hasTrail ? '|' : '');
+}
+
+function insertRowAt(view, side) {
+    const info = tableAtCursor(view);
+    if (!info || info.lineNo === info.table.header) return;
+    const doc = view.state.doc;
+    const line = doc.line(info.lineNo);
+    const delim = rowCells(doc, info.table.delim);
+    const count = delim ? delim.length : 0;
+    if (!count) return;
+    const row = emptyRowLine(line.text, count);
+    const change = side === 'before'
+        ? { from: line.from, to: line.from, insert: row + '\n' }
+        : { from: line.to, to: line.to, insert: '\n' + row };
+    view.dispatch({ changes: change });
+    view.focus();
+}
+
+function insertColumnAt(view, side) {
+    const info = tableAtCursor(view);
+    if (!info) return;
+    const doc = view.state.doc;
+    const delim = rowCells(doc, info.table.delim);
+    if (!delim || info.col >= delim.length) return;
+    const changes = [];
+    for (let ln = info.table.start; ln <= info.table.end; ln++) {
+        const cells = rowCells(doc, ln);
+        if (!cells || !cells.length) continue;
+        const line = doc.line(ln);
+        const hasLead = /^\s*\|/.test(line.text);
+        const hasTrail = /\|\s*$/.test(line.text);
+        const arr = cells.map(function (c) { return c.text; });
+        const empty = (ln === info.table.delim) ? ' --- ' : ' ';
+        const at = (side === 'before') ? info.col : info.col + 1;
+        arr.splice(at, 0, empty);
+        const next = (hasLead ? '|' : '') + arr.join('|') +
+            (hasTrail ? '|' : '');
+        if (next !== line.text) {
+            changes.push({ from: line.from, to: line.to, insert: next });
+        }
+    }
+    if (changes.length) view.dispatch({ changes: changes });
+    view.focus();
+}
+
+function openInsertMenu(view, info, anchorEl) {
+    closeMenu();
+    const menu = document.createElement('div');
+    menu.className = 'list-auto-menu';
+    menu.setAttribute('role', 'menu');
+    const title = document.createElement('div');
+    title.className = 'list-auto-menu-title';
+    title.textContent = T('table_insert_title', '插入行/列');
+    menu.appendChild(title);
+    const rowDisabled = info.lineNo === info.table.header;
+    menu.appendChild(menuButton(T('table_insert_row_before', '在上一行前插入'),
+        false, function () { insertRowAt(view, 'before'); }, rowDisabled));
+    menu.appendChild(menuButton(T('table_insert_row_after', '在下一行后插入'),
+        false, function () { insertRowAt(view, 'after'); }, rowDisabled));
+    menu.appendChild(menuButton(T('table_insert_col_before', '在左侧插入列'),
+        false, function () { insertColumnAt(view, 'before'); }));
+    menu.appendChild(menuButton(T('table_insert_col_after', '在右侧插入列'),
+        false, function () { insertColumnAt(view, 'after'); }));
+    document.body.appendChild(menu);
+    menuEl = menu;
+
+    const rect = anchorEl.getBoundingClientRect();
+    const mw = menu.offsetWidth;
+    const mh = menu.offsetHeight;
+    let left = rect.right + 8;
+    let top = rect.top - 4;
+    if (left + mw > window.innerWidth - 8) left = rect.left - mw - 8;
+    if (top + mh > window.innerHeight - 8) top = window.innerHeight - mh - 8;
+    if (top < 8) top = 8;
+    menu.style.left = Math.max(8, left) + 'px';
+    menu.style.top = top + 'px';
+
+    const onDocDown = function (e) {
+        if (menu && !menu.contains(e.target)) closeMenu();
+    };
+    const onKey = function (e) {
+        if (e.key === 'Escape') closeMenu();
+    };
+    document.addEventListener('mousedown', onDocDown, true);
+    document.addEventListener('keydown', onKey, true);
+    menuCleanup = function () {
+        document.removeEventListener('mousedown', onDocDown, true);
+        document.removeEventListener('keydown', onKey, true);
+    };
+}
+
 // ---------------- 浮层按钮 ----------------
 class TableAlignPlugin {
     constructor(view) {
@@ -145,6 +251,26 @@ class TableAlignPlugin {
             this.openMenu();
         });
         document.body.appendChild(this.button);
+
+        this.insertButton = document.createElement('button');
+        this.insertButton.type = 'button';
+        this.insertButton.className =
+            'cm-list-auto-float cm-table-insert-float';
+        this.insertButton.innerHTML = INSERT_ICON;
+        this.insertButton.title = T('table_insert_button', '插入行/列');
+        this.insertButton.setAttribute(
+            'aria-label', T('table_insert_button', '插入行/列'));
+        this.insertButton.style.display = 'none';
+        this.insertButton.addEventListener('mousedown', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        });
+        this.insertButton.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.openInsertMenu();
+        });
+        document.body.appendChild(this.insertButton);
 
         this.onScroll = () => {
             if (menuEl) closeMenu();
@@ -176,12 +302,16 @@ class TableAlignPlugin {
 
     hide() {
         this.button.style.display = 'none';
+        this.insertButton.style.display = 'none';
         if (menuEl) closeMenu();
     }
 
     updatePosition() {
         this.button.title = T('table_align_button', '表格对齐');
         this.button.setAttribute('aria-label', T('table_align_button', '表格对齐'));
+        this.insertButton.title = T('table_insert_button', '插入行/列');
+        this.insertButton.setAttribute(
+            'aria-label', T('table_insert_button', '插入行/列'));
 
         const info = tableAtCursor(this.view);
         if (!info) {
@@ -224,6 +354,16 @@ class TableAlignPlugin {
         this.button.style.display = 'flex';
         this.button.style.left = left + 'px';
         this.button.style.top = Math.max(2, top) + 'px';
+
+        this.insertButton.style.display = 'flex';
+        this.insertButton.style.left = left + 'px';
+        this.insertButton.style.top = Math.max(2, top + BUTTON_SIZE + 1) + 'px';
+    }
+
+    openInsertMenu() {
+        const info = tableAtCursor(this.view);
+        if (!info) return;
+        openInsertMenu(this.view, info, this.insertButton);
     }
 
     openMenu() {
@@ -245,6 +385,9 @@ class TableAlignPlugin {
         }
         if (menuEl) closeMenu();
         if (this.button.parentNode) this.button.parentNode.removeChild(this.button);
+        if (this.insertButton.parentNode) {
+            this.insertButton.parentNode.removeChild(this.insertButton);
+        }
     }
 }
 

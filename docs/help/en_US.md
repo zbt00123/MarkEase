@@ -501,6 +501,14 @@ Click the table button in the toolbar and pick rows and columns in the grid to i
 
 ![Table numbering menu](assets/en_US/09-table-number.png)
 
+#### Inserting Table Rows/Columns
+
+- After double-clicking a table cell, click the `＋` button below the alignment button.
+- The menu can insert an empty row before/after the current row, or an empty column to the left/right.
+- Rows cannot be inserted in the header row (the row options are disabled), but columns can.
+
+![Table insert menu](assets/en_US/13-table-insert.png)
+
 ### 5.4 Editing in the Preview
 
 Double-click a paragraph, list item, table cell or footnote in the preview to start editing:
@@ -516,6 +524,15 @@ Double-click a paragraph, list item, table cell or footnote in the preview to st
 - Edits in the preview are synced back to the Markdown source and added to undo history.
 
 ![Preview table tools](assets/en_US/11-preview-table-tools.png)
+
+#### Image Resizing
+
+- Click an image in the preview to show handles on the right, bottom, and bottom-right.
+- Drag the right handle to change width (height unchanged), the bottom handle to change height (width unchanged), or the bottom-right handle to resize proportionally.
+- Releasing writes the size back to Markdown (the image becomes an HTML `<img>` with `width` / `height`).
+- Left and top handles are not shown.
+
+![Image resize handles](assets/en_US/14-image-resize.png)
 
 ### 5.5 Task Lists
 

@@ -457,5 +457,14 @@
   "table_number_button": "表格序號編號",
   "recent_files": "最近開啟",
   "recent_empty": "（空）",
-  "recent_clear": "清除記錄"
+  "recent_clear": "清除記錄",
+  "table_insert_button": "插入行/欄",
+  "table_insert_title": "插入行/欄",
+  "table_insert_row_before": "在上一列前插入",
+  "table_insert_row_after": "在下一列後插入",
+  "table_insert_col_before": "在左側插入欄",
+  "table_insert_col_after": "在右側插入欄",
+  "image_resize_width": "拖曳調整寬度",
+  "image_resize_height": "拖曳調整高度",
+  "image_resize_proportional": "拖曳等比例縮放"
 }
