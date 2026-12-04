@@ -6,6 +6,7 @@
     'use strict';
 
     let previewEl = null;
+    let scrollEl = null;
     let getContent = null;
     let applyContent = null;
     let currentImg = null;
@@ -14,6 +15,14 @@
     let guides = {};
     let drag = null;
     let outsideBound = false;
+    let editorView = null;
+    let toolbar = null;
+    let toolbarToken = null;
+    let toolbarImg = null;
+    let toolbarMode = '';
+    let toolbarIndex = -1;
+    let toolbarAspect = 1;
+    let linkActive = true;
 
     function T(key, fallback) {
         try {
@@ -96,15 +105,23 @@
                     src: (m[2].charAt(0) === '<'
                         ? m[2].slice(1, -1) : m[2]),
                     title: m[3] || '',
+                    width: 0,
+                    height: 0,
                 });
             }
             const htmlRe = /<img\b[^>]*>/gi;
             while ((m = htmlRe.exec(line)) !== null) {
+                const tag = original.slice(m.index, m.index + m[0].length);
                 found.push({
                     start: offset + m.index,
                     end: offset + m.index + m[0].length,
                     kind: 'html',
-                    text: original.slice(m.index, m.index + m[0].length),
+                    text: tag,
+                    src: attrValue(tag, 'src'),
+                    alt: attrValue(tag, 'alt'),
+                    title: attrValue(tag, 'title'),
+                    width: parseInt(attrValue(tag, 'width'), 10) || 0,
+                    height: parseInt(attrValue(tag, 'height'), 10) || 0,
                 });
             }
             found.sort(function (a, b) { return a.start - b.start; });
@@ -114,19 +131,21 @@
         return tokens;
     }
 
-    function tokenToHtml(token, width, height) {
+    function tokenToHtml(token, width, height, omitHeight) {
         if (token.kind === 'html') {
             let tag = token.text;
             tag = tag.replace(/\s+width\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
             tag = tag.replace(/\s+height\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
             const selfClose = /\/\s*>$/.test(tag);
             tag = tag.replace(/\s*\/?>$/, '');
-            return tag + ' width="' + width + '" height="' + height + '"' +
+            return tag + ' width="' + width + '"' +
+                (omitHeight ? '' : ' height="' + height + '"') +
                 (selfClose ? ' />' : '>');
         }
         let out = '<img src="' + escAttr(token.src) +
             '" alt="' + escAttr(token.alt) +
-            '" width="' + width + '" height="' + height + '"';
+            '" width="' + width + '"';
+        if (!omitHeight) out += ' height="' + height + '"';
         if (token.title) out += ' title="' + escAttr(token.title) + '"';
         return out + '>';
     }
@@ -259,9 +278,16 @@
             document.addEventListener('mousedown', onOutside, true);
             document.addEventListener('keydown', onKey, true);
             window.addEventListener('resize', updateOverlay);
-            if (previewEl) {
-                previewEl.addEventListener('scroll', updateOverlay, true);
+            if (scrollEl) {
+                scrollEl.addEventListener('scroll', function () {
+                    updateOverlay();
+                    positionToolbar();
+                }, true);
             }
+            window.addEventListener('scroll', function () {
+                updateOverlay();
+                positionToolbar();
+            }, true);
         }
     }
 
@@ -273,10 +299,12 @@
             handles[k].style.display = 'none';
         });
         hideGuides();
+        hideToolbar();
     }
 
     function onOutside(e) {
         if (!currentImg) return;
+        if (toolbar && toolbar.contains(e.target)) return;
         if (selection && selection.contains(e.target)) return;
         if (handles && Object.keys(handles).some(function (k) {
             return handles[k].contains(e.target);
@@ -302,6 +330,11 @@
             top: rect.top,
             width: rect.width,
             height: rect.height,
+            naturalAspect: (currentImg.naturalWidth && currentImg.naturalHeight)
+                ? (currentImg.naturalWidth / currentImg.naturalHeight)
+                : (rect.width / rect.height || 1),
+            maxWidth: Math.max(24,
+                previewEl.getBoundingClientRect().right - rect.left - 4),
             moved: false,
             img: currentImg,
         };
@@ -319,11 +352,7 @@
         const maxSize = 10000;
         const edges = collectEdges();
         const pr = previewEl.getBoundingClientRect();
-        const parentRect = drag.img.parentElement
-            ? drag.img.parentElement.getBoundingClientRect()
-            : pr;
-        const maxWidth = Math.max(
-            minSize, parentRect.right - drag.left - 2);
+        const maxWidth = drag.maxWidth;
         let w = drag.width;
         let h = drag.height;
         let guideX = null;
@@ -389,10 +418,32 @@
 
         w = Math.max(minSize, Math.min(maxSize, w));
         h = Math.max(minSize, Math.min(maxSize, h));
-        drag.currentW = Math.round(w);
-        drag.currentH = Math.round(h);
-        drag.img.style.width = drag.currentW + 'px';
-        drag.img.style.height = drag.currentH + 'px';
+        if (drag.mode === 'corner') {
+            // 表格自动布局可能在拖动中改变列宽。先按目标宽度排版，
+            // 再用实际渲染宽度反算高度，避免宽度被单元格挤压后高度
+            // 仍使用目标值而导致比例失真。
+            const ratio = drag.naturalAspect || 1;
+            drag.img.style.width = Math.round(w) + 'px';
+            drag.img.style.height = 'auto';
+            let actual = drag.img.getBoundingClientRect();
+            let corrected = Math.max(1, Math.round(actual.width / ratio));
+            drag.img.style.height = corrected + 'px';
+            actual = drag.img.getBoundingClientRect();
+            if (actual.width > 0 && actual.height > 0 &&
+                Math.abs(actual.width / actual.height - ratio) > 0.02) {
+                drag.img.style.height = Math.max(
+                    1, Math.round(actual.width / ratio)) + 'px';
+            }
+        } else {
+            drag.img.style.width = Math.round(w) + 'px';
+            drag.img.style.height = Math.round(h) + 'px';
+        }
+        const actual = drag.img.getBoundingClientRect();
+        drag.currentW = Math.round(actual.width);
+        drag.currentH = Math.round(actual.height);
+        guideX = actual.right;
+        guideY = actual.bottom;
+        showGuides(drag.mode, guideX, guideY);
         updateOverlay();
     }
 
@@ -404,6 +455,7 @@
         const img = drag.img;
         const w = drag.currentW;
         const h = drag.currentH;
+        const mode = drag.mode;
         drag = null;
         if (!changed) {
             hide();
@@ -421,8 +473,8 @@
             return;
         }
         const md = String(getContent() || '');
-        const newMd = md.slice(0, token.start) + tokenToHtml(token, w, h) +
-            md.slice(token.end);
+        const newMd = md.slice(0, token.start) + tokenToHtml(
+            token, w, h, mode === 'corner') + md.slice(token.end);
         if (newMd !== md) {
             img.style.width = '';
             img.style.height = '';
@@ -431,11 +483,385 @@
         hide();
     }
 
+    function tokenToMarkdown(token, title) {
+        const alt = String(token.alt || '').replace(/\]/g, '\\]');
+        const src = String(token.src || '');
+        const t = title ? ' "' + String(title).replace(/"/g, '\\"') + '"' : '';
+        return '![' + alt + '](' + src + t + ')';
+    }
+
+    function stripHtmlSize(token) {
+        let tag = token.text || '';
+        tag = tag.replace(/\s+width\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+        tag = tag.replace(/\s+height\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+        return tag;
+    }
+
+    function updateHtmlTitle(token, title) {
+        let tag = token.text || '';
+        tag = tag.replace(/\s+title\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+        const selfClose = /\/\s*>$/.test(tag);
+        tag = tag.replace(/\s*\/?>$/, '');
+        if (title) tag += ' title="' + escAttr(title) + '"';
+        return tag + (selfClose ? ' />' : '>');
+    }
+
+    function imageByIndex(index) {
+        if (!previewEl) return null;
+        return previewEl.querySelector(
+            'img[data-md-image-index="' + String(index) + '"]');
+    }
+
+    function tokenAtCursor() {
+        if (!editorView) return null;
+        const pos = editorView.state.selection.main.head;
+        const tokens = scanImages(getContent());
+        for (let i = 0; i < tokens.length; i++) {
+            const t = tokens[i];
+            if (pos >= t.start && pos <= t.end) {
+                return { index: i, token: t };
+            }
+        }
+        return null;
+    }
+
+    function maxImageWidth() {
+        if (!previewEl) return 10000;
+        let width = previewEl.clientWidth || 0;
+        if (width < 24) {
+            const container = document.getElementById('preview-container');
+            width = (container && container.clientWidth) ||
+                Math.min(980, Math.max(320, window.innerWidth - 120));
+        }
+        return Math.max(24, Math.floor(width));
+    }
+
+    function buildToolbar() {
+        if (toolbar) return;
+        toolbar = document.createElement('div');
+        toolbar.className = 'image-toolbar';
+        toolbar.style.display = 'none';
+        toolbar.innerHTML = `
+            <span class="it-label it-label-width"></span>
+            <input class="it-width" type="number" min="1" step="1">
+            <button class="it-link" type="button" aria-pressed="true">
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none"
+                     stroke="currentColor" stroke-width="1.5"
+                     stroke-linecap="round" aria-hidden="true">
+                    <path d="M6 10a3 3 0 0 1 0-4l2-2a3 3 0 0 1 4 4l-1 1"/>
+                    <path d="M10 6a3 3 0 0 1 0 4l-2 2a3 3 0 0 1-4-4l1-1"/>
+                </svg>
+            </button>
+            <span class="it-label it-label-height"></span>
+            <input class="it-height" type="number" min="1" step="1">
+            <button class="it-reset" type="button">↺</button>
+            <input class="it-title" type="text">
+            <button class="it-replace" type="button"></button>
+        `;
+        document.body.appendChild(toolbar);
+        toolbar.querySelector('.it-label-width').textContent =
+            T('image_toolbar_width', '宽');
+        toolbar.querySelector('.it-label-height').textContent =
+            T('image_toolbar_height', '高');
+        const width = toolbar.querySelector('.it-width');
+        const height = toolbar.querySelector('.it-height');
+        const title = toolbar.querySelector('.it-title');
+        const link = toolbar.querySelector('.it-link');
+        const reset = toolbar.querySelector('.it-reset');
+        const replace = toolbar.querySelector('.it-replace');
+        width.placeholder = T('image_toolbar_width', '宽');
+        height.placeholder = T('image_toolbar_height', '高');
+        title.placeholder = T('image_toolbar_title_ph', '图片标题（可选）');
+        link.title = T('image_toolbar_lock', '锁定宽高比');
+        link.setAttribute('aria-label', T('image_toolbar_lock', '锁定宽高比'));
+        reset.title = T('image_toolbar_reset', '重置图片大小');
+        reset.setAttribute('aria-label', T('image_toolbar_reset', '重置图片大小'));
+        replace.title = T('image_toolbar_replace', '插入图片');
+        replace.setAttribute('aria-label', T('image_toolbar_replace', '插入图片'));
+        replace.textContent = T('image_toolbar_replace', '插入图片');
+        toolbar.addEventListener('mousedown', function (e) {
+            e.stopPropagation();
+        });
+        width.addEventListener('input', function () {
+            let w = parseInt(width.value, 10);
+            if (!Number.isFinite(w) || w < 1) return;
+            const max = maxImageWidth();
+            if (w > max) {
+                w = max;
+                width.value = String(w);
+            }
+            if (linkActive) {
+                height.value = String(Math.max(1, Math.round(w / toolbarAspect)));
+            }
+        });
+        height.addEventListener('input', function () {
+            let h = parseInt(height.value, 10);
+            if (!Number.isFinite(h) || h < 1) return;
+            if (linkActive) {
+                let w = Math.round(h * toolbarAspect);
+                const max = maxImageWidth();
+                if (w > max) {
+                    w = max;
+                    h = Math.max(1, Math.round(w / toolbarAspect));
+                    height.value = String(h);
+                }
+                width.value = String(w);
+            }
+        });
+        width.addEventListener('change', applyToolbarDimensions);
+        height.addEventListener('change', applyToolbarDimensions);
+        title.addEventListener('change', applyToolbarTitle);
+        link.addEventListener('click', function (e) {
+            e.preventDefault();
+            linkActive = !linkActive;
+            link.classList.toggle('is-active', linkActive);
+            link.setAttribute('aria-pressed', linkActive ? 'true' : 'false');
+            link.title = linkActive
+                ? T('image_toolbar_lock', '锁定宽高比')
+                : T('image_toolbar_unlock', '解除宽高比');
+        });
+        reset.addEventListener('click', function (e) {
+            e.preventDefault();
+            applyToolbarReset();
+        });
+        replace.addEventListener('click', function (e) {
+            e.preventDefault();
+            replaceToolbarImage();
+        });
+    }
+
+    function updateToolbarLabels() {
+        if (!toolbar) return;
+        toolbar.querySelector('.it-label-width').textContent =
+            T('image_toolbar_width', '宽');
+        toolbar.querySelector('.it-label-height').textContent =
+            T('image_toolbar_height', '高');
+        toolbar.querySelector('.it-width').placeholder =
+            T('image_toolbar_width', '宽');
+        toolbar.querySelector('.it-height').placeholder =
+            T('image_toolbar_height', '高');
+        toolbar.querySelector('.it-title').placeholder =
+            T('image_toolbar_title_ph', '图片标题（可选）');
+        const link = toolbar.querySelector('.it-link');
+        link.title = linkActive
+            ? T('image_toolbar_lock', '锁定宽高比')
+            : T('image_toolbar_unlock', '解除宽高比');
+        link.setAttribute('aria-label', link.title);
+        const reset = toolbar.querySelector('.it-reset');
+        reset.title = T('image_toolbar_reset', '重置图片大小');
+        reset.setAttribute('aria-label', reset.title);
+        const replace = toolbar.querySelector('.it-replace');
+        replace.title = T('image_toolbar_replace', '插入图片');
+        replace.setAttribute('aria-label', replace.title);
+        replace.textContent = T('image_toolbar_replace', '插入图片');
+    }
+
+    function setToolbarValues(token, img) {
+        const width = toolbar.querySelector('.it-width');
+        const height = toolbar.querySelector('.it-height');
+        const title = toolbar.querySelector('.it-title');
+        const rect = img ? img.getBoundingClientRect() : null;
+        let w = token.width > 0 ? token.width
+            : (rect ? Math.round(rect.width) : 0);
+        let h = token.height > 0 ? token.height
+            : (rect ? Math.round(rect.height) : 0);
+        if (!w || !h) {
+            const nw = (img && img.naturalWidth) || w || 1;
+            const nh = (img && img.naturalHeight) || h || 1;
+            const max = maxImageWidth();
+            w = Math.min(nw, max);
+            h = Math.max(1, Math.round(w * nh / nw));
+        }
+        const maxWidth = maxImageWidth();
+        if (w > maxWidth) {
+            h = Math.max(1, Math.round(h * maxWidth / w));
+            w = maxWidth;
+        }
+        width.value = String(Math.max(1, Math.round(w)));
+        height.value = String(Math.max(1, Math.round(h)));
+        title.value = token.title || '';
+        toolbarAspect = (w > 0 && h > 0) ? (w / h) : 1;
+        toolbar.querySelector('.it-link').classList.toggle(
+            'is-active', linkActive);
+        toolbar.querySelector('.it-link').setAttribute(
+            'aria-pressed', linkActive ? 'true' : 'false');
+    }
+
+    function showToolbar(mode, index, token, img) {
+        buildToolbar();
+        if (toolbarMode !== mode || toolbarIndex !== index) {
+            linkActive = true;
+        }
+        toolbarMode = mode;
+        toolbarIndex = index;
+        toolbarToken = token;
+        toolbarImg = img;
+        updateToolbarLabels();
+        setToolbarValues(token, img);
+        toolbar.style.display = 'flex';
+        positionToolbar();
+    }
+
+    function hideToolbar() {
+        if (toolbar) toolbar.style.display = 'none';
+        toolbarMode = '';
+        toolbarToken = null;
+        toolbarImg = null;
+        toolbarIndex = -1;
+    }
+
+    function positionToolbar() {
+        if (!toolbar || toolbar.style.display === 'none') return;
+        let left = 8;
+        let top = 8;
+        if (toolbarMode === 'editor' && editorView && toolbarToken) {
+            const coords = editorView.coordsAtPos(toolbarToken.start);
+            if (!coords) {
+                hideToolbar();
+                return;
+            }
+            left = coords.left;
+            top = coords.top - toolbar.offsetHeight - 8;
+            if (top < 4) top = coords.bottom + 8;
+        } else if (toolbarMode === 'preview' && toolbarImg &&
+                   toolbarImg.isConnected) {
+            const r = toolbarImg.getBoundingClientRect();
+            left = r.left;
+            top = r.top - toolbar.offsetHeight - 8;
+            if (top < 4) top = r.bottom + 8;
+        } else {
+            hideToolbar();
+            return;
+        }
+        const maxLeft = Math.max(4, window.innerWidth - toolbar.offsetWidth - 4);
+        const maxTop = Math.max(4, window.innerHeight - toolbar.offsetHeight - 4);
+        toolbar.style.left = Math.max(4, Math.min(left, maxLeft)) + 'px';
+        toolbar.style.top = Math.max(4, Math.min(top, maxTop)) + 'px';
+    }
+
+    function refreshEditorToolbar() {
+        if (!editorView || toolbarMode === 'preview') return;
+        if (toolbar && toolbar.contains(document.activeElement)) return;
+        const found = tokenAtCursor();
+        if (!found) {
+            hideToolbar();
+            return;
+        }
+        const img = imageByIndex(found.index);
+        showToolbar('editor', found.index, found.token, img);
+    }
+
+    function showPreviewToolbar(img) {
+        if (!img) return;
+        const index = parseInt(img.getAttribute('data-md-image-index'), 10);
+        if (!Number.isFinite(index)) return;
+        const tokens = scanImages(getContent());
+        const token = tokens[index];
+        if (!token) return;
+        showToolbar('preview', index, token, img);
+    }
+
+    function replaceToolbarToken(token, text) {
+        const md = String(getContent() || '');
+        if (!token || token.start < 0 || token.end > md.length) return;
+        const next = md.slice(0, token.start) + text + md.slice(token.end);
+        if (next !== md) applyContent(next);
+        hideToolbar();
+    }
+
+    function applyToolbarDimensions() {
+        if (!toolbarToken) return;
+        let w = parseInt(toolbar.querySelector('.it-width').value, 10);
+        let h = parseInt(toolbar.querySelector('.it-height').value, 10);
+        const max = maxImageWidth();
+        if (!Number.isFinite(w) || w < 1) w = 1;
+        if (!Number.isFinite(h) || h < 1) h = 1;
+        if (w > max) {
+            w = max;
+            if (linkActive) h = Math.max(1, Math.round(w / toolbarAspect));
+        }
+        if (linkActive) {
+            h = Math.max(1, Math.round(w / toolbarAspect));
+        }
+        toolbar.querySelector('.it-width').value = String(w);
+        toolbar.querySelector('.it-height').value = String(h);
+        replaceToolbarToken(toolbarToken, tokenToHtml(toolbarToken, w, h));
+    }
+
+    function applyToolbarTitle() {
+        if (!toolbarToken) return;
+        const title = toolbar.querySelector('.it-title').value.trim();
+        const text = toolbarToken.kind === 'md'
+            ? tokenToMarkdown(toolbarToken, title)
+            : updateHtmlTitle(toolbarToken, title);
+        replaceToolbarToken(toolbarToken, text);
+    }
+
+    function applyToolbarReset() {
+        if (!toolbarToken) return;
+        const text = toolbarToken.kind === 'md'
+            ? tokenToMarkdown(toolbarToken, toolbarToken.title || '')
+            : stripHtmlSize(toolbarToken);
+        replaceToolbarToken(toolbarToken, text);
+    }
+
+    function replaceToolbarImage() {
+        if (!toolbarToken || !window.pywebview || !window.pywebview.api) return;
+        const oldToken = toolbarToken;
+        const title = toolbar.querySelector('.it-title').value.trim();
+        window.__mkReplaceImageCallback = function (payload) {
+            window.__mkReplaceImageCallback = null;
+            const mdText = typeof payload === 'string' ? payload : (payload && payload.md) || '';
+            const picked = scanImages(mdText);
+            if (!picked.length) return;
+            const token = picked[0];
+            const replacement = token.kind === 'md'
+                ? tokenToMarkdown(token, title)
+                : updateHtmlTitle(stripHtmlSize(token), title);
+            const md = String(getContent() || '');
+            if (oldToken.end > md.length) return;
+            const next = md.slice(0, oldToken.start) + replacement +
+                md.slice(oldToken.end);
+            hideToolbar();
+            if (next !== md) applyContent(next);
+        };
+        try {
+            const r = window.pywebview.api.open_image_picker();
+            if (r && typeof r.catch === 'function') {
+                r.catch(function () {
+                    window.__mkReplaceImageCallback = null;
+                });
+            }
+        } catch (e) {
+            window.__mkReplaceImageCallback = null;
+        }
+    }
+
+    function hideToolbarOnOutside(e) {
+        if (!toolbar || toolbar.style.display === 'none') return;
+        if (toolbar.contains(e.target)) return;
+        if (toolbarMode === 'preview' && e.target === toolbarImg) return;
+        hideToolbar();
+    }
+
+
     function init(options) {
         previewEl = options && options.previewEl;
+        scrollEl = previewEl ? (previewEl.parentElement || previewEl) : null;
         getContent = options && options.getContent;
         applyContent = options && options.applyContent;
+        editorView = options && options.editorView;
         if (!previewEl) return;
+        buildToolbar();
+        document.addEventListener('mousedown', hideToolbarOnOutside, true);
+        if (editorView) {
+            editorView.dom.addEventListener('mouseup', refreshEditorToolbar);
+            editorView.dom.addEventListener('keyup', refreshEditorToolbar);
+            editorView.dom.addEventListener('input', refreshEditorToolbar);
+            editorView.dom.addEventListener('focus', refreshEditorToolbar);
+            editorView.scrollDOM.addEventListener(
+                'scroll', positionToolbar, true);
+        }
         previewEl.addEventListener('click', function (e) {
             const img = e.target && e.target.closest
                 ? e.target.closest('img') : null;
@@ -444,6 +870,7 @@
             e.preventDefault();
             e.stopPropagation();
             show(img);
+            showPreviewToolbar(img);
         }, true);
     }
 

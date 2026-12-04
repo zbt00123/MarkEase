@@ -535,6 +535,20 @@ Double-click a paragraph, list item, table cell or footnote in the preview to st
 
 ![Image resize handles](assets/en_US/14-image-resize.png)
 
+#### Image Floating Toolbar
+
+- When the cursor is inside image source in the editor, or an image is clicked in the preview, a one-row toolbar appears above the image.
+- Type `Width` / `Height` directly. The `🔗` button locks the aspect ratio by default; click it to adjust them independently.
+- If the entered width exceeds the preview container, it is automatically limited to the maximum allowed width.
+- `↺` removes the image width/height and restores the default size; when no size is present, the fields show the default dimensions.
+- `Image title` edits the image title; an existing title is filled in automatically.
+- `Insert image` opens the image picker and replaces the current image while keeping the title and default size.
+- The toolbar is translucent when not hovered, opaque when hovered, and follows page scrolling.
+
+![Image floating toolbar](assets/en_US/15-image-toolbar.png)
+
+
+
 ### 5.5 Task Lists
 
 - Type `- [ ]` or `- [x]` in the editor to create a task.

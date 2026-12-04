@@ -799,6 +799,7 @@ function initEditor() {
     if (window.PreviewImageResize) {
         window.PreviewImageResize.init({
             previewEl: previewEl,
+            editorView: editorView,
             getContent: function () { return getContent(); },
             applyContent: function (md) { applyPreviewTableContent(md); },
         });
@@ -6216,6 +6217,14 @@ async function onInsertImage() {
 
 window.onImagePickerResult = function (payload) {
     if (!payload) return;
+    // 图片浮动工具栏的“插入图片”用于替换当前图片
+    if (window.__mkReplaceImageCallback) {
+        const cb = window.__mkReplaceImageCallback;
+        window.__mkReplaceImageCallback = null;
+        try { bumpAssetVersion(); } catch (e) { /* ignore */ }
+        try { cb(payload); } catch (e) { /* ignore */ }
+        return;
+    }
     // 选择器里也可能"替换"同名图片，同样要推进版本号
     bumpAssetVersion();
     if (typeof payload === 'string') {

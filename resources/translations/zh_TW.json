@@ -466,5 +466,13 @@
   "table_insert_col_after": "在右側插入欄",
   "image_resize_width": "拖曳調整寬度",
   "image_resize_height": "拖曳調整高度",
-  "image_resize_proportional": "拖曳等比例縮放"
+  "image_resize_proportional": "拖曳等比例縮放",
+  "image_toolbar_width": "寬",
+  "image_toolbar_height": "高",
+  "image_toolbar_title": "圖片標題",
+  "image_toolbar_lock": "鎖定寬高比",
+  "image_toolbar_unlock": "解除寬高比",
+  "image_toolbar_reset": "重設圖片大小",
+  "image_toolbar_replace": "插入圖片",
+  "image_toolbar_title_ph": "圖片標題（選填）"
 }

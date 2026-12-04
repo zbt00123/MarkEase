@@ -466,5 +466,13 @@
   "table_insert_col_after": "오른쪽에 열 삽입",
   "image_resize_width": "너비 조정",
   "image_resize_height": "높이 조정",
-  "image_resize_proportional": "비율 유지하며 조정"
+  "image_resize_proportional": "비율 유지하며 조정",
+  "image_toolbar_width": "너비",
+  "image_toolbar_height": "높이",
+  "image_toolbar_title": "이미지 제목",
+  "image_toolbar_lock": "가로 세로 비율 고정",
+  "image_toolbar_unlock": "비율 고정 해제",
+  "image_toolbar_reset": "이미지 크기 초기화",
+  "image_toolbar_replace": "이미지 삽입",
+  "image_toolbar_title_ph": "이미지 제목(선택)"
 }

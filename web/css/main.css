@@ -1573,6 +1573,119 @@ body.dark .preview-img-handle {
     border-color: #ffffff;
 }
 
+/* 图片浮动工具栏：编辑区光标 / 预览图片左上角 */
+.image-toolbar {
+    position: fixed;
+    z-index: 909;
+    display: none;
+    align-items: center;
+    gap: 3px;
+    flex-wrap: nowrap;
+    width: max-content;
+    max-width: calc(100vw - 8px);
+    padding: 3px 5px;
+    border: 1px solid #d0d7de;
+    border-radius: 7px;
+    background: #ffffff;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.16);
+    opacity: 0.72;
+    transition: opacity 0.12s ease;
+}
+
+.image-toolbar:hover {
+    opacity: 1;
+}
+
+.image-toolbar input {
+    height: 24px;
+    box-sizing: border-box;
+    border: 1px solid #d0d7de;
+    border-radius: 4px;
+    background: #ffffff;
+    color: #1f2328;
+    font-size: 12px;
+    padding: 1px 4px;
+    outline: none;
+}
+
+.image-toolbar input:focus {
+    border-color: #0969da;
+    box-shadow: 0 0 0 2px rgba(9, 105, 218, 0.15);
+}
+
+.image-toolbar .it-width,
+.image-toolbar .it-height {
+    width: 58px;
+}
+
+.image-toolbar .it-label {
+    color: #57606a;
+    font-size: 11px;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+body.dark .image-toolbar .it-label {
+    color: #8b949e;
+}
+
+.image-toolbar .it-title {
+    width: 132px;
+}
+
+.image-toolbar button {
+    height: 24px;
+    min-width: 24px;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: #57606a;
+    cursor: pointer;
+    font-size: 12px;
+    padding: 0 4px;
+}
+
+.image-toolbar button:hover {
+    background: #f3f4f6;
+    color: #0969da;
+}
+
+.image-toolbar .it-link.is-active {
+    background: rgba(9, 105, 218, 0.1);
+    border-color: rgba(9, 105, 218, 0.35);
+    color: #0969da;
+}
+
+.image-toolbar .it-replace {
+    white-space: nowrap;
+    color: #0969da;
+}
+
+body.dark .image-toolbar {
+    border-color: #30363d;
+    background: #161b22;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.5);
+}
+
+body.dark .image-toolbar input {
+    border-color: #30363d;
+    background: #0d1117;
+    color: #e6edf3;
+}
+
+body.dark .image-toolbar button {
+    color: #8b949e;
+}
+
+body.dark .image-toolbar button:hover {
+    background: #21262d;
+    color: #58a6ff;
+}
+
 /* 表格序号 ⚡：与对齐按钮上下排列 */
 .cm-table-number-float {
     z-index: 902;

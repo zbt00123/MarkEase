@@ -466,5 +466,13 @@
   "table_insert_col_after": "在右侧插入列",
   "image_resize_width": "拖动调整宽度",
   "image_resize_height": "拖动调整高度",
-  "image_resize_proportional": "拖动等比缩放"
+  "image_resize_proportional": "拖动等比缩放",
+  "image_toolbar_width": "宽",
+  "image_toolbar_height": "高",
+  "image_toolbar_title": "图片标题",
+  "image_toolbar_lock": "锁定宽高比",
+  "image_toolbar_unlock": "解除宽高比",
+  "image_toolbar_reset": "重置图片大小",
+  "image_toolbar_replace": "插入图片",
+  "image_toolbar_title_ph": "图片标题（可选）"
 }

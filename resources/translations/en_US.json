@@ -466,5 +466,13 @@
   "table_insert_col_after": "Insert column after",
   "image_resize_width": "Drag to resize width",
   "image_resize_height": "Drag to resize height",
-  "image_resize_proportional": "Drag to resize proportionally"
+  "image_resize_proportional": "Drag to resize proportionally",
+  "image_toolbar_width": "Width",
+  "image_toolbar_height": "Height",
+  "image_toolbar_title": "Image title",
+  "image_toolbar_lock": "Lock aspect ratio",
+  "image_toolbar_unlock": "Unlock aspect ratio",
+  "image_toolbar_reset": "Reset image size",
+  "image_toolbar_replace": "Insert image",
+  "image_toolbar_title_ph": "Image title (optional)"
 }
