@@ -167,8 +167,14 @@ $RECYCLE.BIN/
 # 脚本目录只放行一键打包脚本（上传脚本含账号相关逻辑，保持本地）
 scripts/*
 !scripts/1.一键打包.py
+# 回归测试（同步滚动 / 平台定位）需要纳入版本管理
+!scripts/tests/
+!scripts/tests/**
 
 # 根目录误存的 CI 日志
 _*.log
 
 tree.txt
+
+# 测试截图产物（本地生成，不提交）
+scripts/tests/out/
