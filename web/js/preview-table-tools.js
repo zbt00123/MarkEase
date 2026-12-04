@@ -396,7 +396,7 @@ export function createPreviewTableTools(options) {
     function emptyRowLine(lineText, count) {
         const hasLead = /^\s*\|/.test(lineText);
         const hasTrail = /\|\s*$/.test(lineText);
-        const cells = Array(count).fill(' ');
+        const cells = Array(count).fill('    ');
         return (hasLead ? '|' : '') + cells.join('|') +
             (hasTrail ? '|' : '');
     }
@@ -446,7 +446,7 @@ export function createPreviewTableTools(options) {
             const hasLead = /^\s*\|/.test(line.text);
             const hasTrail = /\|\s*$/.test(line.text);
             const arr = cells.map(function (c) { return c.text; });
-            const empty = (ln === info.table.delim) ? ' --- ' : ' ';
+            const empty = (ln === info.table.delim) ? ' --- ' : '    ';
             const insertAt = (side === 'before') ? col : col + 1;
             arr.splice(insertAt, 0, empty);
             const next = (hasLead ? '|' : '') + arr.join('|') +
