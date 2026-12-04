@@ -32,84 +32,71 @@
 - **Insert link**: fetch the page title automatically, or set your own link text and favicon
 - **Insert table**: pick rows and columns from a grid in the toolbar
 - **Insert image**: choose a local file, drag it in, or use a URL; images are collected into an `assets/` folder next to the document
-- **Nothing lost**: creating, opening or closing a document with unsaved changes asks whether to save first
 
 ### 🔢 Automatic Numbering for Ordered Lists
 
-- Change one number and the following items renumber themselves; inserting or deleting lines keeps the sequence correct
-- When automatic numbering is active you can keep it automatic or switch that list to manual numbering
+- Ordered-list numbers renumber automatically
+- Switch each list between **automatic and manual** numbering freely
 
 ### 👁️ Edit Right in the Preview
 
-- Double-click a paragraph, a table cell or a footnote to edit it in the preview; changes are written back to the Markdown immediately
-- In-progress edits are committed before switching modes, saving or searching
+- Double-click to edit directly in the preview; changes are written back to the Markdown immediately
 
 ### 📖 Footnotes
 
-- Insert a footnote in one click; references show as superscripts and jump to the notes at the end
-- The `↩` link at the bottom returns to the reference, and `Ctrl + click [^N]` works in the editor too
-- Deleting a reference in the body automatically removes its definition
+- Insert a footnote in one click; click it to jump to the notes at the end
 
 ### 📑 Outline and Synchronized Scrolling
 
-- An outline is generated from headings, the current section is highlighted while you scroll, and clicking an entry moves both panes
-- Drag the outline edge to resize it; `Ctrl+B` shows or hides it
-- The editor and preview scroll together, even across code blocks, tables and quotes with very different line heights
+- An outline is generated automatically from all headings
+- In split mode the editor and preview scroll together
 
 ### ✅ Task Lists
 
 - Click a checkbox in the preview to toggle it, and the source updates immediately
 - Select several lines and click any checkbox to toggle them together
-- Copied content stays as `- [x]` / `- [ ]`, so it keeps working elsewhere
 
 ### 🔎 Find and Replace
 
-- `Ctrl+F` opens the floating find bar; `Ctrl+H` goes straight to replace
 - Case-insensitive by default, with an option for case-sensitive matching
-- Fuzzy matching ignores inline markers such as `**`, `*`, `~~` and backticks
-- Matches are highlighted in the preview, with a match count
-- The find bar can be dragged out of the way
+- Fuzzy matching across inline formatting
 
 ### 📊 Tables
 
 - Headers and left / center / right alignment are rendered exactly as written
-- Double-click a cell in the preview to edit it, including bold, italic and inline code
-- Use the floating tools to insert rows/columns, change alignment or auto-number the first column
+- Double-click a cell in the preview to edit it
+- Use the floating tools to insert rows/columns, change alignment or auto-number
 
 ### 🖼️ Images
 
-- Click an image in the preview to resize it with dashed alignment guides and 10 px snapping
-- The floating toolbar edits width/height, title or replaces the image; the corner handle keeps the original ratio
+- Click an image in the preview to resize it; sizes snap to the guides
+- The floating toolbar edits image properties quickly
 
 ### 🌍 Languages and Themes
 
-- Simplified Chinese, Traditional Chinese, English, Japanese and Korean take effect immediately, no restart
-- Light, dark and follow-system themes switch both the editor and the preview
+- Simplified Chinese / Traditional Chinese / English / Japanese / Korean
+- Light / Dark / Follow system
 
 ### 🎯 Zoom
 
-- 10%–500% zoom, applied to both editor and preview
-- Click the percentage in the status bar to pick a preset level, or use the slider
+- Free zoom of the display scale
 
 ### 📄 PDF
 
-- Import a PDF and get Markdown; export a high-quality vector PDF
-- Long code lines wrap in both the preview and the PDF instead of being cut off
+- Import a PDF and get Markdown
 - Exported PDFs embed the original Markdown, so a re-import restores the document exactly
-- Missing local images are recovered from the PDF on import
 
 ### 🌐 HTML
 
-- Exported files inline all images, clean up dark-mode styles, and embed both the source Markdown and the outline
-- Re-importing an export restores it losslessly; third-party HTML is converted to Markdown
-- Broken local images are recovered from the HTML when possible
+- Images are inlined automatically on export
+- Re-importing an export restores it losslessly
+- Third-party HTML can be converted to Markdown directly
 
 ### 🖥️ System Integration
 
 - Set MarkEase as the default program for `.md` / `.markdown`
-- Right-click "New → Markdown file", double-click a file, or drag files in
-- Click the file path in the status bar to reveal the file in your file manager
-- When an image name already exists, compare both versions and choose replace or keep both
+- Right-click "New → Markdown file" (Windows only)
+- Click the file path in the status bar to locate the document quickly
 
 ### 🛡️ Offline and Secure
 
