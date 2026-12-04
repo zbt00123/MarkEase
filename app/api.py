@@ -1536,49 +1536,186 @@ class Api:
             return {'ok': False, 'error': str(e)}
 
     def open_search(self, text: str):
-        """交给系统默认浏览器搜索（不固定 Google）。
-
-        Windows 使用 ShellExecute 的“? 关键词”搜索处理程序；
-        macOS 使用 x-web-search；Linux 优先使用默认浏览器的命令行搜索。
-        """
+        """使用默认浏览器配置的默认搜索引擎搜索。"""
         query = str(text or '').strip()
         if not query:
             return {'ok': False, 'error': '搜索内容为空'}
         try:
-            if platform.is_windows:
-                import ctypes
-                # Windows 的默认 HTTP 处理程序支持 "? <search term>"。
-                result = ctypes.windll.shell32.ShellExecuteW(
-                    None, 'open', '? ' + query, None, None, 1)
-                if int(result) > 32:
-                    return {'ok': True}
-            elif platform.is_macos:
-                import subprocess
-                from urllib.parse import quote
-                subprocess.Popen([
-                    'open', 'x-web-search://?' + quote(query, safe='')
-                ])
-                return {'ok': True}
-            else:
-                import subprocess
+            from urllib.parse import quote_plus
+            family = self._default_browser_family()
+            if family == 'firefox':
+                import os
                 import shutil
-                from urllib.parse import quote
-                # 默认浏览器是 Firefox 时，-search 使用其默认搜索引擎。
-                try:
-                    desktop = subprocess.check_output(
-                        ['xdg-settings', 'get', 'default-web-browser'],
-                        text=True, stderr=subprocess.DEVNULL).strip().lower()
-                except Exception:
-                    desktop = ''
-                if 'firefox' in desktop and shutil.which('firefox'):
-                    subprocess.Popen(['firefox', '--search', query])
-                    return {'ok': True}
-                # 其他浏览器没有统一的“默认搜索引擎”命令行，交给系统打开。
-                subprocess.Popen(['xdg-open', 'x-web-search://?' + quote(query, safe='')])
-                return {'ok': True}
+                import subprocess
+                candidates = [
+                    shutil.which('firefox'),
+                    r'C:\Program Files\Mozilla Firefox\firefox.exe',
+                    r'C:\Program Files (x86)\Mozilla Firefox\firefox.exe',
+                    '/Applications/Firefox.app/Contents/MacOS/firefox',
+                ]
+                for exe in candidates:
+                    if exe and os.path.isfile(exe):
+                        subprocess.Popen([exe, '--search', query])
+                        return {'ok': True}
+            search_url = self._default_search_url()
+            if not search_url:
+                return {'ok': False, 'error': '无法读取默认搜索引擎'}
+            if '{searchTerms}' in search_url:
+                url = search_url.replace('{searchTerms}', quote_plus(query))
+            else:
+                sep = '&' if '?' in search_url else '?'
+                url = search_url + sep + 'q=' + quote_plus(query)
+            url = url.replace('{inputEncoding}', 'UTF-8')
+            import webbrowser
+            webbrowser.open(url)
+            return {'ok': True, 'url': url}
         except Exception as e:
             return {'ok': False, 'error': str(e)}
-        return {'ok': False, 'error': '无法调用默认浏览器搜索'}
+
+    def _default_browser_family(self):
+        try:
+            if platform.is_windows:
+                import winreg
+                key = winreg.OpenKey(
+                    winreg.HKEY_CURRENT_USER,
+                    r'Software\Microsoft\Windows\Shell\Associations'
+                    r'\UrlAssociations\http\UserChoice')
+                prog = str(winreg.QueryValueEx(key, 'ProgId')[0]).lower()
+                if 'chrome' in prog:
+                    return 'chrome'
+                if 'edge' in prog:
+                    return 'edge'
+                if 'firefox' in prog:
+                    return 'firefox'
+            elif platform.is_linux:
+                import subprocess
+                name = subprocess.check_output(
+                    ['xdg-settings', 'get', 'default-web-browser'],
+                    text=True, stderr=subprocess.DEVNULL).lower()
+                if 'firefox' in name:
+                    return 'firefox'
+                if 'edge' in name:
+                    return 'edge'
+                if 'chrome' in name or 'chromium' in name:
+                    return 'chrome'
+        except Exception:
+            pass
+        return ''
+
+    def _chromium_search_url(self, family):
+        import glob
+        import json
+        import os
+        home = os.path.expanduser('~')
+        local = os.environ.get('LOCALAPPDATA', '')
+        appdata = os.environ.get('APPDATA', '')
+        roots = []
+        if platform.is_windows:
+            if family == 'edge':
+                roots = [os.path.join(local, 'Microsoft', 'Edge', 'User Data')]
+            else:
+                roots = [
+                    os.path.join(local, 'Google', 'Chrome', 'User Data'),
+                    os.path.join(local, 'Chromium', 'User Data'),
+                    os.path.join(local, 'Microsoft', 'Edge', 'User Data'),
+                    os.path.join(local, 'BraveSoftware', 'Brave-Browser',
+                                 'User Data'),
+                ]
+        elif platform.is_macos:
+            base = os.path.join(home, 'Library', 'Application Support')
+            roots = [
+                os.path.join(base, 'Google', 'Chrome'),
+                os.path.join(base, 'Microsoft Edge'),
+                os.path.join(base, 'Chromium'),
+                os.path.join(base, 'BraveSoftware', 'Brave-Browser'),
+            ]
+        else:
+            xdg = os.environ.get('XDG_CONFIG_HOME') or os.path.join(
+                home, '.config')
+            roots = [
+                os.path.join(xdg, 'google-chrome'),
+                os.path.join(xdg, 'chromium'),
+                os.path.join(xdg, 'microsoft-edge'),
+                os.path.join(xdg, 'BraveSoftware', 'Brave-Browser'),
+            ]
+        # 默认 Profile 优先，再扫描其他 Profile。
+        candidates = []
+        for root in roots:
+            if not root or not os.path.isdir(root):
+                continue
+            pref = os.path.join(root, 'Default', 'Preferences')
+            if os.path.isfile(pref):
+                candidates.append(pref)
+            candidates.extend(glob.glob(os.path.join(root, '*', 'Preferences')))
+        seen = set()
+        for path in candidates:
+            if path in seen:
+                continue
+            seen.add(path)
+            try:
+                with open(path, 'r', encoding='utf-8', errors='replace') as f:
+                    data = json.load(f)
+                provider = data.get('default_search_provider_data') or {}
+                for key in ('mirrored_template_url_data', 'template_url_data'):
+                    info = provider.get(key) or {}
+                    url = info.get('url') or info.get('search_url')
+                    if url:
+                        return str(url)
+            except Exception:
+                continue
+        return ''
+
+    def _firefox_search_url(self):
+        import glob
+        import os
+        import re
+        home = os.path.expanduser('~')
+        roots = []
+        if platform.is_windows:
+            roots = [os.path.join(os.environ.get('APPDATA', ''),
+                                  'Mozilla', 'Firefox', 'Profiles')]
+        elif platform.is_macos:
+            roots = [os.path.join(home, 'Library', 'Application Support',
+                                  'Firefox', 'Profiles')]
+        else:
+            roots = [os.path.join(home, '.mozilla', 'firefox')]
+        engines = {
+            'google': 'https://www.google.com/search?q={searchTerms}',
+            'bing': 'https://www.bing.com/search?q={searchTerms}',
+            'duckduckgo': 'https://duckduckgo.com/?q={searchTerms}',
+            'yahoo': 'https://search.yahoo.com/search?p={searchTerms}',
+            'baidu': 'https://www.baidu.com/s?wd={searchTerms}',
+            'yandex': 'https://yandex.com/search/?text={searchTerms}',
+            'wikipedia': 'https://en.wikipedia.org/w/index.php?search={searchTerms}',
+        }
+        for root in roots:
+            for prefs in glob.glob(os.path.join(root, '*', 'prefs.js')):
+                try:
+                    with open(prefs, 'r', encoding='utf-8', errors='replace') as f:
+                        text = f.read()
+                    m = re.search(
+                        r'user_pref\("browser\.search\.defaultenginename[^"]*",\s*"([^"]+)"\)',
+                        text)
+                    if not m:
+                        continue
+                    name = m.group(1).strip().lower()
+                    for key, url in engines.items():
+                        if key in name:
+                            return url
+                except Exception:
+                    continue
+        return ''
+
+    def _default_search_url(self):
+        family = self._default_browser_family()
+        if family == 'firefox':
+            url = self._firefox_search_url()
+            if url:
+                return url
+        url = self._chromium_search_url(family)
+        if url:
+            return url
+        return self._firefox_search_url()
 
     # ---------- 关于 / 帮助窗口 ----------
     def _lookup_translation(self, key):
