@@ -1539,6 +1539,31 @@ body.dark .list-auto-menu-item.is-active {
     cursor: nwse-resize;
 }
 
+.preview-img-guide {
+    position: fixed;
+    z-index: 907;
+    display: none;
+    pointer-events: none;
+}
+
+.preview-img-guide-vertical {
+    width: 0;
+    border-left: 1px dashed #0969da;
+}
+
+.preview-img-guide-horizontal {
+    height: 0;
+    border-top: 1px dashed #0969da;
+}
+
+body.dark .preview-img-guide-vertical {
+    border-left-color: #58a6ff;
+}
+
+body.dark .preview-img-guide-horizontal {
+    border-top-color: #58a6ff;
+}
+
 body.dark .preview-img-selection {
     border-color: #58a6ff;
 }

@@ -531,6 +531,7 @@ Double-click a paragraph, list item, table cell or footnote in the preview to st
 - Drag the right handle to change width (height unchanged), the bottom handle to change height (width unchanged), or the bottom-right handle to resize proportionally.
 - Releasing writes the size back to Markdown (the image becomes an HTML `<img>` with `width` / `height`).
 - Left and top handles are not shown.
+- A dashed guide appears while dragging and snaps to other image edges within 10 px; corner resizing stops at the preview container width while keeping the aspect ratio.
 
 ![Image resize handles](assets/en_US/14-image-resize.png)
 

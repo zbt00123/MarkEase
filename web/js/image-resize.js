@@ -11,6 +11,7 @@
     let currentImg = null;
     let selection = null;
     let handles = {};
+    let guides = {};
     let drag = null;
     let outsideBound = false;
 
@@ -135,6 +136,14 @@
         selection = document.createElement('div');
         selection.className = 'preview-img-selection';
         document.body.appendChild(selection);
+        guides.vertical = document.createElement('div');
+        guides.vertical.className =
+            'preview-img-guide preview-img-guide-vertical';
+        document.body.appendChild(guides.vertical);
+        guides.horizontal = document.createElement('div');
+        guides.horizontal.className =
+            'preview-img-guide preview-img-guide-horizontal';
+        document.body.appendChild(guides.horizontal);
         const modes = ['right', 'bottom', 'corner'];
         const titles = {
             right: T('image_resize_width', '拖动调整宽度'),
@@ -152,6 +161,67 @@
             document.body.appendChild(h);
             handles[mode] = h;
         });
+    }
+
+    function hideGuides() {
+        if (guides.vertical) guides.vertical.style.display = 'none';
+        if (guides.horizontal) guides.horizontal.style.display = 'none';
+    }
+
+    function collectEdges() {
+        const xs = [];
+        const ys = [];
+        if (!previewEl) return { xs: xs, ys: ys };
+        const pr = previewEl.getBoundingClientRect();
+        previewEl.querySelectorAll('img').forEach(function (img) {
+            if (!img || img === currentImg || !img.isConnected) return;
+            const r = img.getBoundingClientRect();
+            if (r.width < 1 || r.height < 1) return;
+            xs.push(r.left, r.right, r.left + r.width / 2);
+            ys.push(r.top, r.bottom, r.top + r.height / 2);
+        });
+        return {
+            xs: xs.filter(function (x) {
+                return x >= pr.left - 10 && x <= pr.right + 10;
+            }),
+            ys: ys.filter(function (y) {
+                return y >= pr.top - 10 && y <= pr.bottom + 10;
+            }),
+        };
+    }
+
+    function nearest(value, list, threshold) {
+        let best = null;
+        let bestDelta = threshold + 1;
+        for (const item of list) {
+            const delta = Math.abs(item - value);
+            if (delta <= threshold && delta < bestDelta) {
+                best = item;
+                bestDelta = delta;
+            }
+        }
+        return best;
+    }
+
+    function showGuides(mode, x, y) {
+        if (!previewEl) return;
+        const pr = previewEl.getBoundingClientRect();
+        if (mode === 'right' || mode === 'corner') {
+            guides.vertical.style.display = 'block';
+            guides.vertical.style.left = Math.round(x) + 'px';
+            guides.vertical.style.top = pr.top + 'px';
+            guides.vertical.style.height = pr.height + 'px';
+        } else {
+            guides.vertical.style.display = 'none';
+        }
+        if (mode === 'bottom' || mode === 'corner') {
+            guides.horizontal.style.display = 'block';
+            guides.horizontal.style.top = Math.round(y) + 'px';
+            guides.horizontal.style.left = pr.left + 'px';
+            guides.horizontal.style.width = pr.width + 'px';
+        } else {
+            guides.horizontal.style.display = 'none';
+        }
     }
 
     function updateOverlay() {
@@ -202,6 +272,7 @@
         Object.keys(handles).forEach(function (k) {
             handles[k].style.display = 'none';
         });
+        hideGuides();
     }
 
     function onOutside(e) {
@@ -227,6 +298,8 @@
             mode: mode,
             startX: e.clientX,
             startY: e.clientY,
+            left: rect.left,
+            top: rect.top,
             width: rect.width,
             height: rect.height,
             moved: false,
@@ -239,27 +312,83 @@
 
     function onDragMove(e) {
         if (!drag) return;
-        let dx = e.clientX - drag.startX;
-        let dy = e.clientY - drag.startY;
+        const dx = e.clientX - drag.startX;
+        const dy = e.clientY - drag.startY;
         if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
+        const minSize = 24;
+        const maxSize = 10000;
+        const edges = collectEdges();
+        const pr = previewEl.getBoundingClientRect();
+        const parentRect = drag.img.parentElement
+            ? drag.img.parentElement.getBoundingClientRect()
+            : pr;
+        const maxWidth = Math.max(
+            minSize, parentRect.right - drag.left - 2);
         let w = drag.width;
         let h = drag.height;
-        const minSize = 24;
+        let guideX = null;
+        let guideY = null;
+
         if (drag.mode === 'right') {
-            w = drag.width + dx;
+            w = Math.max(minSize, Math.min(maxSize, drag.width + dx));
             h = drag.height;
+            const right = drag.left + w;
+            const snapX = nearest(right, edges.xs, 10);
+            if (snapX !== null && snapX - drag.left >= minSize) {
+                w = snapX - drag.left;
+                guideX = snapX;
+            } else {
+                guideX = right;
+            }
+            showGuides('right', guideX, null);
         } else if (drag.mode === 'bottom') {
             w = drag.width;
-            h = drag.height + dy;
+            h = Math.max(minSize, Math.min(maxSize, drag.height + dy));
+            const bottom = drag.top + h;
+            const snapY = nearest(bottom, edges.ys, 10);
+            if (snapY !== null && snapY - drag.top >= minSize) {
+                h = snapY - drag.top;
+                guideY = snapY;
+            } else {
+                guideY = bottom;
+            }
+            showGuides('bottom', null, guideY);
         } else {
-            const sx = (drag.width + dx) / drag.width;
-            const sy = (drag.height + dy) / drag.height;
-            const scale = Math.max(0.05, Math.max(sx, sy));
+            // 等比缩放：宽度不能超过预览容器；达到上限后高度也锁死。
+            let rawScale = Math.max(
+                (drag.width + dx) / drag.width,
+                (drag.height + dy) / drag.height);
+            rawScale = Math.max(0.05, rawScale);
+            const maxScale = Math.max(1, maxWidth / drag.width);
+            let scale = Math.min(rawScale, maxScale);
+
+            let right = drag.left + drag.width * scale;
+            let bottom = drag.top + drag.height * scale;
+            const snapX = nearest(right, edges.xs, 10);
+            const snapY = nearest(bottom, edges.ys, 10);
+            if (snapX !== null || snapY !== null) {
+                const scaleX = snapX !== null
+                    ? (snapX - drag.left) / drag.width : Infinity;
+                const scaleY = snapY !== null
+                    ? (snapY - drag.top) / drag.height : Infinity;
+                const useX = scaleX !== Infinity &&
+                    (scaleY === Infinity ||
+                     Math.abs(scaleX - scale) <= Math.abs(scaleY - scale));
+                const chosen = useX ? scaleX : scaleY;
+                if (Number.isFinite(chosen) && chosen > 0) {
+                    scale = Math.min(chosen, maxScale);
+                }
+            }
+            scale = Math.max(0.05, scale);
             w = drag.width * scale;
             h = drag.height * scale;
+            guideX = drag.left + w;
+            guideY = drag.top + h;
+            showGuides('corner', guideX, guideY);
         }
-        w = Math.max(minSize, Math.min(10000, w));
-        h = Math.max(minSize, Math.min(10000, h));
+
+        w = Math.max(minSize, Math.min(maxSize, w));
+        h = Math.max(minSize, Math.min(maxSize, h));
         drag.currentW = Math.round(w);
         drag.currentH = Math.round(h);
         drag.img.style.width = drag.currentW + 'px';
@@ -276,12 +405,21 @@
         const w = drag.currentW;
         const h = drag.currentH;
         drag = null;
-        if (!changed) return;
+        if (!changed) {
+            hide();
+            return;
+        }
         const index = parseInt(img.getAttribute('data-md-image-index'), 10);
-        if (!Number.isFinite(index)) return;
+        if (!Number.isFinite(index)) {
+            hide();
+            return;
+        }
         const tokens = scanImages(getContent());
         const token = tokens[index];
-        if (!token) return;
+        if (!token) {
+            hide();
+            return;
+        }
         const md = String(getContent() || '');
         const newMd = md.slice(0, token.start) + tokenToHtml(token, w, h) +
             md.slice(token.end);
