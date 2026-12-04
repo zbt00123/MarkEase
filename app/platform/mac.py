@@ -243,14 +243,55 @@ class MacPlatform(PlatformBase):
     def open_directory(self, path, select_path=None):
         import subprocess
         folder = path if os.path.isdir(path) else os.path.dirname(path)
-        subprocess.Popen(['open', folder])
-        return {'ok': True}
+        if select_path and os.path.exists(select_path):
+            result = self.reveal(select_path)
+            if result.get('ok'):
+                return result
+        try:
+            subprocess.Popen(['open', folder])
+            return {'ok': True}
+        except Exception as e:
+            return {'ok': False, 'error': str(e)}
 
     def reveal(self, path):
+        """在 Finder 中打开目录并选中文件。
+
+        ``open -R`` 在某些场景（Finder 未运行、网络卷、路径含特殊字符）下
+        只会打开窗口而不选中；用 AppleScript 的 ``reveal`` 最可靠，
+        失败时再退回 ``open -R``。
+        """
         import subprocess
         path = os.path.abspath(path or '')
         if not os.path.exists(path):
             return {'ok': False, 'error': '文件不存在：' + path}
+        if os.path.isdir(path):
+            try:
+                subprocess.Popen(['open', path])
+                return {'ok': True}
+            except Exception as e:
+                return {'ok': False, 'error': str(e)}
+
+        script = (
+            'on run argv\n'
+            '  set targetPath to item 1 of argv\n'
+            '  tell application "Finder"\n'
+            '    reveal (POSIX file targetPath as alias)\n'
+            '    activate\n'
+            '  end tell\n'
+            'end run\n'
+        )
+        try:
+            proc = subprocess.run(
+                ['osascript', '-e', script, '--', path],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=8,
+            )
+            if proc.returncode == 0:
+                return {'ok': True}
+        except Exception:
+            pass
+
         try:
             subprocess.Popen(['open', '-R', path])
             return {'ok': True}

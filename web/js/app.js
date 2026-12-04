@@ -1525,6 +1525,7 @@ function initZoomHosts() {
 function applyZoomValue(pct) {
     zoomLevel = pct;
     const scale = pct / 100;
+    _invalidateSyncIndex();
 
     ['editor-container', 'preview-container'].forEach((id) => {
         const pane = document.getElementById(id);
@@ -1561,6 +1562,7 @@ function applyZoomValue(pct) {
                 window.__mkSyncAnchorTimer = null;
                 try {
                     updateSyncAnchors();
+                    _invalidateSyncIndex();
                     updateOverlayScrollbars();
                     if (mode === 'split') {
                         try { syncEditorToPreview(); } catch (e) { /* ignore */ }
@@ -1617,7 +1619,11 @@ function setMode(newMode) {
         }
     }
     if (mode === 'preview') setTimeout(() => updatePreview(), 30);
-    if (mode === 'split') setTimeout(() => { updateSyncAnchors(); }, 30);
+    if (mode === 'split') setTimeout(() => {
+        updateSyncAnchors();
+        _invalidateSyncIndex();
+        try { syncEditorToPreview(); } catch (e) { /* ignore */ }
+    }, 30);
     if (typeof window.__updateTocResizerPosition === 'function') {
         setTimeout(window.__updateTocResizerPosition, 60);
     }
@@ -1692,9 +1698,16 @@ function updatePreview() {
     annotatePreviewBlocks();
     rebuildToc();
     updateSyncAnchors();
+    _invalidateSyncIndex();
     // 图片/公式/字体可能在渲染后继续撑高内容，补两次
-    setTimeout(() => { try { updateSyncAnchors(); } catch (e) { } }, 120);
-    setTimeout(() => { try { updateSyncAnchors(); } catch (e) { } }, 400);
+    setTimeout(() => {
+        try { updateSyncAnchors(); } catch (e) { }
+        _invalidateSyncIndex();
+    }, 120);
+    setTimeout(() => {
+        try { updateSyncAnchors(); } catch (e) { }
+        _invalidateSyncIndex();
+    }, 400);
     updateActiveTocByScroll();
 
     // ★ v2.1.6：通知预览查找模块重建映射
@@ -2133,12 +2146,14 @@ function annotatePreviewBlocks() {
     let prevEnd = 0;
     for (let i = 0; i < blocks.length; i++) {
         const el = blocks[i];
+        let synthetic = false;
 
         let startAttr = el.getAttribute('data-md-start');
         let startNum = startAttr != null ? parseInt(startAttr, 10) : NaN;
         if (!Number.isFinite(startNum) || startNum < 0) {
             startNum = prevEnd;
             el.setAttribute('data-md-start', String(startNum));
+            synthetic = true;
         }
 
         let endAttr = el.getAttribute('data-md-end');
@@ -2154,7 +2169,13 @@ function annotatePreviewBlocks() {
             }
             endNum = Math.max(startNum, nextStart);
             el.setAttribute('data-md-end', String(endNum));
+            synthetic = true;
         }
+
+        // 标记“占位区间”：这是按前后块推算出来的，不是真实源码位置，
+        // 只能用于可编辑区块兜底，不能用于同步滚动锚点（会让映射整体偏移）。
+        if (synthetic) el.setAttribute('data-md-synthetic', '1');
+        else el.removeAttribute('data-md-synthetic');
 
         prevEnd = endNum;
     }
@@ -2479,6 +2500,244 @@ function _freshLadders() {
     return { anchors: _syncAnchors, editor: _editorLadder };
 }
 
+// ============================================================
+//  分屏同步滚动（按源码行锚点重写）
+//
+//  坐标系（历史偏移的根因，务必按此换算）：
+//   - #editor-container / #preview-container 使用 CSS transform: scale() 缩放。
+//     面板内的 scrollTop / offsetHeight 是“布局坐标”；
+//     getBoundingClientRect() 是“视觉坐标”（= 布局坐标 × scale）。
+//   - CodeMirror 的 lineBlock.top 来自 heightMap，是“视觉坐标”，
+//     所以与 scrollTop 换算时必须除以 scale。
+//   - 预览侧不再按整篇高度比例，而是用每个真实块的源码“行区间”
+//     + 实际布局位置建立锚点。行号来自 data-md-start/end（字符偏移），
+//     图片、表格、代码块、标题的行距差异不会再累积成整体漂移。
+//   - annotatePreviewBlocks 为引用、分割线等补的“占位区间”
+//     （data-md-synthetic=1）偏移是推算的，必须排除，否则会污染锚点。
+// ============================================================
+let _syncIndex = [];
+let _syncIndexAt = 0;
+let _syncIndexDirty = true;
+
+function _panelScale() {
+    try {
+        const el = document.getElementById('preview-container') ||
+            document.getElementById('editor-container');
+        if (!el) return zoomLevel / 100 || 1;
+        const tr = getComputedStyle(el).transform;
+        if (!tr || tr === 'none') return 1;
+        const m = tr.match(/^matrix\(([^)]+)\)$/);
+        if (m) {
+            const n = parseFloat(m[1].split(',')[0]);
+            if (Number.isFinite(n) && n > 0) return n;
+        }
+    } catch (e) { /* ignore */ }
+    return zoomLevel / 100 || 1;
+}
+
+function _invalidateSyncIndex() {
+    _syncIndexDirty = true;
+}
+
+function _previewLayoutTop(el, scroller, scale) {
+    const scRect = scroller.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    return scroller.scrollTop + (r.top - scRect.top) / scale;
+}
+
+function _buildLineSyncIndex() {
+    if (!editorView || !editorView.state || !previewEl) return [];
+    const scroller = previewEl.parentElement;
+    if (!scroller) return [];
+    const doc = editorView.state.doc;
+    const scale = _panelScale();
+    const items = [];
+    // 普通可编辑块用 data-md-start/end（字符区间）；
+    // 表格行用 render.js 标注的 data-md-row-line（0-based 行号）做逐行锚点。
+    const els = previewEl.querySelectorAll('[data-md-start], [data-md-row-line]');
+    for (let i = 0; i < els.length; i++) {
+        const el = els[i];
+        let l1 = 0, l2 = 0;
+        const rowLine = parseInt(el.getAttribute('data-md-row-line'), 10);
+        if (el.hasAttribute('data-md-row-line') && Number.isFinite(rowLine)) {
+            l1 = rowLine + 1;
+            l2 = rowLine + 1;
+        } else {
+            if (el.getAttribute('data-md-synthetic') === '1') continue;
+            let start = parseInt(el.getAttribute('data-md-sync-start'), 10);
+            let end = parseInt(el.getAttribute('data-md-sync-end'), 10);
+            if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+                start = parseInt(el.getAttribute('data-md-start'), 10);
+                end = parseInt(el.getAttribute('data-md-end'), 10);
+            }
+            if (!Number.isFinite(start) || start < 0 || start > doc.length) continue;
+            if (!Number.isFinite(end) || end <= start) continue;
+            end = Math.min(end, doc.length);
+            l1 = doc.lineAt(start).number;
+            l2 = doc.lineAt(Math.max(start, end - 1)).number;
+        }
+        const h = el.offsetHeight || 0;
+        if (h <= 0) continue;
+        const top = _previewLayoutTop(el, scroller, scale);
+        items.push({ l1: l1, l2: l2, top: top, bottom: top + h });
+    }
+    // 标题始终带 data-line（目录解析得到，行号可靠）：作为兜底锚点，
+    // 即使某个标题没匹配到 data-md-start 也能参与同步。
+    const heads = previewEl.querySelectorAll(
+        'h1[data-line], h2[data-line], h3[data-line], ' +
+        'h4[data-line], h5[data-line], h6[data-line]');
+    for (let i = 0; i < heads.length; i++) {
+        const el = heads[i];
+        const ln = parseInt(el.getAttribute('data-line'), 10);
+        if (!Number.isFinite(ln) || ln < 0) continue;
+        const h = el.offsetHeight || 0;
+        if (h <= 0) continue;
+        const top = _previewLayoutTop(el, scroller, scale);
+        items.push({ l1: ln + 1, l2: ln + 1, top: top, bottom: top + h });
+    }
+    items.sort((a, b) => (a.l1 - b.l1) || (a.top - b.top));
+
+    // anchors: {line, top}，line 为 1-based 源码行号
+    const anchors = [{ line: 1, top: 0 }];
+    let lastL2 = 0;
+    for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        // 嵌套/重叠块只保留先出现的一块，避免同一段内容被映射两次
+        if (it.l1 <= lastL2) continue;
+        const prev = anchors[anchors.length - 1];
+        const top = Math.max(prev.top, it.top);
+        if (it.l1 > prev.line) {
+            anchors.push({ line: it.l1, top: top });
+        } else {
+            prev.top = Math.max(prev.top, top);
+        }
+        const endTop = Math.max(top, it.bottom);
+        const last = anchors[anchors.length - 1];
+        const endLine = it.l2 + 1;
+        if (endLine > last.line) {
+            anchors.push({ line: endLine, top: endTop });
+        } else {
+            last.top = Math.max(last.top, endTop);
+        }
+        lastL2 = it.l2;
+    }
+    const last = anchors[anchors.length - 1];
+    if (last.line < doc.lines) {
+        anchors.push({ line: doc.lines, top: last.top });
+    }
+    // 保证 top 单调不减（负 margin / 浮动元素等极端布局下仍可二分）
+    for (let i = 1; i < anchors.length; i++) {
+        if (anchors[i].top < anchors[i - 1].top) {
+            anchors[i].top = anchors[i - 1].top;
+        }
+    }
+    return anchors;
+}
+
+function _ensureSyncIndex(force) {
+    const now = Date.now();
+    if (force || _syncIndexDirty || !_syncIndex.length ||
+        now - _syncIndexAt > 1500) {
+        try { _syncIndex = _buildLineSyncIndex(); } catch (e) {
+            console.warn('[sync] build index failed', e);
+            _syncIndex = [];
+        }
+        _syncIndexAt = now;
+        _syncIndexDirty = false;
+    }
+    return _syncIndex;
+}
+
+// 源码行号（可为小数）→ 预览内容坐标 top（布局坐标）
+function _previewTopForSourceLine(lineFloat) {
+    const a = _ensureSyncIndex();
+    if (!a.length) return null;
+    const docLines = editorView.state.doc.lines;
+    const ln = Math.max(1, Math.min(docLines, lineFloat));
+    if (ln <= a[0].line) return a[0].top;
+    const last = a[a.length - 1];
+    if (ln >= last.line) return last.top;
+    let lo = 0, hi = a.length - 1;
+    while (lo + 1 < hi) {
+        const mid = (lo + hi) >> 1;
+        if (a[mid].line <= ln) lo = mid; else hi = mid;
+    }
+    const A = a[lo], B = a[hi];
+    if (B.line === A.line) return B.top;
+    const t = (ln - A.line) / (B.line - A.line);
+    return A.top + (B.top - A.top) * t;
+}
+
+// 预览内容坐标 top → 源码行号（可为小数）
+function _sourceLineForPreviewTop(top) {
+    const a = _ensureSyncIndex();
+    if (!a.length) return null;
+    if (top <= a[0].top) return a[0].line;
+    const last = a[a.length - 1];
+    if (top >= last.top) return last.line;
+    let lo = 0, hi = a.length - 1;
+    while (lo + 1 < hi) {
+        const mid = (lo + hi) >> 1;
+        if (a[mid].top <= top) lo = mid; else hi = mid;
+    }
+    const A = a[lo], B = a[hi];
+    if (B.top === A.top) return B.line;
+    const t = (top - A.top) / (B.top - A.top);
+    return A.line + (B.line - A.line) * t;
+}
+
+// 编辑区视口顶端对应的源码字符位置。
+// posAtCoords 在缩放（transform）下会按 scaleX/scaleY 正确换算；
+// 拿不到时退回 lineBlockAtHeight —— 注意它接收的是“视觉坐标”。
+function _editorTopSourcePos(scale) {
+    if (!editorView) return null;
+    const scroller = document.querySelector('#editor .cm-scroller');
+    if (!scroller) return null;
+    const scRect = scroller.getBoundingClientRect();
+    try {
+        const contentRect = editorView.contentDOM.getBoundingClientRect();
+        const x = contentRect.left + Math.min(12, Math.max(1, contentRect.width / 5));
+        const pos = editorView.posAtCoords({ x: x, y: scRect.top + 2 });
+        if (pos != null) return pos;
+    } catch (e) { /* ignore */ }
+    try {
+        const block = editorView.lineBlockAtHeight(
+            scroller.scrollTop * (scale || 1) + 1);
+        if (block) return block.from;
+    } catch (e) { /* ignore */ }
+    return null;
+}
+
+// 编辑区视口顶端对应的源码行号（含行内小数比例）
+function _editorTopSourceLine(scale) {
+    const pos = _editorTopSourcePos(scale);
+    if (pos == null || !editorView) return null;
+    const doc = editorView.state.doc;
+    const line = doc.lineAt(pos);
+    const frac = line.length > 0
+        ? Math.max(0, Math.min(1, (pos - line.from) / line.length))
+        : 0;
+    return line.number + frac;
+}
+
+// 源码行号（可为小数）→ 编辑区让该行落在视口顶端所需的 scrollTop（布局坐标）。
+function _editorScrollTopForSourceLine(lineFloat, scale) {
+    if (!editorView) return null;
+    const doc = editorView.state.doc;
+    const ln = Math.max(1, Math.min(doc.lines, Math.floor(lineFloat)));
+    const frac = Math.max(0, Math.min(1, lineFloat - ln));
+    try {
+        const line = doc.line(ln);
+        const block = editorView.lineBlockAt(line.from);
+        if (!block) return null;
+        let visualTop = block.top;
+        if (frac > 0) visualTop += Math.max(0, block.height) * frac;
+        return visualTop / (scale || 1);
+    } catch (e) {
+        return null;
+    }
+}
+
 function syncEditorToPreview() {
     if (mode !== 'split' || !editorView || !previewEl) return;
     const editorScroller = document.querySelector('#editor .cm-scroller');
@@ -2494,17 +2753,21 @@ function syncEditorToPreview() {
         return;
     }
     if (editorMax <= 0) return;
-    if (editorScroller.scrollTop >= editorMax - 2) {
-        if (previewMax > 0) _setScrollTop(previewScroller, previewMax);
-        return;
-    }
 
-    // 按“行号比例”映射：两侧内容高度不同（字体/行高不同），
-    // 用行比例才能保证开头/中间/结尾都一一对应。
-    const line = Math.round((editorScroller.scrollTop / editorMax) * doc.lines);
-    const target = Math.max(0, Math.min(previewMax,
-        (line / doc.lines) * previewMax));
-    if (Math.abs(previewScroller.scrollTop - target) < 1) return;
+    // ★ 同步修复：按“源码行 → 预览块布局位置”映射。
+    //   旧实现用整篇高度比例，图片/表格/标题等行距差异会累积成几十行漂移。
+    const scale = _panelScale();
+    const line = _editorTopSourceLine(scale);
+    let target = line == null ? null : _previewTopForSourceLine(line);
+    if (target == null) {
+        // 兜底：锚点不可用时退回行数比例（正常不会走到这里）
+        const ratio = editorMax > 0 ? editorScroller.scrollTop / editorMax : 0;
+        const fallbackLine = ratio * doc.lines + 1;
+        target = Math.max(0, Math.min(previewMax,
+            (fallbackLine / doc.lines) * previewMax));
+    }
+    target = Math.max(0, Math.min(previewMax, target));
+    if (Math.abs(previewScroller.scrollTop - target) < 0.5) return;
     _setScrollTop(previewScroller, target);
 }
 
@@ -2523,15 +2786,16 @@ function syncPreviewToEditor() {
         return;
     }
     if (previewMax <= 0) return;
-    if (previewScroller.scrollTop >= previewMax - 2) {
-        if (editorMax > 0) _setScrollTop(editorScroller, editorMax);
-        return;
-    }
 
-    const line = Math.round((previewScroller.scrollTop / previewMax) * doc.lines);
-    const target = Math.max(0, Math.min(editorMax,
-        (line / doc.lines) * editorMax));
-    if (Math.abs(editorScroller.scrollTop - target) < 1) return;
+    const scale = _panelScale();
+    const line = _sourceLineForPreviewTop(previewScroller.scrollTop);
+    let target = line == null ? null : _editorScrollTopForSourceLine(line, scale);
+    if (target == null) {
+        const lineNo = Math.round((previewScroller.scrollTop / Math.max(1, previewMax)) * doc.lines);
+        target = Math.max(0, Math.min(editorMax, (lineNo / doc.lines) * editorMax));
+    }
+    target = Math.max(0, Math.min(editorMax, target));
+    if (Math.abs(editorScroller.scrollTop - target) < 0.5) return;
     _setScrollTop(editorScroller, target);
 }
 
@@ -2585,10 +2849,17 @@ function onPreviewScrollEvent() {
 
 function setupSyncAnchorRefresh() {
     const schedule = () => {
+        _invalidateSyncIndex();
         if (window.__mkAnchorRefreshTimer) return;
         window.__mkAnchorRefreshTimer = setTimeout(() => {
             window.__mkAnchorRefreshTimer = null;
             try { updateSyncAnchors(); } catch (e) { /* ignore */ }
+            _invalidateSyncIndex();
+            // 图片/公式加载完成后预览高度会变：立刻按编辑区当前位置补一次同步，
+            // 否则用户静止时会看到两栏错位，直到下一次滚动才恢复。
+            if (mode === 'split' && !_scrollLock) {
+                try { syncEditorToPreview(); } catch (e) { /* ignore */ }
+            }
         }, 150);
     };
 
@@ -2758,6 +3029,42 @@ window.__mkSyncDebug = () => ({
         previewScrollTop: (previewEl && previewEl.parentElement
             ? previewEl.parentElement.scrollTop : null),
     });
+
+// ★ 同步滚动诊断（自动化测试 / 排查用）：返回当前坐标与锚点索引
+window.__mkSyncProbe = function () {
+    try {
+        const es = document.querySelector('#editor .cm-scroller');
+        const ps = previewEl && previewEl.parentElement;
+        if (!es || !ps) return null;
+        const scale = _panelScale();
+        const idx = _ensureSyncIndex(true);
+        const pos = _editorTopSourcePos(scale);
+        const line = _editorTopSourceLine(scale);
+        const previewLine = ps.scrollTop <= 1 ? 1 : _sourceLineForPreviewTop(ps.scrollTop);
+        return {
+            ok: true,
+            scale: scale,
+            zoom: zoomLevel,
+            editorScrollTop: es.scrollTop,
+            previewScrollTop: ps.scrollTop,
+            editorMax: es.scrollHeight - es.clientHeight,
+            previewMax: ps.scrollHeight - ps.clientHeight,
+            pos: pos,
+            line: pos == null ? null : editorView.state.doc.lineAt(pos).number,
+            lineFloat: line,
+            target: line == null ? null : _previewTopForSourceLine(line),
+            previewLine: previewLine,
+            previewToEditorTarget: previewLine == null ? null
+                : _editorScrollTopForSourceLine(previewLine, scale),
+            anchors: idx.length,
+            head: idx.slice(0, 6),
+            tail: idx.slice(-4),
+            all: idx,
+        };
+    } catch (e) {
+        return { ok: false, error: String(e) };
+    }
+};
 
     try {
         if (document.fonts && document.fonts.ready) {
@@ -5590,10 +5897,18 @@ function setupGlobalKeyboard() {
         //   之前这里把 Ctrl+Z / Ctrl+B 等全局拦截，导致：
         //     - Ctrl+Z 撤销整个 CodeMirror 文档（甚至退回到打开文档之前）；
         //     - Ctrl+B 变成切换目录而不是加粗。
+        // ★ 同步修复：CodeMirror 的 .cm-content 自身也是 contenteditable，
+        //   只判断 contenteditable 会把“编辑区”误当成“预览编辑态”，
+        //   Ctrl+B 因此被吞掉、无法开关目录。必须同时限定节点在 #preview 内。
         const activeEl = document.activeElement;
+        const inPreviewEditable = (node) => {
+            if (!node || !previewEl) return false;
+            if (!previewEl.contains(node)) return false;
+            return isInsideContentEditable(node);
+        };
         const editingInPreview =
-            isInsideContentEditable(activeEl) ||
-            isInsideContentEditable(getSelectionAnchorNode());
+            inPreviewEditable(activeEl) ||
+            inPreviewEditable(getSelectionAnchorNode());
         if (editingInPreview && (
                 k === 'z' || k === 'y' || k === 'b' ||
                 k === 'i' || k === 'u')) {

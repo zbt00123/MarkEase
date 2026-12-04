@@ -257,17 +257,26 @@ class PlatformBase:
     def open_directory(self, path, select_path=None):
         """在文件管理器中打开目录（可选选中其中的文件）。"""
         folder = path if os.path.isdir(path) else os.path.dirname(path)
+        if select_path and os.path.exists(select_path):
+            # 有明确要选中的文件时，优先走平台自己的“定位”实现
+            try:
+                result = self.reveal(select_path)
+                if result.get('ok'):
+                    return result
+            except Exception:
+                pass
         opener = 'open' if self.is_macos else 'xdg-open'
         subprocess.Popen([opener, folder])
         return {'ok': True}
 
     def reveal(self, path):
-        """在文件管理器中显示并选中文件。"""
+        """在文件管理器中显示并选中文件（默认退化为打开所在目录）。"""
         path = os.path.abspath(path)
         if not os.path.exists(path):
             return {'ok': False, 'error': '文件不存在：' + path}
         try:
-            return self.open_directory(path)
+            folder = path if os.path.isdir(path) else os.path.dirname(path)
+            return self.open_directory(folder)
         except Exception as e:
             return {'ok': False, 'error': str(e)}
 

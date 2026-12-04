@@ -1382,6 +1382,10 @@
                 preEl.setAttribute('data-md-editable', '1');
                 preEl.setAttribute('data-md-start', String(blk.contentStart));
                 preEl.setAttribute('data-md-end', String(blk.contentEnd));
+                // 同步滚动锚点用“整个围栏块”（含 ``` 围栏行），
+                // 否则最后一行/结束围栏会落到块外，边界处偏移 1~2 行。
+                preEl.setAttribute('data-md-sync-start', String(blk.fullStart));
+                preEl.setAttribute('data-md-sync-end', String(blk.fullEnd));
                 preEl.setAttribute('data-md-old-text', blk.content);
                 preEl.setAttribute('data-md-kind', 'codeblock');
                 preEl.setAttribute('contenteditable', 'false');
@@ -1512,7 +1516,20 @@
         var SEP_RE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?\s*$/;
 
         var i = 0;
+        var fence = null;  // 代码块内的 | ... | 不能当作表格
         while (i < lines.length - 1) {
+            var fm = /^\s*(`{3,}|~{3,})/.exec(lines[i]);
+            if (fm) {
+                if (!fence) {
+                    fence = { ch: fm[1].charAt(0), len: fm[1].length };
+                } else if (fm[1].charAt(0) === fence.ch &&
+                           fm[1].length >= fence.len) {
+                    fence = null;
+                }
+                i++;
+                continue;
+            }
+            if (fence) { i++; continue; }
             if (lines[i].indexOf('|') === -1) { i++; continue; }
             if (!SEP_RE.test(lines[i + 1])) { i++; continue; }
             var j = i + 2;
@@ -1550,6 +1567,14 @@
 
             var rows = domTable.querySelectorAll('tr');
             for (var r = 0; r < rows.length; r++) {
+                // ★ 同步滚动锚点：表格每一行对应源码行（行高差异很大，
+                //   只按整张表插值会漂移）。第 0 行是表头，之后依次跳过
+                //   分隔行（startLine + 1）。
+                var rowSrcLine = (r === 0)
+                    ? info.startLine
+                    : Math.min(info.endLine, info.startLine + r + 1);
+                rows[r].setAttribute('data-md-row-line', String(rowSrcLine));
+
                 var cells = rows[r].children;
                 for (var c = 0; c < cells.length; c++) {
                     var cell = cells[c];

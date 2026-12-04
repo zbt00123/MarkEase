@@ -412,8 +412,78 @@ class LinuxPlatform(PlatformBase):
     def open_directory(self, path, select_path=None):
         import subprocess
         folder = path if os.path.isdir(path) else os.path.dirname(path)
-        subprocess.Popen(['xdg-open', folder])
-        return {'ok': True}
+        if select_path and os.path.exists(select_path):
+            result = self.reveal(select_path)
+            if result.get('ok'):
+                return result
+        try:
+            subprocess.Popen(['xdg-open', folder])
+            return {'ok': True}
+        except Exception as e:
+            return {'ok': False, 'error': str(e)}
+
+    def reveal(self, path):
+        """在 Linux 文件管理器中打开目录并选中文件。
+
+        xdg-open 只能打开目录、无法选中文件，这里按可靠性依次尝试：
+        1. org.freedesktop.FileManager1.ShowItems（Nautilus / Dolphin /
+           Nemo / Caja 等主流文件管理器都实现了该接口）；
+        2. 各文件管理器自带的 ``--select`` 参数；
+        3. 最后才退化为 xdg-open 打开所在目录。
+        """
+        import subprocess
+        from urllib.parse import quote
+
+        path = os.path.abspath(path or '')
+        if not os.path.exists(path):
+            return {'ok': False, 'error': '文件不存在：' + path}
+        folder = path if os.path.isdir(path) else os.path.dirname(path)
+
+        # 1) 标准 D-Bus 接口（URI 先 percent-encode，避免空格/逗号破坏参数）
+        uri = 'file://' + quote(path.replace('\\', '/'), safe='/')
+        dbus_send = shutil.which('dbus-send')
+        if dbus_send:
+            try:
+                proc = subprocess.run(
+                    [dbus_send, '--session', '--print-reply',
+                     '--dest=org.freedesktop.FileManager1',
+                     '--type=method_call',
+                     '/org/freedesktop/FileManager1',
+                     'org.freedesktop.FileManager1.ShowItems',
+                     'array:string:' + uri, 'string:'],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=5,
+                )
+                if proc.returncode == 0:
+                    return {'ok': True}
+            except Exception:
+                pass
+
+        # 2) 常见文件管理器的 --select
+        for prog, args in (
+            ('nautilus', ['--select']),
+            ('dolphin', ['--select']),
+            ('nemo', ['--select']),
+            ('caja', ['--select']),
+        ):
+            exe = shutil.which(prog)
+            if not exe:
+                continue
+            try:
+                cmd = [exe] + args + [path]
+                subprocess.Popen(cmd, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL)
+                return {'ok': True}
+            except Exception:
+                continue
+
+        # 3) 兜底：打开所在目录
+        try:
+            subprocess.Popen(['xdg-open', folder])
+            return {'ok': True, 'fallback': 'open_folder'}
+        except Exception as e:
+            return {'ok': False, 'error': str(e)}
 
     # ---------- PDF ----------
     def supports_pdf_export(self):
