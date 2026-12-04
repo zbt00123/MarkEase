@@ -474,5 +474,8 @@
   "image_toolbar_unlock": "Unlock aspect ratio",
   "image_toolbar_reset": "Reset image size",
   "image_toolbar_replace": "Replace image",
-  "image_toolbar_title_ph": "Image title (optional)"
+  "image_toolbar_title_ph": "Image title (optional)",
+  "help_context_copy": "Copy",
+  "help_context_search_web": "Search on the web",
+  "help_context_find": "Find in help"
 }

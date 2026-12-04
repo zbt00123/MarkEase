@@ -521,6 +521,12 @@ class AboutApi:
         info['version'] = _read_version_from_file()
         return info
 
+    def open_external_url(self, url):
+        """帮助窗口右键“在浏览器中搜索”使用。"""
+        if self._main_api is not None and hasattr(self._main_api, 'open_external_url'):
+            return self._main_api.open_external_url(url)
+        return {'ok': False, 'error': 'main api missing'}
+
     def get_help_doc(self, lang=None):
         """帮助窗口：读取对应语言的 docs/help/<lang>.md。"""
         if self._main_api is not None and hasattr(self._main_api, 'get_help_doc'):
@@ -1596,6 +1602,73 @@ class Api:
         return result
 
 
+    def _window_handle(self, window):
+        try:
+            native = getattr(window, 'native', None)
+            cands = [native, getattr(native, 'window', None),
+                     getattr(native, 'form', None),
+                     getattr(native, 'webview', None)]
+            for cand in cands:
+                if cand is None:
+                    continue
+                for attr in ('Handle', 'handle'):
+                    try:
+                        value = getattr(cand, attr)
+                    except Exception:
+                        continue
+                    if value:
+                        try:
+                            return int(value.ToInt64())
+                        except Exception:
+                            return int(value)
+        except Exception:
+            pass
+        return None
+
+    def _bring_window_to_front(self, window):
+        """恢复并尽量把子窗口切到最前（帮助窗口被主窗口遮挡时使用）。"""
+        if window is None:
+            return False
+        try:
+            window.restore()
+        except Exception:
+            pass
+        if platform.is_windows:
+            try:
+                import ctypes
+                hwnd = self._window_handle(window)
+                if hwnd:
+                    user32 = ctypes.windll.user32
+                    user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+                    user32.BringWindowToTop(hwnd)
+                    user32.SetForegroundWindow(hwnd)
+                    return True
+            except Exception:
+                pass
+        try:
+            window.show()
+            return True
+        except Exception:
+            return False
+
+    def _child_window_center(self, width, height):
+        try:
+            pos = platform.child_window_position(self._window, width, height)
+            if pos:
+                return pos
+        except Exception:
+            pass
+        try:
+            info = self._window.evaluate_js(
+                '({x: window.screenX, y: window.screenY,'
+                ' w: window.outerWidth, h: window.outerHeight})')
+            if isinstance(info, dict) and info.get('w'):
+                return (int(info['x'] + (info['w'] - width) / 2),
+                        int(info['y'] + (info['h'] - height) / 2))
+        except Exception:
+            pass
+        return None
+
     def _get_about_window_title(self):
         return self._get_translation('about_title', '关于 MarkEase')
 
@@ -1603,9 +1676,16 @@ class Api:
         return self._get_translation('help_title', 'MarkEase 帮助')
 
     def open_about_window(self):
+        about_pos = self._child_window_center(520, 580)
         if self._about_window is not None:
             try:
                 self._about_window.restore()
+                if about_pos:
+                    try:
+                        self._about_window.move(about_pos[0], about_pos[1])
+                    except Exception:
+                        pass
+                self._bring_window_to_front(self._about_window)
                 return {'ok': True, 'focused': True}
             except Exception:
                 self._about_window = None
@@ -1616,21 +1696,6 @@ class Api:
         url = f'http://127.0.0.1:{self._asset_port}/web/about.html'
 
         about_window = None
-        about_pos = None
-        try:
-            about_pos = platform.child_window_position(self._window, 520, 580)
-        except Exception:
-            about_pos = None
-        if not about_pos:
-            try:
-                info = self._window.evaluate_js(
-                    '({x: window.screenX, y: window.screenY,'
-                    ' w: window.outerWidth, h: window.outerHeight})')
-                if isinstance(info, dict) and info.get('w'):
-                    about_pos = (int(info['x'] + (info['w'] - 520) / 2),
-                                 int(info['y'] + (info['h'] - 580) / 2))
-            except Exception:
-                about_pos = None
         try:
             about_kwargs = dict(
                 title=title,
@@ -1675,6 +1740,7 @@ class Api:
         about_api.set_window(about_window)
         self._about_window = about_window
         self._picker_windows.append(about_window)
+        self._bring_window_to_front(about_window)
 
         def _on_closed():
             if self._about_window is about_window:
@@ -1708,7 +1774,7 @@ class Api:
     def open_help_window(self):
         if self._help_window is not None:
             try:
-                self._help_window.restore()
+                self._bring_window_to_front(self._help_window)
                 return {'ok': True, 'focused': True}
             except Exception:
                 self._help_window = None
@@ -1798,6 +1864,7 @@ class Api:
         help_api.set_window(help_window)
         self._help_window = help_window
         self._picker_windows.append(help_window)
+        self._bring_window_to_front(help_window)
 
         def _on_closed():
             if self._help_window is help_window:

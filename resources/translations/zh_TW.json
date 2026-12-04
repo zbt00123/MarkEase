@@ -474,5 +474,8 @@
   "image_toolbar_unlock": "解除寬高比",
   "image_toolbar_reset": "重設圖片大小",
   "image_toolbar_replace": "替換圖片",
-  "image_toolbar_title_ph": "圖片標題（選填）"
+  "image_toolbar_title_ph": "圖片標題（選填）",
+  "help_context_copy": "複製",
+  "help_context_search_web": "在瀏覽器中搜尋",
+  "help_context_find": "在說明中尋找"
 }

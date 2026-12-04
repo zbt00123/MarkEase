@@ -709,6 +709,95 @@
         }
     }
 
+    function setupContextMenu() {
+        let menu = null;
+
+        function close() {
+            if (menu && menu.parentNode) menu.parentNode.removeChild(menu);
+            menu = null;
+        }
+
+        function makeButton(text, disabled, handler) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = text;
+            btn.disabled = !!disabled;
+            if (!disabled) {
+                btn.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    try { handler(); } finally { close(); }
+                });
+            }
+            return btn;
+        }
+
+        function show(x, y, text) {
+            close();
+            menu = document.createElement('div');
+            menu.className = 'help-context-menu';
+            menu.setAttribute('role', 'menu');
+
+            menu.appendChild(makeButton(
+                T('help_context_copy', '复制'), !text, function () {
+                    try {
+                        const ta = document.createElement('textarea');
+                        ta.value = text;
+                        ta.style.position = 'fixed';
+                        ta.style.left = '-9999px';
+                        ta.style.top = '0';
+                        document.body.appendChild(ta);
+                        ta.select();
+                        document.execCommand('copy');
+                        document.body.removeChild(ta);
+                    } catch (e) { /* ignore */ }
+                }));
+            menu.appendChild(makeButton(
+                T('help_context_search_web', '在浏览器中搜索'), !text, function () {
+                    const url = 'https://www.google.com/search?q=' +
+                        encodeURIComponent(text);
+                    try { api.open_external_url(url); } catch (e) { /* ignore */ }
+                }));
+            menu.appendChild(makeButton(
+                T('help_context_find', '在帮助中查找'), !text, function () {
+                    if (!searchInput) return;
+                    searchInput.value = text;
+                    searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+                    searchInput.focus();
+                }));
+
+            document.body.appendChild(menu);
+            const rect = menu.getBoundingClientRect();
+            let left = x;
+            let top = y;
+            if (left + rect.width > window.innerWidth - 8) {
+                left = window.innerWidth - rect.width - 8;
+            }
+            if (top + rect.height > window.innerHeight - 8) {
+                top = window.innerHeight - rect.height - 8;
+            }
+            menu.style.left = Math.max(8, left) + 'px';
+            menu.style.top = Math.max(8, top) + 'px';
+        }
+
+        document.addEventListener('contextmenu', function (e) {
+            if (!contentEl || !contentEl.contains(e.target)) return;
+            const text = String(window.getSelection().toString() || '').trim();
+            e.preventDefault();
+            if (!text) { close(); return; }
+            show(e.clientX, e.clientY, text);
+        });
+
+        document.addEventListener('mousedown', function (e) {
+            if (menu && !menu.contains(e.target)) close();
+        }, true);
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') close();
+        }, true);
+        window.addEventListener('scroll', close, true);
+        window.addEventListener('resize', close);
+    }
+
     async function init() {
         contentEl = $('help-content');
         contentWrap = $('help-content-wrap');
@@ -729,6 +818,7 @@
         await loadIcon();
 
         setupSearch();
+        setupContextMenu();
         setupLightbox();
         wireLinks();
 

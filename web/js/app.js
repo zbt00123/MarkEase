@@ -1606,6 +1606,8 @@ function zoomReset() {
 function setMode(newMode) {
     // ★ v2.1.3：切换模式前先提交预览编辑态内容
     commitActivePreviewEdit();
+    // 切换模式时清掉图片锚点 / 参考线 / 浮动工具栏，避免残留到编辑或分屏模式
+    if (window.PreviewImageResize) window.PreviewImageResize.hide();
     mode = newMode;
     mainEl.setAttribute('data-mode', mode);
     if (window.Toolbar) {

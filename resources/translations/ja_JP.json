@@ -474,5 +474,8 @@
   "image_toolbar_unlock": "縦横比を解除",
   "image_toolbar_reset": "画像サイズをリセット",
   "image_toolbar_replace": "画像を置換",
-  "image_toolbar_title_ph": "画像タイトル（任意）"
+  "image_toolbar_title_ph": "画像タイトル（任意）",
+  "help_context_copy": "コピー",
+  "help_context_search_web": "ブラウザで検索",
+  "help_context_find": "ヘルプ内を検索"
 }
