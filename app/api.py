@@ -1557,8 +1557,24 @@ class Api:
                     if exe and os.path.isfile(exe):
                         subprocess.Popen([exe, '--search', query])
                         return {'ok': True}
+            if family == 'safari':
+                url = self._safari_search_url()
+                if not url:
+                    import subprocess
+                    from urllib.parse import quote
+                    subprocess.Popen([
+                        'open', 'x-web-search://?' + quote(query, safe='')
+                    ])
+                    return {'ok': True}
             search_url = self._default_search_url()
             if not search_url:
+                if platform.is_macos:
+                    import subprocess
+                    from urllib.parse import quote
+                    subprocess.Popen([
+                        'open', 'x-web-search://?' + quote(query, safe='')
+                    ])
+                    return {'ok': True}
                 return {'ok': False, 'error': '无法读取默认搜索引擎'}
             if '{searchTerms}' in search_url:
                 url = search_url.replace('{searchTerms}', quote_plus(query))
@@ -1598,6 +1614,29 @@ class Api:
                     return 'edge'
                 if 'chrome' in name or 'chromium' in name:
                     return 'chrome'
+            elif platform.is_macos:
+                import plistlib
+                import subprocess
+                raw = subprocess.check_output(
+                    ['defaults', 'export',
+                     'com.apple.LaunchServices/com.apple.launchservices.secure',
+                     '-'], stderr=subprocess.DEVNULL)
+                data = plistlib.loads(raw)
+                for handler in data.get('LSHandlers', []):
+                    if handler.get('LSHandlerURLScheme') != 'http':
+                        continue
+                    bundle = str(handler.get('LSHandlerRoleAll') or
+                                 handler.get('LSHandlerRoleViewer') or '').lower()
+                    if 'safari' in bundle:
+                        return 'safari'
+                    if 'firefox' in bundle:
+                        return 'firefox'
+                    if 'edge' in bundle:
+                        return 'edge'
+                    if 'chrome' in bundle or 'chromium' in bundle:
+                        return 'chrome'
+                    if 'brave' in bundle:
+                        return 'chrome'
         except Exception:
             pass
         return ''
@@ -1706,8 +1745,56 @@ class Api:
                     continue
         return ''
 
+    def _safari_search_url(self):
+        import os
+        import plistlib
+        home = os.path.expanduser('~')
+        paths = [
+            os.path.join(home, 'Library', 'Preferences',
+                         '.GlobalPreferences.plist'),
+            os.path.join(home, 'Library', 'Preferences',
+                         'com.apple.Safari.plist'),
+        ]
+        provider = ''
+        for path in paths:
+            try:
+                with open(path, 'rb') as f:
+                    data = plistlib.load(f)
+                if not isinstance(data, dict):
+                    continue
+                web = data.get('NSPreferredWebServices') or {}
+                if isinstance(web, dict):
+                    search = web.get('NSWebServicesProviderWebSearch') or {}
+                    if isinstance(search, dict):
+                        provider = str(search.get('NSProviderIdentifier') or '')
+                if not provider:
+                    provider = str(data.get('SearchProviderIdentifier') or '')
+                if provider:
+                    break
+            except Exception:
+                continue
+        p = provider.lower()
+        if 'google' in p:
+            return 'https://www.google.com/search?q={searchTerms}'
+        if 'bing' in p:
+            return 'https://www.bing.com/search?q={searchTerms}'
+        if 'yahoo' in p:
+            return 'https://search.yahoo.com/search?p={searchTerms}'
+        if 'baidu' in p:
+            return 'https://www.baidu.com/s?wd={searchTerms}'
+        if 'duckduckgo' in p or 'duck' in p:
+            return 'https://duckduckgo.com/?q={searchTerms}'
+        if 'yandex' in p:
+            return 'https://yandex.com/search/?text={searchTerms}'
+        return ''
+
     def _default_search_url(self):
         family = self._default_browser_family()
+        if family == 'safari':
+            url = self._safari_search_url()
+            if url:
+                return url
+            return ''
         if family == 'firefox':
             url = self._firefox_search_url()
             if url:

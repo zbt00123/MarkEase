@@ -1437,12 +1437,22 @@ def main():
 
     platform.init_app_integration()
 
+    # 恢复上次窗口大小（Deepin 等高分屏环境首次默认窗口可能偏小）
+    win_w, win_h = 1200, 800
+    try:
+        saved_w = int(api._settings.get('window_width', 1200))
+        saved_h = int(api._settings.get('window_height', 800))
+        if saved_w >= 800 and saved_h >= 600:
+            win_w, win_h = saved_w, saved_h
+    except Exception:
+        pass
+
     kwargs = dict(
         title='MarkEase',
         url=url,
         js_api=api,
-        width=1200,
-        height=800,
+        width=win_w,
+        height=win_h,
         min_size=(800, 600),
     )
 
@@ -1484,10 +1494,41 @@ def main():
                    'platform.get_native_menu raised',
                    exception=e)
 
+    _geometry_state = {'timer': None}
+
+    def _save_window_geometry(width=None, height=None):
+        try:
+            w = int(width if width is not None else window.width)
+            h = int(height if height is not None else window.height)
+            if w < 800 or h < 600:
+                return
+            if (int(api._settings.get('window_width', 1200)) != w or
+                    int(api._settings.get('window_height', 800)) != h):
+                api._settings.set('window_width', w)
+                api._settings.set('window_height', h)
+        except Exception as e:
+            print(f'[MarkEase] save window geometry failed: {e}')
+
+    def _queue_window_geometry(width, height):
+        if _geometry_state['timer'] is not None:
+            try:
+                _geometry_state['timer'].cancel()
+            except Exception:
+                pass
+        timer = threading.Timer(
+            0.45, lambda: _save_window_geometry(width, height))
+        timer.daemon = True
+        _geometry_state['timer'] = timer
+        timer.start()
+
+    def on_resized(width, height):
+        _queue_window_geometry(width, height)
+
     def on_closing():
         # ★ 修复死锁：不能在 closing 回调里同步调用 evaluate_js。
         #   改用独立线程 + 小延迟异步通知前端弹窗。
         global _APP_SHUTTING_DOWN
+        _save_window_geometry()
         try:
             if api._force_close:
                 _APP_SHUTTING_DOWN = True
@@ -1617,6 +1658,7 @@ def main():
                 _start_open_file_test(window, _open_file_test)
 
     window.events.loaded += on_loaded
+    window.events.resized += on_resized
     window.events.closing += on_closing
     window.events.closed += on_closed
 
