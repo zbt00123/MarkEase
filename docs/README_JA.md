@@ -72,6 +72,12 @@
 
 - ヘッダーと左 / 中央 / 右の配置を、書いたとおりに表示
 - プレビュー上でセルをダブルクリックして編集でき、太字・斜体・インラインコードにも対応
+- フローティングツールで行/列の挿入、配置変更、自動採番ができます
+
+### 🖼️ 画像
+
+- プレビューで画像をクリックすると、破線ガイドと 10px スナップ付きでサイズ変更できます
+- フローティングツールバーで幅/高さ、タイトル、画像の置換ができ、右下は元の比率を保ちます
 
 ### 🌍 言語とテーマ
 
@@ -122,6 +128,7 @@
 | シンタックスハイライト | <img src="Pic/P_04_ja.png" width="400"/> |
 | 数式 | <img src="Pic/P_05_ja.png" width="400"/> |
 | 表のセル編集 | <img src="Pic/P_06_ja.png" width="400"/> |
+| 画像ツールバーとサイズ変更 | <img src="Pic/P_09_ja.png" width="400"/> |
 | タスクリスト + 目次 | <img src="Pic/P_07_ja.png" width="400"/> |
 | 言語の切り替え | <img src="Pic/P_08_ja.png" width="400"/> |
 
@@ -140,6 +147,7 @@
    | macOS Intel | `MarkEase_v*_macOS_x86_64.dmg` |
    | macOS Apple Silicon | `MarkEase_v*_macOS_arm64.dmg` |
    | Linux amd64 | `MarkEase_v*_Linux_amd64.deb`（推奨）または `..._Linux_amd64.tar.gz` |
+   | Linux arm64 | `MarkEase_v*_Linux_arm64.deb`（推奨）または `..._Linux_arm64.tar.gz` |
 
    > `x86_64` は 64 ビット Intel / AMD、`arm64` は Apple Silicon / ARM64 です。Linux パッケージは Debian のアーキテクチャ名 `amd64` を使用します。
 

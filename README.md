@@ -72,6 +72,12 @@
 
 - Headers and left / center / right alignment are rendered exactly as written
 - Double-click a cell in the preview to edit it, including bold, italic and inline code
+- Use the floating tools to insert rows/columns, change alignment or auto-number the first column
+
+### 🖼️ Images
+
+- Click an image in the preview to resize it with dashed alignment guides and 10 px snapping
+- The floating toolbar edits width/height, title or replaces the image; the corner handle keeps the original ratio
 
 ### 🌍 Languages and Themes
 
@@ -122,6 +128,7 @@
 | Syntax highlighting | <img src="Pic/P_04_en.png" width="400"/> |
 | Math formulas | <img src="Pic/P_05_en.png" width="400"/> |
 | Table cell editing | <img src="Pic/P_06_en.png" width="400"/> |
+| Image toolbar and resizing | <img src="Pic/P_09_en.png" width="400"/> |
 | Task list + outline | <img src="Pic/P_07_en.png" width="400"/> |
 | Language switching | <img src="Pic/P_08_en.png" width="400"/> |
 
@@ -140,6 +147,7 @@
    | macOS Intel | `MarkEase_v*_macOS_x86_64.dmg` |
    | macOS Apple Silicon | `MarkEase_v*_macOS_arm64.dmg` |
    | Linux amd64 | `MarkEase_v*_Linux_amd64.deb` (recommended) or `..._Linux_amd64.tar.gz` |
+   | Linux arm64 | `MarkEase_v*_Linux_arm64.deb` (recommended) or `..._Linux_arm64.tar.gz` |
 
    > `x86_64` = 64-bit Intel/AMD; `arm64` = Apple Silicon / ARM64. Linux packages use the Debian name `amd64`.
 

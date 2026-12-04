@@ -23,6 +23,15 @@
     let toolbarIndex = -1;
     let toolbarAspect = 1;
     let linkActive = true;
+    let dirtyWidth = false;
+    let dirtyHeight = false;
+    let dirtyTitle = false;
+    const REPLACE_ICON =
+        '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" ' +
+        'stroke="currentColor" stroke-width="1.5" aria-hidden="true">' +
+        '<rect x="2" y="3" width="12" height="10" rx="1.5"/>' +
+        '<circle cx="5.5" cy="6.5" r="1"/>' +
+        '<path d="M2 11l3.5-3 3 2.5L11.5 8l2.5 3"/></svg>';
 
     function T(key, fallback) {
         try {
@@ -136,10 +145,12 @@
             let tag = token.text;
             tag = tag.replace(/\s+width\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
             tag = tag.replace(/\s+height\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+            tag = tag.replace(/\s+title\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
             const selfClose = /\/\s*>$/.test(tag);
             tag = tag.replace(/\s*\/?>$/, '');
             return tag + ' width="' + width + '"' +
                 (omitHeight ? '' : ' height="' + height + '"') +
+                (token.title ? ' title="' + escAttr(token.title) + '"' : '') +
                 (selfClose ? ' />' : '>');
         }
         let out = '<img src="' + escAttr(token.src) +
@@ -576,13 +587,14 @@
         link.setAttribute('aria-label', T('image_toolbar_lock', '锁定宽高比'));
         reset.title = T('image_toolbar_reset', '重置图片大小');
         reset.setAttribute('aria-label', T('image_toolbar_reset', '重置图片大小'));
-        replace.title = T('image_toolbar_replace', '插入图片');
-        replace.setAttribute('aria-label', T('image_toolbar_replace', '插入图片'));
-        replace.textContent = T('image_toolbar_replace', '插入图片');
+        replace.title = T('image_toolbar_replace', '替换图片');
+        replace.setAttribute('aria-label', T('image_toolbar_replace', '替换图片'));
+        replace.innerHTML = REPLACE_ICON;
         toolbar.addEventListener('mousedown', function (e) {
             e.stopPropagation();
         });
         width.addEventListener('input', function () {
+            dirtyWidth = true;
             let w = parseInt(width.value, 10);
             if (!Number.isFinite(w) || w < 1) return;
             const max = maxImageWidth();
@@ -595,6 +607,7 @@
             }
         });
         height.addEventListener('input', function () {
+            dirtyHeight = true;
             let h = parseInt(height.value, 10);
             if (!Number.isFinite(h) || h < 1) return;
             if (linkActive) {
@@ -607,6 +620,9 @@
                 }
                 width.value = String(w);
             }
+        });
+        title.addEventListener('input', function () {
+            dirtyTitle = true;
         });
         width.addEventListener('change', applyToolbarDimensions);
         height.addEventListener('change', applyToolbarDimensions);
@@ -651,9 +667,9 @@
         reset.title = T('image_toolbar_reset', '重置图片大小');
         reset.setAttribute('aria-label', reset.title);
         const replace = toolbar.querySelector('.it-replace');
-        replace.title = T('image_toolbar_replace', '插入图片');
+        replace.title = T('image_toolbar_replace', '替换图片');
         replace.setAttribute('aria-label', replace.title);
-        replace.textContent = T('image_toolbar_replace', '插入图片');
+        replace.innerHTML = REPLACE_ICON;
     }
 
     function setToolbarValues(token, img) {
@@ -692,6 +708,9 @@
         if (toolbarMode !== mode || toolbarIndex !== index) {
             linkActive = true;
         }
+        dirtyWidth = false;
+        dirtyHeight = false;
+        dirtyTitle = false;
         toolbarMode = mode;
         toolbarIndex = index;
         toolbarToken = token;
@@ -769,36 +788,56 @@
         hideToolbar();
     }
 
-    function applyToolbarDimensions() {
+    function applyToolbarChanges() {
         if (!toolbarToken) return;
-        let w = parseInt(toolbar.querySelector('.it-width').value, 10);
-        let h = parseInt(toolbar.querySelector('.it-height').value, 10);
-        const max = maxImageWidth();
-        if (!Number.isFinite(w) || w < 1) w = 1;
-        if (!Number.isFinite(h) || h < 1) h = 1;
-        if (w > max) {
-            w = max;
-            if (linkActive) h = Math.max(1, Math.round(w / toolbarAspect));
+        const token = toolbarToken;
+        const dimsDirty = dirtyWidth || dirtyHeight;
+        const titleValue = toolbar.querySelector('.it-title').value.trim();
+        const title = dirtyTitle ? titleValue : (token.title || '');
+        let text = '';
+        if (dimsDirty) {
+            let w = parseInt(toolbar.querySelector('.it-width').value, 10);
+            let h = parseInt(toolbar.querySelector('.it-height').value, 10);
+            const max = maxImageWidth();
+            if (!Number.isFinite(w) || w < 1) w = 1;
+            if (!Number.isFinite(h) || h < 1) h = 1;
+            if (w > max) {
+                w = max;
+                if (linkActive) h = Math.max(1, Math.round(w / toolbarAspect));
+            }
+            if (linkActive) {
+                h = Math.max(1, Math.round(w / toolbarAspect));
+            }
+            toolbar.querySelector('.it-width').value = String(w);
+            toolbar.querySelector('.it-height').value = String(h);
+            text = tokenToHtml(Object.assign({}, token, { title: title }), w, h);
+        } else if (dirtyTitle) {
+            text = token.kind === 'md'
+                ? tokenToMarkdown(token, titleValue)
+                : updateHtmlTitle(token, titleValue);
         }
-        if (linkActive) {
-            h = Math.max(1, Math.round(w / toolbarAspect));
-        }
-        toolbar.querySelector('.it-width').value = String(w);
-        toolbar.querySelector('.it-height').value = String(h);
-        replaceToolbarToken(toolbarToken, tokenToHtml(toolbarToken, w, h));
+        dirtyWidth = false;
+        dirtyHeight = false;
+        dirtyTitle = false;
+        if (text) replaceToolbarToken(token, text);
+    }
+
+    function applyToolbarDimensions() {
+        dirtyWidth = true;
+        dirtyHeight = true;
+        applyToolbarChanges();
     }
 
     function applyToolbarTitle() {
-        if (!toolbarToken) return;
-        const title = toolbar.querySelector('.it-title').value.trim();
-        const text = toolbarToken.kind === 'md'
-            ? tokenToMarkdown(toolbarToken, title)
-            : updateHtmlTitle(toolbarToken, title);
-        replaceToolbarToken(toolbarToken, text);
+        dirtyTitle = true;
+        applyToolbarChanges();
     }
 
     function applyToolbarReset() {
         if (!toolbarToken) return;
+        dirtyWidth = false;
+        dirtyHeight = false;
+        dirtyTitle = false;
         const text = toolbarToken.kind === 'md'
             ? tokenToMarkdown(toolbarToken, toolbarToken.title || '')
             : stripHtmlSize(toolbarToken);
@@ -840,6 +879,9 @@
     function hideToolbarOnOutside(e) {
         if (!toolbar || toolbar.style.display === 'none') return;
         if (toolbar.contains(e.target)) return;
+        if (dirtyWidth || dirtyHeight || dirtyTitle) {
+            applyToolbarChanges();
+        }
         if (toolbarMode === 'preview' && e.target === toolbarImg) return;
         hideToolbar();
     }

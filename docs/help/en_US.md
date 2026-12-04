@@ -542,7 +542,7 @@ Double-click a paragraph, list item, table cell or footnote in the preview to st
 - If the entered width exceeds the preview container, it is automatically limited to the maximum allowed width.
 - `↺` removes the image width/height and restores the default size; when no size is present, the fields show the default dimensions.
 - `Image title` edits the image title; an existing title is filled in automatically.
-- `Insert image` opens the image picker and replaces the current image while keeping the title and default size.
+- The image icon (hover tooltip “Replace image”) opens the picker and replaces the current image while keeping the title and default size.
 - The toolbar is translucent when not hovered, opaque when hovered, and follows page scrolling.
 
 ![Image floating toolbar](assets/en_US/15-image-toolbar.png)
@@ -706,7 +706,7 @@ MarkEase stores user settings in your home directory:
 
 | Platform | Settings file |
 |---|---|
-| Windows | `C:\Users\<username>\.markease\settings.json` |
+| Windows | `%USERPROFILE%\.markease\settings.json` |
 | macOS | `~/.markease/settings.json` |
 | Linux | `~/.markease/settings.json` |
 

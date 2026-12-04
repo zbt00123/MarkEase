@@ -543,7 +543,7 @@ MarkEase 支持一部分常用、安全的 HTML 标签，例如：
 - 输入宽度超过预览容器宽度时，会自动限制为容器允许的最大宽度。
 - `↺` 删除图片宽高，恢复默认大小；图片没有宽高信息时，输入框自动填入默认尺寸。
 - `图片标题` 修改图片 title；已有标题会自动填充。
-- `插入图片` 打开图片选择器，用新图片替换当前图片，并保留标题和默认尺寸。
+- 工具栏中的图片图标（悬停提示“替换图片”）打开图片选择器，用新图片替换当前图片，并保留标题和默认尺寸。
 - 工具栏未悬停时半透明，悬停时完全不透明，并随页面滚动。
 
 ![图片浮动工具栏](assets/zh_CN/15-image-toolbar.png)
@@ -707,7 +707,7 @@ MarkEase 的用户设置保存在用户目录下：
 
 | 平台 | 设置文件 |
 |---|---|
-| Windows | `C:\Users\<用户名>\.markease\settings.json` |
+| Windows | `%USERPROFILE%\.markease\settings.json` |
 | macOS | `~/.markease/settings.json` |
 | Linux | `~/.markease/settings.json` |
 

@@ -473,6 +473,6 @@
   "image_toolbar_lock": "縦横比を固定",
   "image_toolbar_unlock": "縦横比を解除",
   "image_toolbar_reset": "画像サイズをリセット",
-  "image_toolbar_replace": "画像を挿入",
+  "image_toolbar_replace": "画像を置換",
   "image_toolbar_title_ph": "画像タイトル（任意）"
 }

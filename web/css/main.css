@@ -1588,7 +1588,7 @@ body.dark .preview-img-handle {
     border-radius: 7px;
     background: #ffffff;
     box-shadow: 0 3px 12px rgba(0, 0, 0, 0.16);
-    opacity: 0.72;
+    opacity: 0.8;
     transition: opacity 0.12s ease;
 }
 
@@ -1684,6 +1684,31 @@ body.dark .image-toolbar button {
 body.dark .image-toolbar button:hover {
     background: #21262d;
     color: #58a6ff;
+}
+
+/* 浮动按钮统一气泡：位于按钮上方 */
+.floating-tip {
+    position: fixed;
+    z-index: 10000;
+    display: none;
+    max-width: 220px;
+    box-sizing: border-box;
+    padding: 4px 8px;
+    border: 1px solid #d0d7de;
+    border-radius: 5px;
+    background: #24292f;
+    color: #ffffff;
+    font-size: 12px;
+    line-height: 17px;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+body.dark .floating-tip {
+    border-color: #30363d;
+    background: #e6edf3;
+    color: #1f2328;
 }
 
 /* 表格序号 ⚡：与对齐按钮上下排列 */

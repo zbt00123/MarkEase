@@ -171,7 +171,7 @@
         image_toolbar_lock: '锁定宽高比',
         image_toolbar_unlock: '解除宽高比',
         image_toolbar_reset: '重置图片大小',
-        image_toolbar_replace: '插入图片',
+        image_toolbar_replace: '替换图片',
         image_toolbar_title_ph: '图片标题（可选）',
         recent_files: '最近打开',
         recent_empty: '（空）',

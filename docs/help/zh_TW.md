@@ -543,7 +543,7 @@ MarkEase 支援一部分常用、安全的 HTML 標籤，例如：
 - 輸入寬度超過預覽容器寬度時，會自動限制為容器允許的最大寬度。
 - `↺` 刪除圖片寬高，恢復預設大小；圖片沒有寬高資訊時，輸入框自動填入預設尺寸。
 - `圖片標題` 修改圖片 title；已有標題會自動填入。
-- `插入圖片` 開啟圖片選擇器，用新圖片替換目前圖片，並保留標題與預設尺寸。
+- 工具列中的圖片圖示（懸停提示「替換圖片」）開啟圖片選擇器，用新圖片替換目前圖片，並保留標題與預設尺寸。
 - 工具列未懸停時半透明，懸停時完全不透明，並隨頁面捲動。
 
 ![圖片浮動工具列](assets/zh_TW/15-image-toolbar.png)
@@ -707,7 +707,7 @@ MarkEase 的使用者設定儲存在使用者目錄下：
 
 | 平台 | 設定檔 |
 |---|---|
-| Windows | `C:\Users\<使用者名稱>\.markease\settings.json` |
+| Windows | `%USERPROFILE%\.markease\settings.json` |
 | macOS | `~/.markease/settings.json` |
 | Linux | `~/.markease/settings.json` |
 

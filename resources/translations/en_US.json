@@ -473,6 +473,6 @@
   "image_toolbar_lock": "Lock aspect ratio",
   "image_toolbar_unlock": "Unlock aspect ratio",
   "image_toolbar_reset": "Reset image size",
-  "image_toolbar_replace": "Insert image",
+  "image_toolbar_replace": "Replace image",
   "image_toolbar_title_ph": "Image title (optional)"
 }

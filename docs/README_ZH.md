@@ -73,6 +73,12 @@
 
 - 表头与左 / 中 / 右对齐按源码原样呈现
 - 预览区双击单元格即可修改，支持加粗、斜体、行内代码等格式
+- 浮动工具支持插入行/列、调整对齐和自动编号
+
+### 🖼️ 图片
+
+- 预览中单击图片即可缩放，显示虚线参考线并支持 10px 自动吸附
+- 浮动工具栏可修改宽高、标题或替换图片，右下角始终锁定原比例
 
 ### 🌍 语言与主题
 
@@ -123,6 +129,7 @@
 | 代码块语法高亮 | <img src="Pic/P_04.png" width="400"/> |
 | 数学公式 | <img src="Pic/P_05.png" width="400"/> |
 | 表格单元格编辑 | <img src="Pic/P_06.png" width="400"/> |
+| 图片工具栏与缩放 | <img src="Pic/P_09.png" width="400"/> |
 | 任务列表 + 目录 | <img src="Pic/P_07.png" width="400"/> |
 | 多语言切换 | <img src="Pic/P_08.png" width="400"/> |
 
@@ -141,6 +148,7 @@
    | macOS Intel | `MarkEase_v*_macOS_x86_64.dmg` |
    | macOS Apple Silicon | `MarkEase_v*_macOS_arm64.dmg` |
    | Linux amd64 | `MarkEase_v*_Linux_amd64.deb`（推荐）或 `..._Linux_amd64.tar.gz` |
+   | Linux arm64 | `MarkEase_v*_Linux_arm64.deb`（推荐）或 `..._Linux_arm64.tar.gz` |
 
    > `x86_64` 即 64 位 Intel / AMD；`arm64` 即 Apple Silicon / ARM64；Linux 包使用 Debian 架构名 `amd64`。
 

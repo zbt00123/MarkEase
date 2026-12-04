@@ -473,6 +473,6 @@
   "image_toolbar_lock": "가로 세로 비율 고정",
   "image_toolbar_unlock": "비율 고정 해제",
   "image_toolbar_reset": "이미지 크기 초기화",
-  "image_toolbar_replace": "이미지 삽입",
+  "image_toolbar_replace": "이미지 교체",
   "image_toolbar_title_ph": "이미지 제목(선택)"
 }

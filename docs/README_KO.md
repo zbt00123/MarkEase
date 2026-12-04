@@ -72,6 +72,12 @@
 
 - 머리글과 왼쪽 / 가운데 / 오른쪽 정렬을 작성한 그대로 표시합니다
 - 미리보기에서 셀을 두 번 클릭해 편집할 수 있고, 굵게, 기울임, 인라인 코드도 지원합니다
+- 플로팅 도구로 행/열 삽입, 정렬 변경, 자동 번호 매기기를 할 수 있습니다
+
+### 🖼️ 이미지
+
+- 미리보기에서 이미지를 클릭하면 점선 가이드와 10px 스냅으로 크기를 조정할 수 있습니다
+- 플로팅 도구 모음에서 너비/높이, 제목, 이미지 교체를 할 수 있으며 오른쪽 아래는 원래 비율을 유지합니다
 
 ### 🌍 언어와 테마
 
@@ -122,6 +128,7 @@
 | 구문 강조 | <img src="Pic/P_04_ko.png" width="400"/> |
 | 수식 | <img src="Pic/P_05_ko.png" width="400"/> |
 | 표 셀 편집 | <img src="Pic/P_06_ko.png" width="400"/> |
+| 이미지 도구 모음과 크기 조정 | <img src="Pic/P_09_ko.png" width="400"/> |
 | 작업 목록 + 목차 | <img src="Pic/P_07_ko.png" width="400"/> |
 | 언어 전환 | <img src="Pic/P_08_ko.png" width="400"/> |
 
@@ -140,6 +147,7 @@
    | macOS Intel | `MarkEase_v*_macOS_x86_64.dmg` |
    | macOS Apple Silicon | `MarkEase_v*_macOS_arm64.dmg` |
    | Linux amd64 | `MarkEase_v*_Linux_amd64.deb`(권장) 또는 `..._Linux_amd64.tar.gz` |
+   | Linux arm64 | `MarkEase_v*_Linux_arm64.deb`(권장) 또는 `..._Linux_arm64.tar.gz` |
 
    > `x86_64`는 64비트 Intel/AMD, `arm64`는 Apple Silicon/ARM64를 의미합니다. Linux 패키지는 Debian 아키텍처 이름 `amd64`를 사용합니다.
 
