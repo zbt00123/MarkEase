@@ -477,5 +477,6 @@
   "image_toolbar_title_ph": "이미지 제목(선택)",
   "help_context_copy": "복사",
   "help_context_search_web": "브라우저에서 검색",
-  "help_context_find": "도움말에서 찾기"
+  "help_context_find": "도움말에서 찾기",
+  "search_web": "검색"
 }

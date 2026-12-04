@@ -176,6 +176,7 @@
         help_context_copy: '复制',
         help_context_search_web: '在浏览器中搜索',
         help_context_find: '在帮助中查找',
+        search_web: '搜索',
         recent_files: '最近打开',
         recent_empty: '（空）',
         recent_clear: '清除记录',

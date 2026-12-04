@@ -705,8 +705,11 @@ body.dark .cm-search-match-current {
     }
 
     // ---------------- 打开 / 关闭 ----------------
-    function openFindBar(focusReplace) {
+    function openFindBar(focusReplace, initialQuery) {
         if (!_bar) return;
+        if (initialQuery !== undefined && initialQuery !== null) {
+            _input.value = String(initialQuery);
+        }
 
         // ★ v2.1.6：预览编辑态先提交，保证搜索基于最新 Markdown
         rememberFocusPanel();

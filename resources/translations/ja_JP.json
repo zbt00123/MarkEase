@@ -477,5 +477,6 @@
   "image_toolbar_title_ph": "画像タイトル（任意）",
   "help_context_copy": "コピー",
   "help_context_search_web": "ブラウザで検索",
-  "help_context_find": "ヘルプ内を検索"
+  "help_context_find": "ヘルプ内を検索",
+  "search_web": "検索"
 }

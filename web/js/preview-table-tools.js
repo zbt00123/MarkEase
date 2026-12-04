@@ -51,7 +51,7 @@ export function createPreviewTableTools(options) {
     let menuEl = null;
     let menuCleanup = null;
     let lastAuto = null;
-    const manualGroups = new Set();
+    const manualTables = new Set();
 
     function groupKey(index, group) {
         return String(index) + ':' + String(group ? group.startLine : '');
@@ -496,7 +496,7 @@ export function createPreviewTableTools(options) {
             sourceGroup.rows[0] && sourceGroup.rows[0].label &&
             sourceGroup.rows[0].label.kind === 'arabic'
             ? sourceGroup.rows[0].label.width : 0;
-        if (sourceGroup) manualGroups.delete(groupKey(index, sourceGroup));
+        if (sourceGroup) manualTables.delete(String(index));
         const tableEl = commitAndFindTable(index);
         if (!tableEl) return;
         const info = readTable(tableEl);
@@ -580,8 +580,7 @@ export function createPreviewTableTools(options) {
         const groups = getNumberGroups(doc, tableInfo, col);
         const group = groupAtLine(groups, lineNo);
         if (!group) return false;
-        const key = groupKey(tableIndex, group);
-        if (manualGroups.has(key)) return false;
+        if (manualTables.has(String(tableIndex))) return false;
 
         const idx = group.rows.findIndex(r => r.lineNo === lineNo);
         if (idx < 0) return false;
@@ -630,7 +629,7 @@ export function createPreviewTableTools(options) {
     function applyNumberManual() {
         if (!state) return;
         const index = state.tableEl.getAttribute('data-md-table-index');
-        if (state.group) manualGroups.add(groupKey(index, state.group));
+        if (state.group) manualTables.add(String(index));
         const snapshot = (lastAuto && lastAuto.index === index) ? lastAuto : null;
         const tableEl = commitAndFindTable(index);
         if (!tableEl || !snapshot) {

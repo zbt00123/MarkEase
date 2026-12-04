@@ -754,9 +754,7 @@
                 }));
             menu.appendChild(makeButton(
                 T('help_context_search_web', '在浏览器中搜索'), !text, function () {
-                    const url = 'https://www.google.com/search?q=' +
-                        encodeURIComponent(text);
-                    try { api.open_external_url(url); } catch (e) { /* ignore */ }
+                    try { api.open_search(text); } catch (e) { /* ignore */ }
                 }));
             menu.appendChild(makeButton(
                 T('help_context_find', '在帮助中查找'), !text, function () {

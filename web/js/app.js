@@ -3213,7 +3213,25 @@ function _renderContextMenu(x, y, items) {
     });
 }
 
+function openSearchInBrowser(text) {
+    const q = String(text || '').trim();
+    if (!q) return;
+    try {
+        if (window.pywebview && window.pywebview.api &&
+            typeof window.pywebview.api.open_search === 'function') {
+            window.pywebview.api.open_search(q).catch(() => {});
+        }
+    } catch (e) { /* ignore */ }
+}
+
 function showEditorContextMenu(x, y) {
+    let selectedText = '';
+    try {
+        const sel = editorView.state.selection.main;
+        if (!sel.empty) {
+            selectedText = editorView.state.sliceDoc(sel.from, sel.to);
+        }
+    } catch (e) { /* ignore */ }
     const items = [
         { key: 'undo', labelKey: 'undo', fallback: '撤销', shortcut: 'Ctrl+Z', action: () => onUndo() },
         { key: 'redo', labelKey: 'redo', fallback: '重做', shortcut: 'Ctrl+Y', action: () => onRedo() },
@@ -3236,7 +3254,11 @@ function showEditorContextMenu(x, y) {
         },
         {
             key: 'find', labelKey: 'find', fallback: '查找', shortcut: 'Ctrl+F',
-            action: () => { if (window.FindBar) window.FindBar.open(false); }
+            action: () => { if (window.FindBar) window.FindBar.open(false, selectedText); }
+        },
+        {
+            key: 'search', labelKey: 'search_web', fallback: '搜索',
+            action: () => openSearchInBrowser(selectedText)
         },
     ];
     _renderContextMenu(x, y, items);
@@ -3247,6 +3269,9 @@ function showEditorContextMenu(x, y) {
 //   因此 contenteditable 内必须由应用自己提供菜单。
 function showPreviewEditContextMenu(x, y) {
     savePreviewSelection();
+    let selectedText = '';
+    try { selectedText = String(window.getSelection().toString() || ''); }
+    catch (e) { /* ignore */ }
 
     const items = [
         { key: 'undo', labelKey: 'undo', fallback: '撤销', shortcut: 'Ctrl+Z', action: () => previewExecCommand('undo') },
@@ -3262,6 +3287,15 @@ function showPreviewEditContextMenu(x, y) {
         { key: 'underline', labelKey: 'underline', fallback: '下划线', shortcut: 'Ctrl+U', action: () => previewFormat('underline') },
         { key: 'strike', labelKey: 'strikethrough', fallback: '删除线', action: () => previewFormat('strike') },
         { key: 'clear_format', labelKey: 'clear_format', fallback: '清除格式', action: () => previewFormat('clear') },
+        { type: 'sep' },
+        {
+            key: 'find', labelKey: 'find', fallback: '查找', shortcut: 'Ctrl+F',
+            action: () => { if (window.FindBar) window.FindBar.open(false, selectedText); }
+        },
+        {
+            key: 'search', labelKey: 'search_web', fallback: '搜索',
+            action: () => openSearchInBrowser(selectedText)
+        },
     ];
 
     _renderContextMenu(x, y, items);
@@ -3269,6 +3303,9 @@ function showPreviewEditContextMenu(x, y) {
 
 function showPreviewContextMenu(x, y, hasSelection) {
     const items = [];
+    let selectedText = '';
+    try { selectedText = String(window.getSelection().toString() || ''); }
+    catch (e) { /* ignore */ }
 
     if (hasSelection) {
         items.push({
@@ -3293,7 +3330,11 @@ function showPreviewContextMenu(x, y, hasSelection) {
     items.push({ type: 'sep' });
     items.push({
         key: 'find', labelKey: 'find', fallback: '查找', shortcut: 'Ctrl+F',
-        action: () => { if (window.FindBar) window.FindBar.open(false); }
+        action: () => { if (window.FindBar) window.FindBar.open(false, selectedText); }
+    });
+    items.push({
+        key: 'search', labelKey: 'search_web', fallback: '搜索',
+        action: () => openSearchInBrowser(selectedText)
     });
 
     _renderContextMenu(x, y, items);

@@ -477,5 +477,6 @@
   "image_toolbar_title_ph": "Image title (optional)",
   "help_context_copy": "Copy",
   "help_context_search_web": "Search on the web",
-  "help_context_find": "Find in help"
+  "help_context_find": "Find in help",
+  "search_web": "Search"
 }

@@ -527,6 +527,11 @@ class AboutApi:
             return self._main_api.open_external_url(url)
         return {'ok': False, 'error': 'main api missing'}
 
+    def open_search(self, text):
+        if self._main_api is not None and hasattr(self._main_api, 'open_search'):
+            return self._main_api.open_search(text)
+        return {'ok': False, 'error': 'main api missing'}
+
     def get_help_doc(self, lang=None):
         """帮助窗口：读取对应语言的 docs/help/<lang>.md。"""
         if self._main_api is not None and hasattr(self._main_api, 'get_help_doc'):
@@ -1529,6 +1534,51 @@ class Api:
             return {'ok': True}
         except Exception as e:
             return {'ok': False, 'error': str(e)}
+
+    def open_search(self, text: str):
+        """交给系统默认浏览器搜索（不固定 Google）。
+
+        Windows 使用 ShellExecute 的“? 关键词”搜索处理程序；
+        macOS 使用 x-web-search；Linux 优先使用默认浏览器的命令行搜索。
+        """
+        query = str(text or '').strip()
+        if not query:
+            return {'ok': False, 'error': '搜索内容为空'}
+        try:
+            if platform.is_windows:
+                import ctypes
+                # Windows 的默认 HTTP 处理程序支持 "? <search term>"。
+                result = ctypes.windll.shell32.ShellExecuteW(
+                    None, 'open', '? ' + query, None, None, 1)
+                if int(result) > 32:
+                    return {'ok': True}
+            elif platform.is_macos:
+                import subprocess
+                from urllib.parse import quote
+                subprocess.Popen([
+                    'open', 'x-web-search://?' + quote(query, safe='')
+                ])
+                return {'ok': True}
+            else:
+                import subprocess
+                import shutil
+                from urllib.parse import quote
+                # 默认浏览器是 Firefox 时，-search 使用其默认搜索引擎。
+                try:
+                    desktop = subprocess.check_output(
+                        ['xdg-settings', 'get', 'default-web-browser'],
+                        text=True, stderr=subprocess.DEVNULL).strip().lower()
+                except Exception:
+                    desktop = ''
+                if 'firefox' in desktop and shutil.which('firefox'):
+                    subprocess.Popen(['firefox', '--search', query])
+                    return {'ok': True}
+                # 其他浏览器没有统一的“默认搜索引擎”命令行，交给系统打开。
+                subprocess.Popen(['xdg-open', 'x-web-search://?' + quote(query, safe='')])
+                return {'ok': True}
+        except Exception as e:
+            return {'ok': False, 'error': str(e)}
+        return {'ok': False, 'error': '无法调用默认浏览器搜索'}
 
     # ---------- 关于 / 帮助窗口 ----------
     def _lookup_translation(self, key):

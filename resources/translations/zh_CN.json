@@ -477,5 +477,6 @@
   "image_toolbar_title_ph": "图片标题（可选）",
   "help_context_copy": "复制",
   "help_context_search_web": "在浏览器中搜索",
-  "help_context_find": "在帮助中查找"
+  "help_context_find": "在帮助中查找",
+  "search_web": "搜索"
 }
