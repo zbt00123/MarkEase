@@ -261,6 +261,15 @@ export function createPreviewTableTools(options) {
             btn.disabled = true;
             return btn;
         }
+        // ★ 关键：菜单在预览区外，默认 mousedown 会把焦点从正在编辑的
+        //   单元格抢走，blur 立即触发 exitEditable → 整个预览重渲染，
+        //   菜单被移除、state 被清空，于是“对齐/插入行”看起来没反应。
+        //   阻止默认聚焦，让点击动作完整走完，再由 commitAndFindTable
+        //   主动提交单元格。
+        btn.addEventListener('mousedown', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        });
         btn.addEventListener('click', function (e) {
             e.preventDefault();
             e.stopPropagation();
@@ -268,6 +277,11 @@ export function createPreviewTableTools(options) {
             onClick();
         });
         return btn;
+    }
+
+    function keepCellFocus(e) {
+        e.preventDefault();
+        e.stopPropagation();
     }
 
     function placeMenu(anchor) {
@@ -325,6 +339,7 @@ export function createPreviewTableTools(options) {
         }
         document.body.appendChild(menu);
         menuEl = menu;
+        menu.addEventListener('mousedown', keepCellFocus, true);
         bindMenuClose();
         placeMenu(alignBtn);
     }
@@ -347,6 +362,7 @@ export function createPreviewTableTools(options) {
         }));
         document.body.appendChild(menu);
         menuEl = menu;
+        menu.addEventListener('mousedown', keepCellFocus, true);
         bindMenuClose();
         placeMenu(numBtn);
     }
@@ -361,13 +377,13 @@ export function createPreviewTableTools(options) {
         title.className = 'list-auto-menu-title';
         title.textContent = T('table_insert_title', '插入行/列');
         menu.appendChild(title);
-        const rowDisabled = !!state.isHeader;
+        const isHeader = !!state.isHeader;
         menu.appendChild(menuButton(
             T('table_insert_row_before', '在上一行前插入'),
-            false, function () { insertRow('before'); }, rowDisabled));
+            false, function () { insertRow('before'); }, isHeader));
         menu.appendChild(menuButton(
             T('table_insert_row_after', '在下一行后插入'),
-            false, function () { insertRow('after'); }, rowDisabled));
+            false, function () { insertRow('after'); }, false));
         menu.appendChild(menuButton(
             T('table_insert_col_before', '在左侧插入列'),
             false, function () { insertColumn('before'); }));
@@ -376,6 +392,7 @@ export function createPreviewTableTools(options) {
             false, function () { insertColumn('after'); }));
         document.body.appendChild(menu);
         menuEl = menu;
+        menu.addEventListener('mousedown', keepCellFocus, true);
         bindMenuClose();
         placeMenu(insertBtn);
     }
@@ -393,11 +410,18 @@ export function createPreviewTableTools(options) {
         if (newMd !== md) applyContent(newMd);
     }
 
+    function leadingIndent(lineText) {
+        const m = /^(\s*)/.exec(lineText || '');
+        return m ? m[1] : '';
+    }
+
     function emptyRowLine(lineText, count) {
-        const hasLead = /^\s*\|/.test(lineText);
-        const hasTrail = /\|\s*$/.test(lineText);
+        const prefix = leadingIndent(lineText);
+        const body = String(lineText || '').slice(prefix.length);
+        const hasLead = /^\|/.test(body);
+        const hasTrail = /\|\s*$/.test(body);
         const cells = Array(count).fill('    ');
-        return (hasLead ? '|' : '') + cells.join('|') +
+        return prefix + (hasLead ? '|' : '') + cells.join('|') +
             (hasTrail ? '|' : '');
     }
 
@@ -406,25 +430,39 @@ export function createPreviewTableTools(options) {
         const index = state.tableEl.getAttribute('data-md-table-index');
         const row = state.row;
         const isHeader = state.isHeader;
-        if (isHeader || row <= 0) return;
+        // 表头之前插入会破坏 Markdown 表格结构；表头“之后”可以插入首行。
+        if (isHeader && side !== 'after') return;
         const tableEl = commitAndFindTable(index);
         if (!tableEl) return;
         const info = readTable(tableEl);
         if (!info) return;
-        const lineNo = row + 2;
-        if (lineNo > info.table.end) return;
-        const line = info.doc.line(lineNo);
         const delim = rowCells(info.doc, info.table.delim);
-        const count = delim ? delim.length : (rowCells(info.doc, lineNo) || []).length;
+        const count = delim ? delim.length : 0;
         if (!count) return;
-        const rowText = emptyRowLine(line.text, count);
-        let change;
-        if (side === 'before') {
-            change = { from: line.from, to: line.from, insert: rowText + '\n' };
+
+        // targetLine：新行要插到这一行之前
+        let targetLine;
+        if (isHeader) {
+            targetLine = info.table.delim + 1;   // 表头后 = 分隔行之后
         } else {
-            change = { from: line.to, to: line.to, insert: '\n' + rowText };
+            if (row <= 0) return;
+            targetLine = (side === 'before') ? row + 2 : row + 3;
         }
-        applyTableChanges(info, [change]);
+
+        if (targetLine <= info.table.end) {
+            const line = info.doc.line(targetLine);
+            const rowText = emptyRowLine(line.text, count);
+            applyTableChanges(info, [{
+                from: line.from, to: line.from, insert: rowText + '\n',
+            }]);
+        } else {
+            // 插到最后一行之后：接在表格末行末尾，避免多出空行
+            const lastLine = info.doc.line(info.table.end);
+            const rowText = emptyRowLine(lastLine.text, count);
+            applyTableChanges(info, [{
+                from: lastLine.to, to: lastLine.to, insert: '\n' + rowText,
+            }]);
+        }
     }
 
     function insertColumn(side) {
@@ -443,13 +481,15 @@ export function createPreviewTableTools(options) {
             const cells = rowCells(info.doc, ln);
             if (!cells || !cells.length) continue;
             const line = info.doc.line(ln);
-            const hasLead = /^\s*\|/.test(line.text);
-            const hasTrail = /\|\s*$/.test(line.text);
+            const prefix = leadingIndent(line.text);
+            const body = line.text.slice(prefix.length);
+            const hasLead = /^\|/.test(body);
+            const hasTrail = /\|\s*$/.test(body);
             const arr = cells.map(function (c) { return c.text; });
             const empty = (ln === info.table.delim) ? ' --- ' : '    ';
             const insertAt = (side === 'before') ? col : col + 1;
             arr.splice(insertAt, 0, empty);
-            const next = (hasLead ? '|' : '') + arr.join('|') +
+            const next = prefix + (hasLead ? '|' : '') + arr.join('|') +
                 (hasTrail ? '|' : '');
             if (next !== line.text) {
                 changes.push({ from: line.from, to: line.to, insert: next });

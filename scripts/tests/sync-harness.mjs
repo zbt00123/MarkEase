@@ -142,6 +142,23 @@ async function waitForPort(port, timeoutMs = 15000) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+async function mouseClickAt(cdp, x, y, clickCount = 1) {
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+  await cdp.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed', x, y, button: 'left', clickCount,
+  });
+  await cdp.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased', x, y, button: 'left', clickCount,
+  });
+}
+
+async function mouseDblClickAt(cdp, x, y) {
+  await mouseClickAt(cdp, x, y, 1);
+  await sleep(80);
+  await mouseClickAt(cdp, x, y, 2);
+  await sleep(120);
+}
+
 // 页面里调用的辅助函数（注入后常驻）
 const PAGE_HELPERS = String.raw`
 window.__t = {
@@ -346,6 +363,10 @@ async function main() {
           open_logs_dir: async () => ({ ok: true }),
           read_clipboard_text: async () => ({ ok: false }),
           frontend_ready: async () => ({ ok: true }),
+          update_content: async (c) => {
+            window.__lastContent = String(c);
+            return { ok: true };
+          },
         };
         window.pywebview = {
           api: new Proxy(base, {
@@ -359,6 +380,7 @@ async function main() {
             },
           }),
         };
+        window.__lastContent = startup.content;
       })();
     `;
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: stub });
@@ -520,6 +542,193 @@ async function main() {
       if (dbg && dbg.probe) dbg.probe.all = '(omitted)';
       console.log(JSON.stringify(dbg, null, 2));
       if (!process.argv.includes('--debug-full')) return;
+    }
+
+    if (process.argv.includes('--table-tools')) {
+      const log = (...a) => console.log(...a);
+      const tableInfo = await evaluate(cdp, `(() => {
+        const tables = [...document.querySelectorAll('#preview table[data-md-table-index]')];
+        const t = tables.find(el => !el.querySelector('img') &&
+          el.querySelector('td[data-md-editable="1"]'));
+        if (!t) return { error: 'no editable table' };
+        t.scrollIntoView({ block: 'center' });
+        return { index: t.getAttribute('data-md-table-index') };
+      })()`);
+      if (tableInfo.error) throw new Error(tableInfo.error);
+      await sleep(500);
+
+      async function cellPoint(desc) {
+        const p = await evaluate(cdp, `(() => {
+          const t = document.querySelector('#preview table[data-md-table-index="${tableInfo.index}"]');
+          if (!t) return { error: 'table gone' };
+          const cell = t.querySelector('tbody tr td[data-md-editable="1"]');
+          if (!cell) return { error: 'no body cell' };
+          const r = cell.getBoundingClientRect();
+          const btn = (cls) => {
+            const el = document.querySelector('.preview-table-tool-float.' + cls);
+            if (!el || el.style.display === 'none') return null;
+            const b = el.getBoundingClientRect();
+            return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+          };
+          return {
+            x: r.left + Math.min(30, r.width / 2),
+            y: r.top + r.height / 2,
+            row: cell.getAttribute('data-md-row'),
+            col: cell.getAttribute('data-md-col'),
+            align: btn('cm-table-align-float'),
+            insert: btn('cm-table-insert-float'),
+          };
+        })()`);
+        if (p.error) throw new Error(desc + ': ' + p.error);
+        return p;
+      }
+
+      async function menuItemPoint(text) {
+        const p = await evaluate(cdp, `(() => {
+          const el = [...document.querySelectorAll('.list-auto-menu-item')]
+            .find(x => x.textContent.trim() === ${JSON.stringify(text)});
+          if (!el) return { error: 'menu item not found: ' + ${JSON.stringify(text)} };
+          const r = el.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        })()`);
+        if (p.error) throw new Error(p.error);
+        return p;
+      }
+
+      async function enterCell() {
+        await evaluate(cdp, `(() => {
+          const t = document.querySelector('#preview table[data-md-table-index="${tableInfo.index}"]');
+          if (t) t.scrollIntoView({ block: 'center' });
+          return true;
+        })()`);
+        await sleep(350);
+        const p = await cellPoint('enter cell');
+        await mouseDblClickAt(cdp, p.x, p.y);
+        await sleep(350);
+        const st = await evaluate(cdp, `(() => {
+          const want = ${JSON.stringify({ row: p.row, col: p.col })};
+          const cell = document.activeElement;
+          const align = document.querySelector('.preview-table-tool-float.cm-table-align-float');
+          const insert = document.querySelector('.preview-table-tool-float.cm-table-insert-float');
+          const rect = (el) => { const r = el && el.getBoundingClientRect();
+            return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; };
+          return {
+            editable: !!(cell && cell.getAttribute &&
+              cell.getAttribute('contenteditable') === 'true'),
+            row: want.row,
+            col: want.col,
+            align: align && align.style.display !== 'none' ? rect(align) : null,
+            insert: insert && insert.style.display !== 'none' ? rect(insert) : null,
+          };
+        })()`);
+        if (!st.editable) throw new Error('double-click did not enter cell edit');
+        if (!st.align || !st.insert) throw new Error('floating table tools not visible');
+        return st;
+      }
+
+      function parseTable(md) {
+        const lines = String(md || '').split('\n');
+        const headerIdx = lines.findIndex((l, i) =>
+          /^\s*\|/.test(l) && l.includes('平台') &&
+          /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i + 1] || ''));
+        if (headerIdx < 0) return null;
+        let end = headerIdx + 1;
+        while (end < lines.length && lines[end].trim() !== '') end++;
+        const rows = lines.slice(headerIdx, end);
+        const cells = (line) => line.replace(/^\s*\|/, '').replace(/\|\s*$/, '')
+          .split('|').map(s => s.trim());
+        const delimIdx = 1;
+        return { rows, header: cells(rows[0]), delim: cells(rows[delimIdx]) };
+      }
+
+      async function doMenu(which, text) {
+        const st = await enterCell();
+        await mouseClickAt(cdp, st[which].x, st[which].y);
+        await sleep(250);
+        const item = await menuItemPoint(text);
+        await mouseClickAt(cdp, item.x, item.y);
+        await sleep(650);
+      }
+
+      async function delimCells() {
+        return evaluate(cdp, `(() => {
+          const lines = (window.__lastContent || '').split('\\n');
+          const hi = lines.findIndex((l, i) => /^\\s*\\|/.test(l) && l.includes('平台') &&
+            /^\\s*\\|?[\\s:|-]+\\|?\\s*$/.test(lines[i + 1] || ''));
+          const cells = (line) => line.replace(/^\\s*\\|/, '').replace(/\\|\\s*$/, '')
+            .split('|').map(s => s.trim());
+          return hi >= 0 ? cells(lines[hi + 1]) : null;
+        })()`);
+      }
+
+      async function tableNow() {
+        const md = await evaluate(cdp, `window.__lastContent || ''`);
+        const t = parseTable(md);
+        if (!t) {
+          const lines = String(md).split('\n');
+          const hi = lines.findIndex(l => /\|\s*平台\s*\|/.test(l));
+          log('parseTable null, header candidate:', hi, JSON.stringify(lines.slice(hi, hi + 2)));
+        }
+        return t;
+      }
+
+      // 1) 对齐：居中 / 左对齐 / 右对齐
+      const st1 = await enterCell();
+      const col = parseInt(st1.col, 10);
+      const alignCases = [
+        ['居中', ':---:'],
+        ['左对齐', ':---'],
+        ['右对齐', '---:'],
+      ];
+      for (const [label, expected] of alignCases) {
+        if (label === '居中') {
+          await mouseClickAt(cdp, st1.align.x, st1.align.y);
+          await sleep(250);
+          const item = await menuItemPoint(label);
+          await mouseClickAt(cdp, item.x, item.y);
+          await sleep(650);
+        } else {
+          await doMenu('align', label);
+        }
+        const cells = await delimCells();
+        const ok = !!(cells && cells[col] === expected);
+        log(`align ${label}: col=${col} delim=${JSON.stringify(cells)} ok=${ok}`);
+        if (!ok) throw new Error('alignment not applied: ' + label);
+      }
+
+      // 2) 插入行：下一行后 / 上一行前
+      let table = await tableNow();
+      const rows0 = table.rows.length;
+      await doMenu('insert', '在下一行后插入');
+      table = await tableNow();
+      log('insert row after: before=', rows0, 'after=', table.rows.length,
+        'ok=', table.rows.length === rows0 + 1);
+      if (table.rows.length !== rows0 + 1) throw new Error('row-after insertion failed');
+
+      const rows1 = table.rows.length;
+      await doMenu('insert', '在上一行前插入');
+      table = await tableNow();
+      log('insert row before: before=', rows1, 'after=', table.rows.length,
+        'ok=', table.rows.length === rows1 + 1);
+      if (table.rows.length !== rows1 + 1) throw new Error('row-before insertion failed');
+
+      // 3) 插入列：右侧 / 左侧
+      const cols0 = table.header.length;
+      await doMenu('insert', '在右侧插入列');
+      table = await tableNow();
+      log('insert column after: before=', cols0, 'after=', table.header.length,
+        'ok=', table.header.length === cols0 + 1);
+      if (table.header.length !== cols0 + 1) throw new Error('column-after insertion failed');
+
+      const cols1 = table.header.length;
+      await doMenu('insert', '在左侧插入列');
+      table = await tableNow();
+      log('insert column before: before=', cols1, 'after=', table.header.length,
+        'ok=', table.header.length === cols1 + 1);
+      if (table.header.length !== cols1 + 1) throw new Error('column-before insertion failed');
+
+      console.log('\nTABLE TOOLS OK');
+      return;
     }
 
     if (process.argv.includes('--shots-only')) {
