@@ -549,6 +549,13 @@ Double-click a paragraph, list item, table cell or footnote in the preview to st
 
 
 
+#### Right-click Find and Search
+
+- Select text in the editor or preview and right-click:
+  - **Find** fills the selected text into the find bar automatically.
+  - **Search** opens the system default browser with its default search engine.
+- The help content also supports right-click **Copy / Search on the web / Find in help** after selecting text.
+
 ### 5.5 Task Lists
 
 - Type `- [ ]` or `- [x]` in the editor to create a task.
