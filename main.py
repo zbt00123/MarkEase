@@ -1476,6 +1476,21 @@ def main():
 
     api.set_window(window)
 
+    # macOS Cmd+Q / 关闭最后窗口：先标记正常退出，避免崩溃守护进程误重启
+    if platform.is_macos and hasattr(platform, 'set_terminate_callback'):
+        def _mac_allow_terminate():
+            try:
+                if api._force_close or not api._is_dirty:
+                    api.mark_clean_exit()
+                    return True
+                return False
+            except Exception:
+                return True
+        try:
+            platform.set_terminate_callback(_mac_allow_terminate)
+        except Exception as e:
+            print(f'[MarkEase][mac] set terminate callback failed: {e}')
+
     # Windows: 文件对话框切回 UI 线程执行（否则跑到屏幕左上角）
     try:
         platform.install_ui_thread_dialogs(window)

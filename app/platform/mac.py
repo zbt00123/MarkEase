@@ -25,6 +25,7 @@ from .base import PlatformBase
 # Apple Event 送进来的待打开文件（线程安全由 GIL + list 原子操作保证）
 _pending_files = []
 _handler = None
+_terminate_callback = None
 
 
 def _queue_file(path):
@@ -50,6 +51,10 @@ class MacPlatform(PlatformBase):
             if os.path.exists(path):
                 return path
         return None
+
+    def set_terminate_callback(self, callback):
+        global _terminate_callback
+        _terminate_callback = callback
 
     def _data_dir(self):
         return os.path.join(os.path.expanduser('~'),
@@ -341,6 +346,26 @@ class MacPlatform(PlatformBase):
                                 _queue_file(str(url.path()))
                     except Exception as exc:
                         print(f'[MarkEase][mac] openURLs failed: {exc}')
+
+                def applicationShouldTerminate_(self, sender):
+                    # Cmd+Q / 关闭最后一个窗口：在 AppKit 退出前标记正常退出，
+                    # 避免崩溃守护进程把正常退出误判为崩溃并自动重启。
+                    cb = _terminate_callback
+                    if cb is not None:
+                        try:
+                            if cb() is False:
+                                return 0  # NSTerminateCancel
+                        except Exception as exc:
+                            print(f'[MarkEase][mac] terminate callback failed: {exc}')
+                    return 1  # NSTerminateNow
+
+                def applicationWillTerminate_(self, notification):
+                    cb = _terminate_callback
+                    if cb is not None:
+                        try:
+                            cb()
+                        except Exception as exc:
+                            print(f'[MarkEase][mac] willTerminate callback failed: {exc}')
 
             cocoa.BrowserView.AppDelegate = _MarkEaseAppDelegate
             # 关键：必须在 NSApplication 开始 run loop 前就成为 delegate。

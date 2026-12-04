@@ -1926,6 +1926,17 @@ class Api:
             return False
 
     def _child_window_center(self, width, height):
+        # pywebview 的窗口几何最贴近当前真实位置，优先使用。
+        try:
+            wx = float(self._window.x)
+            wy = float(self._window.y)
+            ww = float(self._window.width)
+            wh = float(self._window.height)
+            if ww > 0 and wh > 0:
+                return (int(round(wx + (ww - width) / 2)),
+                        int(round(wy + (wh - height) / 2)))
+        except Exception:
+            pass
         try:
             pos = platform.child_window_position(self._window, width, height)
             if pos:
