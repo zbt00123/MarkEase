@@ -26,6 +26,7 @@
     let dirtyWidth = false;
     let dirtyHeight = false;
     let dirtyTitle = false;
+    let keepToolbar = false;
     const REPLACE_ICON =
         '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" ' +
         'stroke="currentColor" stroke-width="1.5" aria-hidden="true">' +
@@ -345,7 +346,7 @@
                 ? (currentImg.naturalWidth / currentImg.naturalHeight)
                 : (rect.width / rect.height || 1),
             maxWidth: Math.max(24,
-                previewEl.getBoundingClientRect().right - rect.left - 4),
+                previewContentMetrics().right - rect.left - 4),
             moved: false,
             img: currentImg,
         };
@@ -536,15 +537,32 @@
         return null;
     }
 
-    function maxImageWidth() {
-        if (!previewEl) return 10000;
-        let width = previewEl.clientWidth || 0;
+    function previewContentMetrics() {
+        if (!previewEl) {
+            return { left: 0, right: 0, width: 10000 };
+        }
+        const rect = previewEl.getBoundingClientRect();
+        const cs = window.getComputedStyle(previewEl);
+        const pl = parseFloat(cs.paddingLeft) || 0;
+        const pr = parseFloat(cs.paddingRight) || 0;
+        let width = rect.width - pl - pr;
+        if (width < 24) {
+            width = previewEl.clientWidth || 0;
+        }
         if (width < 24) {
             const container = document.getElementById('preview-container');
             width = (container && container.clientWidth) ||
                 Math.min(980, Math.max(320, window.innerWidth - 120));
         }
-        return Math.max(24, Math.floor(width));
+        return {
+            left: rect.left + pl,
+            right: rect.left + pl + Math.max(24, width),
+            width: Math.max(24, width),
+        };
+    }
+
+    function maxImageWidth() {
+        return Math.floor(previewContentMetrics().width);
     }
 
     function buildToolbar() {
@@ -677,10 +695,14 @@
         const height = toolbar.querySelector('.it-height');
         const title = toolbar.querySelector('.it-title');
         const rect = img ? img.getBoundingClientRect() : null;
+        const prevAspect = toolbarAspect > 0 ? toolbarAspect : 1;
         let w = token.width > 0 ? token.width
             : (rect ? Math.round(rect.width) : 0);
         let h = token.height > 0 ? token.height
             : (rect ? Math.round(rect.height) : 0);
+        if (w && !h && (!rect || rect.height < 1)) {
+            h = Math.max(1, Math.round(w / prevAspect));
+        }
         if (!w || !h) {
             const nw = (img && img.naturalWidth) || w || 1;
             const nh = (img && img.naturalHeight) || h || 1;
@@ -722,6 +744,7 @@
     }
 
     function hideToolbar() {
+        if (keepToolbar) return;
         if (toolbar) toolbar.style.display = 'none';
         toolbarMode = '';
         toolbarToken = null;
@@ -788,7 +811,25 @@
         hideToolbar();
     }
 
-    function applyToolbarChanges() {
+    function refreshToolbarAfterApply() {
+        const index = toolbarIndex;
+        const mode = toolbarMode;
+        const tokens = scanImages(getContent());
+        const token = tokens[index];
+        if (!token) {
+            hideToolbar();
+            return;
+        }
+        const img = imageByIndex(index);
+        toolbarToken = token;
+        toolbarImg = img;
+        setToolbarValues(token, img);
+        toolbar.style.display = 'flex';
+        if (mode === 'editor') toolbarMode = 'editor';
+        positionToolbar();
+    }
+
+    function applyToolbarChanges(keepOpen) {
         if (!toolbarToken) return;
         const token = toolbarToken;
         const dimsDirty = dirtyWidth || dirtyHeight;
@@ -810,7 +851,8 @@
             }
             toolbar.querySelector('.it-width').value = String(w);
             toolbar.querySelector('.it-height').value = String(h);
-            text = tokenToHtml(Object.assign({}, token, { title: title }), w, h);
+            text = tokenToHtml(Object.assign({}, token, { title: title }),
+                w, h, linkActive);
         } else if (dirtyTitle) {
             text = token.kind === 'md'
                 ? tokenToMarkdown(token, titleValue)
@@ -819,18 +861,32 @@
         dirtyWidth = false;
         dirtyHeight = false;
         dirtyTitle = false;
-        if (text) replaceToolbarToken(token, text);
+        if (!text) return;
+        const active = document.activeElement;
+        keepToolbar = !!keepOpen;
+        try {
+            replaceToolbarToken(token, text);
+        } finally {
+            keepToolbar = false;
+        }
+        if (keepOpen) {
+            refreshToolbarAfterApply();
+            if (active && toolbar && toolbar.contains(active) &&
+                typeof active.focus === 'function') {
+                active.focus();
+            }
+        }
     }
 
     function applyToolbarDimensions() {
         dirtyWidth = true;
         dirtyHeight = true;
-        applyToolbarChanges();
+        applyToolbarChanges(true);
     }
 
     function applyToolbarTitle() {
         dirtyTitle = true;
-        applyToolbarChanges();
+        applyToolbarChanges(false);
     }
 
     function applyToolbarReset() {

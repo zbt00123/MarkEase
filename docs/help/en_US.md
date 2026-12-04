@@ -37,7 +37,7 @@ The menu bar offers four groups: File, Edit, View and Help. The shortcut for eac
 
 | Menu | Main items |
 |---|---|
-| **File** | New, Open, Save, Save As, Insert Image, Import (PDF / HTML), Export (PDF / HTML), Exit |
+| **File** | New, Open, Recent Files, Save, Save As, Insert Image, Import (PDF / HTML), Export (PDF / HTML), Exit |
 | **Edit** | Undo, Redo, Cut, Copy, Paste, Select All, Find |
 | **View** | Edit Mode, Split Mode, Preview Mode, Show / Hide TOC, Zoom In, Zoom Out, Reset Zoom, Toggle Theme, Language |
 | **Help** | Help, About MarkEase, Check for Updates, Logs, Settings (Set as Default Program / Add to "New" Menu) |
