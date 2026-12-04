@@ -1,6 +1,8 @@
 # 📝 MarkEase
 
 > 一款运行于 Windows / macOS / Linux、**完全离线**、GitHub 风格的 Markdown 编辑器
+>
+> **2.2.0**：表格工具、图片缩放、最近打开、Linux ARM64 与全新帮助中心。
 
 [![Release](https://img.shields.io/github/v/release/zbt00123/MarkEase)](https://github.com/zbt00123/MarkEase/releases) [![License](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078d7.svg)](https://github.com/zbt00123/MarkEase/releases)
 

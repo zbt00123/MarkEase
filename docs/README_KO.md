@@ -1,6 +1,8 @@
 # 📝 MarkEase
 
 > Windows / macOS / Linux에서 동작하는 **완전 오프라인** GitHub 스타일 Markdown 편집기
+>
+> **2.2.0**: 표 도구, 이미지 크기 조정, 최근 파일, Linux ARM64, 새 단축키/도움말.
 
 [![Release](https://img.shields.io/github/v/release/zbt00123/MarkEase)](https://github.com/zbt00123/MarkEase/releases) [![License](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078d7.svg)](https://github.com/zbt00123/MarkEase/releases)
 

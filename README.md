@@ -1,6 +1,8 @@
 # 📝 MarkEase
 
 > A **fully offline**, GitHub-style Markdown editor for Windows, macOS and Linux
+>
+> **2.2.0**: table tools, image resizing, recent files, Linux ARM64 and a refreshed help center.
 
 [![Release](https://img.shields.io/github/v/release/zbt00123/MarkEase)](https://github.com/zbt00123/MarkEase/releases) [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078d7.svg)](https://github.com/zbt00123/MarkEase/releases)
 
