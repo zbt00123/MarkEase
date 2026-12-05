@@ -271,6 +271,12 @@ body {
     color: var(--help-muted);
 }
 
+.help-toc-link.level-4 {
+    padding-left: 40px;
+    font-size: 12px;
+    color: var(--help-muted);
+}
+
 .help-toc-link:hover {
     background: var(--help-hover);
 }

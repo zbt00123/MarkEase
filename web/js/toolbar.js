@@ -912,7 +912,7 @@
         { type: 'action', action: 'undo',  icon: 'undo',    titleKey: 'undo', titleSuffix: ' (Ctrl+Z)' },
         { type: 'action', action: 'redo',  icon: 'redo',    titleKey: 'redo', titleSuffix: ' (Ctrl+Y)' },
         { type: 'sep' },
-        { type: 'fmt', fmt: 'bold',       icon: 'bold',       titleKey: 'bold' },
+        { type: 'fmt', fmt: 'bold',       icon: 'bold',       titleKey: 'bold',       titleSuffix: ' (Ctrl+B)' },
         { type: 'fmt', fmt: 'italic',     icon: 'italic',     titleKey: 'italic' },
         { type: 'fmt', fmt: 'underline',  icon: 'underline',  titleKey: 'underline' },
         { type: 'fmt', fmt: 'strike',     icon: 'strike',     titleKey: 'strikethrough' },
@@ -3273,5 +3273,14 @@ body.dark .tb-link-modal-actions .tb-link-confirm { background: #1f6feb; color: 
         isPainterActive: () => _painter.active,
         refreshI18n: refreshI18n,
         insertFootnote: insertFootnote,
+        // Ctrl/Cmd+B：仅在编辑区存在非空选区时调用，返回是否处理
+        toggleBold: function () {
+            if (!view) return false;
+            const sel = view.state.selection.main;
+            if (sel.empty) return false;
+            toggleBoldOrItalicFormat(view, 'bold');
+            refreshToolbarState();
+            return true;
+        },
     };
 })();

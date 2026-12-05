@@ -2,7 +2,7 @@
 
 > A **fully offline**, GitHub-style Markdown editor for Windows, macOS and Linux
 >
-> **2.2.0**: table tools, image resizing, recent files, Linux ARM64 and a refreshed help center.
+> **2.2.1**: macOS close/quit no longer triggers a false crash restart, undo keeps the split-view scroll position, `Ctrl/Cmd+B` bolds selected text (or toggles the outline when nothing is selected), and the help outline now includes fourth-level headings.
 
 [![Release](https://img.shields.io/github/v/release/zbt00123/MarkEase)](https://github.com/zbt00123/MarkEase/releases) [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078d7.svg)](https://github.com/zbt00123/MarkEase/releases)
 
@@ -173,7 +173,7 @@ macOS / Linux build and packaging commands are in [docs/CROSS_PLATFORM.md](docs/
 | New / Open / Save / Save As | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S` |
 | Undo / Redo | `Ctrl+Z` / `Ctrl+Y` |
 | Edit / Split / Preview mode | `Ctrl+1` / `Ctrl+2` / `Ctrl+3` |
-| Show / hide TOC | `Ctrl+B` |
+| Bold selected text / toggle TOC (no selection) | `Ctrl+B` |
 | Zoom in / out / reset | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` |
 | Insert image | `Ctrl+Shift+I` |
 | Find / Replace | `Ctrl+F` / `Ctrl+H` |

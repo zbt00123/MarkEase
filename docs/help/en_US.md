@@ -1,6 +1,6 @@
 # MarkEase Help
 
-> Applies to: **v2.2.0**  
+> Applies to: **v2.2.1**  
 > This document covers the MarkEase layout, common tasks, Markdown syntax rules and frequently asked questions, and serves as a reference for everyday writing and troubleshooting.
 
 ---
@@ -81,7 +81,8 @@ The preview renders the current Markdown in GitHub style:
 
 The outline is generated from the document's headings and is hidden by default:
 
-- Press `Ctrl+B` (`⌘ B` on macOS) or click the TOC button in the toolbar to show / hide it.
+- Press `Ctrl+B` (`⌘ B` on macOS) or click the TOC button in the toolbar to show / hide it. **With no text selected**, `Ctrl/Cmd+B` toggles the outline; with text selected in the editor or in preview editing mode, the same shortcut applies **bold** (see 4.3 and 5.8).
+- The outline reads headings from level 1 to level 4 (`#` through `####`).
 - As you scroll, the current section is highlighted in the outline.
 - Click an outline entry to jump to that heading in both the editor and the preview.
 - Drag the divider between the outline and the editor to resize the outline.
@@ -196,6 +197,8 @@ Use 1–6 `#` characters followed by a space to set the heading level:
 `Inline code`
 ```
 
+- With text selected, press `Ctrl+B` (`⌘ B` on macOS) to make it bold. With no selection, the shortcut toggles the outline instead.
+- In preview editing mode, selecting text and pressing the same shortcut also applies bold.
 - The toolbar's "Underline" button inserts `<ins>...</ins>`; both `<u>` and `<ins>` render as underline in the preview.
 - Markdown markers inside inline code are not interpreted, so it is the right place for commands, variable names and file names.
 - Wrap inline code in single backticks; if the content itself contains a backtick, wrap it in double backticks.
@@ -587,7 +590,8 @@ Press `Ctrl+F` (`⌘ F` on macOS) to open the floating find bar, or `Ctrl+H` (`�
 - With the outline open, the current section is highlighted as you scroll.
 - Clicking an outline entry jumps both the editor and the preview to that spot.
 - The editor and preview scroll in sync by default, staying aligned as far as possible even when code blocks, tables and quotes have very different line heights.
-- Use "View → Show TOC" or `Ctrl+B` (`⌘ B` on macOS) to toggle the outline.
+- Use "View → Show TOC" or `Ctrl+B` (`⌘ B` on macOS) to toggle the outline when no text is selected; with selected text the same shortcut bolds it instead.
+- The help window's outline reads headings from level 1 to level 4, with level-4 headings indented one step further.
 
 ![Outline and synchronized scrolling in Split mode](assets/en_US/06-outline-task.png)
 
@@ -695,7 +699,8 @@ Click the file path in the status bar to reveal the current document in your sys
 | Cut / Copy / Paste | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` | `⌘ X` / `⌘ C` / `⌘ V` |
 | Select All | `Ctrl+A` | `⌘ A` |
 | Edit / Split / Preview mode | `Ctrl+1` / `Ctrl+2` / `Ctrl+3` | `⌘ 1` / `⌘ 2` / `⌘ 3` |
-| Show / hide TOC | `Ctrl+B` | `⌘ B` |
+| Bold (with text selected) | `Ctrl+B` | `⌘ B` |
+| Show / hide TOC (with no selection) | `Ctrl+B` | `⌘ B` |
 | Zoom in / out / reset zoom | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | `⌘ =` / `⌘ -` / `⌘ 0` |
 | Insert image | `Ctrl+Shift+I` | `⌘ ⇧I` |
 | Find / replace | `Ctrl+F` / `Ctrl+H` | `⌘ F` / `⌘ H` |
@@ -704,6 +709,8 @@ Click the file path in the status bar to reveal the current document in your sys
 | Jump to footnote / back to reference | Hold `Ctrl` and click `[^N]` | Hold `⌘` and click `[^N]` |
 
 > On macOS the actual modifier keys follow what the interface shows; the app automatically replaces `Ctrl` with `⌘` in menus and the toolbar.
+>
+> `Ctrl/Cmd+B` depends on whether text is selected: **text selected → bold** (in the editor and in preview editing mode); **no selection → toggle the outline**.
 
 ---
 
@@ -739,7 +746,7 @@ Logs use the JSON Lines format and are written only on errors or crashes; normal
 
 MarkEase gets the full path through the native drag-and-drop hook. Normally the status bar shows the document's folder after a `.md` file is dropped. If it still shows only the file name:
 
-- Make sure you are on a recent version (v2.2.0 or later).
+- Make sure you are on a recent version (v2.2.1 or later).
 - Try dropping the file inside the editor or the preview rather than on the menu bar or status bar.
 - If it persists, send the logs from "Help → Logs" and mention your operating system version.
 

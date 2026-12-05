@@ -27,7 +27,7 @@
 //    10) 预览编辑态 Ctrl+Z / Ctrl+B 交还浏览器原生编辑命令
 //    11) 预览编辑态基础格式（加粗/斜体/下划线/删除线/清除格式）
 //    12) 文件 / 模式操作前先提交预览编辑内容
-import { EditorState, Compartment, EditorSelection, StateField, StateEffect } from './vendor/state.mjs';
+import { EditorState, Compartment, EditorSelection, StateField, StateEffect, Transaction } from './vendor/state.mjs';
 import { EditorView, keymap, lineNumbers, highlightActiveLineGutter, Decoration } from './vendor/view.mjs';
 import { defaultKeymap, history, historyKeymap, undo, redo, isolateHistory } from './vendor/commands.mjs';
 import { markdown } from './vendor/lang-markdown.mjs';
@@ -4938,6 +4938,23 @@ function isPreviewEditingActive() {
         activeEditableEl.getAttribute('contenteditable') === 'true');
 }
 
+// 预览编辑态下是否真的选中了文字（折叠光标 / 仅选中空格都算“没有选中文字”）
+function hasPreviewEditableSelection() {
+    if (!isPreviewEditingActive()) return false;
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || sel.isCollapsed) return false;
+    let text = '';
+    try { text = sel.toString(); } catch (e) { return false; }
+    if (!text || !text.trim()) return false;
+    try {
+        const range = sel.getRangeAt(0);
+        return activeEditableEl.contains(range.startContainer) &&
+            activeEditableEl.contains(range.endContainer);
+    } catch (e) {
+        return false;
+    }
+}
+
 function markPreviewEditDirty() {
     _editableHadInput = true;
     setDirty(true);
@@ -5359,6 +5376,50 @@ function commitActivePreviewEdit() {
     if (el) exitEditable(el);
 }
 
+// 预览区发起的 Markdown 改动统一走这里。
+//
+// CodeMirror 的 undo/redo 会 scrollIntoView 到 history 记录里的
+// startSelection。预览编辑发生在用户已经滚到文档下方、而编辑区光标还停在
+// 顶部时，如果直接 dispatch(changes)，history 会记录“顶部光标”，撤销就会
+// 把整个窗口拽回顶部。这里先把撤销锚点放到实际修改位置，再恢复用户原来的
+// 选区（用 addToHistory.of(false)，不污染撤销栈），撤销时就会停在改动处。
+function dispatchPreviewMarkdownChange(change) {
+    if (!editorView || !change) return;
+    const doc = editorView.state.doc;
+    const from = Math.max(0, Math.min(doc.length, change.from));
+    const to = Math.max(from, Math.min(doc.length, change.to));
+    const insert = change.insert == null ? '' : String(change.insert);
+    const changeSet = editorView.state.changes({ from, to, insert });
+
+    const savedSelection = editorView.state.selection;
+    const needsAnchor = savedSelection.ranges.length !== 1 ||
+        !savedSelection.main.empty ||
+        savedSelection.main.head !== from;
+
+    if (needsAnchor) {
+        editorView.dispatch({
+            selection: EditorSelection.cursor(from),
+            annotations: [Transaction.addToHistory.of(false)],
+        });
+    }
+
+    editorView.dispatch({
+        changes: changeSet,
+        annotations: [isolateHistory.of('full')],
+    });
+
+    if (needsAnchor) {
+        let restored = savedSelection;
+        try { restored = savedSelection.map(changeSet); } catch (e) { /* ignore */ }
+        try {
+            editorView.dispatch({
+                selection: restored,
+                annotations: [Transaction.addToHistory.of(false)],
+            });
+        } catch (e) { /* ignore */ }
+    }
+}
+
 // 预览区表格工具（对齐 / 序号）修改 Markdown 后统一走这里，
 // 避免绕过 CodeMirror 的历史与崩溃缓存。
 function applyPreviewTableContent(newMd) {
@@ -5369,14 +5430,7 @@ function applyPreviewTableContent(newMd) {
     syncingFromPreview = true;
     isSyncing = true;
     try {
-        editorView.dispatch({
-            changes: {
-                from: change.from,
-                to: change.to,
-                insert: change.insert,
-            },
-            annotations: [isolateHistory.of('full')],
-        });
+        dispatchPreviewMarkdownChange(change);
     } finally {
         isSyncing = false;
         syncingFromPreview = false;
@@ -5498,14 +5552,7 @@ function applyTableCellEdit(cell) {
 
     syncingFromPreview = true;
     isSyncing = true;
-    editorView.dispatch({
-        changes: {
-            from: change.from,
-            to: change.to,
-            insert: change.insert
-        },
-        annotations: [isolateHistory.of('full')]
-    });
+    dispatchPreviewMarkdownChange(change);
     isSyncing = false;
     syncingFromPreview = false;
 
@@ -5910,8 +5957,33 @@ function setupGlobalKeyboard() {
             inPreviewEditable(activeEl) ||
             inPreviewEditable(getSelectionAnchorNode());
         if (editingInPreview && (
-                k === 'z' || k === 'y' || k === 'b' ||
-                k === 'i' || k === 'u')) {
+                k === 'z' || k === 'y' || k === 'i' || k === 'u')) {
+            return;
+        }
+
+        // ★ Ctrl/Cmd+B：
+        //   - 有选中文字（编辑区或预览编辑态）→ 加粗；
+        //   - 没有选中文字 → 开关目录。
+        if (k === 'b') {
+            e.preventDefault();
+            e.stopPropagation();
+            if (editingInPreview) {
+                if (hasPreviewEditableSelection()) {
+                    previewFormat('bold');
+                } else {
+                    toggleToc();
+                }
+                return;
+            }
+            const editorFocused = !!(activeEl && activeEl.closest &&
+                (activeEl.closest('#editor') || activeEl.closest('.cm-editor')));
+            if (editorFocused && editorView &&
+                !editorView.state.selection.main.empty &&
+                window.Toolbar && typeof window.Toolbar.toggleBold === 'function' &&
+                window.Toolbar.toggleBold()) {
+                return;
+            }
+            toggleToc();
             return;
         }
 
@@ -5951,7 +6023,6 @@ function setupGlobalKeyboard() {
         if (k === '1') { e.preventDefault(); setMode('edit'); return; }
         if (k === '2') { e.preventDefault(); setMode('split'); return; }
         if (k === '3') { e.preventDefault(); setMode('preview'); return; }
-        if (k === 'b') { e.preventDefault(); toggleToc(); return; }
         if (k === '=' || k === '+') { e.preventDefault(); zoomIn(); return; }
         if (k === '-') { e.preventDefault(); zoomOut(); return; }
         if (k === '0') { e.preventDefault(); zoomReset(); return; }
@@ -6282,14 +6353,7 @@ function applyPreviewEdit(el) {
 
     syncingFromPreview = true;
     isSyncing = true;
-    editorView.dispatch({
-        changes: {
-            from: change.from,
-            to: change.to,
-            insert: change.insert
-        },
-        annotations: [isolateHistory.of('full')]
-    });
+    dispatchPreviewMarkdownChange(change);
     isSyncing = false;
     syncingFromPreview = false;
 

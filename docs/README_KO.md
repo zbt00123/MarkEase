@@ -2,7 +2,7 @@
 
 > Windows / macOS / Linux에서 동작하는 **완전 오프라인** GitHub 스타일 Markdown 편집기
 >
-> **2.2.0**: 표 도구, 이미지 크기 조정, 최근 파일, Linux ARM64, 새 단축키/도움말.
+> **2.2.1**: macOS에서 창을 닫을 때 충돌로 잘못 판단해 자동 재시작되던 문제, 분할 보기에서 편집 취소 시 맨 위로 튀던 문제를 수정했습니다. `Ctrl/Cmd+B`는 선택한 텍스트를 굵게 하고, 선택이 없으면 목차를 여닫습니다. 도움말 목차가 4단계 제목까지 지원합니다.
 
 [![Release](https://img.shields.io/github/v/release/zbt00123/MarkEase)](https://github.com/zbt00123/MarkEase/releases) [![License](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078d7.svg)](https://github.com/zbt00123/MarkEase/releases)
 
@@ -173,7 +173,7 @@ macOS / Linux 빌드와 패키징 명령은 [docs/CROSS_PLATFORM.md](CROSS_PLATF
 | 새로 만들기 / 열기 / 저장 / 다른 이름으로 저장 | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S` |
 | 실행 취소 / 다시 실행 | `Ctrl+Z` / `Ctrl+Y` |
 | 편집 / 분할 / 미리보기 모드 | `Ctrl+1` / `Ctrl+2` / `Ctrl+3` |
-| 목차 표시 / 숨기기 | `Ctrl+B` |
+| 선택 텍스트 굵게 / 목차 여닫기(선택 없음) | `Ctrl+B` |
 | 확대 / 축소 / 확대·축소 초기화 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` |
 | 이미지 삽입 | `Ctrl+Shift+I` |
 | 찾기 / 바꾸기 | `Ctrl+F` / `Ctrl+H` |

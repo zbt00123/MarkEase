@@ -210,7 +210,7 @@
         headings = [];
         if (!contentEl) return;
         const used = {};
-        contentEl.querySelectorAll('h2, h3').forEach((el) => {
+        contentEl.querySelectorAll('h2, h3, h4').forEach((el) => {
             const text = (el.textContent || '').trim();
             let id = el.getAttribute('id');
             if (!id) {
@@ -219,7 +219,7 @@
             } else {
                 used[id] = true;
             }
-            const level = el.tagName === 'H2' ? 2 : 3;
+            const level = ({ H2: 2, H3: 3, H4: 4 })[el.tagName] || 3;
             headings.push({ id, text, level, el });
         });
     }

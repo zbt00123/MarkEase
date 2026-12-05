@@ -2,7 +2,7 @@
 
 > 一款运行于 Windows / macOS / Linux、**完全离线**、GitHub 风格的 Markdown 编辑器
 >
-> **2.2.0**：表格工具、图片缩放、最近打开、Linux ARM64 与全新帮助中心。
+> **2.2.1**：修复 macOS 关闭窗口被误判为崩溃而自动重启、分屏撤销编辑后跳回顶部；`Ctrl/Cmd+B` 选中文字时加粗、未选中时开关目录；帮助目录支持四级标题。
 
 [![Release](https://img.shields.io/github/v/release/zbt00123/MarkEase)](https://github.com/zbt00123/MarkEase/releases) [![License](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078d7.svg)](https://github.com/zbt00123/MarkEase/releases)
 
@@ -174,7 +174,7 @@ macOS / Linux 的构建与打包命令见 [docs/CROSS_PLATFORM.md](CROSS_PLATFOR
 | 新建 / 打开 / 保存 / 另存为 | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S` |
 | 撤销 / 重做 | `Ctrl+Z` / `Ctrl+Y` |
 | 编辑 / 分屏 / 预览模式 | `Ctrl+1` / `Ctrl+2` / `Ctrl+3` |
-| 显示 / 隐藏目录 | `Ctrl+B` |
+| 加粗选中文字 / 开关目录（未选中） | `Ctrl+B` |
 | 放大 / 缩小 / 重置缩放 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` |
 | 插入图片 | `Ctrl+Shift+I` |
 | 查找 / 替换 | `Ctrl+F` / `Ctrl+H` |

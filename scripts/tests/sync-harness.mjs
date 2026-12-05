@@ -731,6 +731,233 @@ async function main() {
       return;
     }
 
+    if (process.argv.includes('--help-toc-test')) {
+      const helpStub = `
+        (() => {
+          const md = [
+            '# 一级标题',
+            '',
+            '## 二级标题',
+            '',
+            '### 三级标题',
+            '',
+            '#### 四级标题',
+            '',
+            '正文内容。',
+          ].join('\\n');
+          const base = {
+            get_settings: async () => ({ theme: 'light', language: 'zh_CN' }),
+            get_help_doc: async () => ({
+              ok: true, lang: 'zh_CN', base_url: '', markdown: md,
+            }),
+            get_icon_url: async () => ({ ok: false }),
+            set_window_title: async () => ({ ok: true }),
+          };
+          window.pywebview = {
+            api: new Proxy(base, {
+              get(t, p) {
+                if (p === 'then') return undefined;
+                if (p in t) return t[p];
+                return async () => ({ ok: true });
+              },
+            }),
+          };
+        })();
+      `;
+      await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: helpStub });
+      await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/web/help.html` });
+      const out = await evaluate(cdp, `(async () => {
+        const end = Date.now() + 10000;
+        while (Date.now() < end) {
+          const links = document.querySelectorAll('#help-toc a.help-toc-link');
+          if (links.length > 0) {
+            return [...links].map((a) => ({
+              text: a.textContent,
+              cls: a.className,
+              level: (a.className.match(/level-(\\d+)/) || [])[1],
+            }));
+          }
+          await new Promise((r) => setTimeout(r, 100));
+        }
+        return { error: 'help toc did not render', html: document.body.innerHTML.slice(0, 200) };
+      })()`);
+      console.log('\n=== HELP TOC TEST ===');
+      console.log(JSON.stringify(out, null, 2));
+      const ok = Array.isArray(out) &&
+        out.length === 3 &&
+        out.some((x) => x.level === '4' && x.text.includes('四级标题'));
+      console.log('help outline includes h4: ' + (ok ? 'PASS' : 'FAIL'));
+      process.exitCode = ok ? 0 : 1;
+      return;
+    }
+
+    if (process.argv.includes('--undo-test')) {
+      const out = await evaluate(cdp, `(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const raf2 = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        window.ZoomBar.setValue(100);
+        await sleep(300);
+        window.MKMenuAction('mode_split');
+        await sleep(300);
+        const content = document.querySelector('#editor .cm-content');
+        content.focus();
+        content.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'Home', code: 'Home', ctrlKey: true, bubbles: true, cancelable: true,
+        }));
+        await sleep(100);
+        await window.__t.scrollEditorToLine(120);
+        await sleep(500);
+        const before = {
+          editor: window.__t.editorTopLine(),
+          preview: window.__t.previewTopLine(),
+        };
+        const cont = document.getElementById('preview').parentElement;
+        const cr = cont.getBoundingClientRect();
+        const blocks = [...document.querySelectorAll('#preview [data-md-editable="1"]')];
+        let target = null;
+        for (const el of blocks) {
+          const r = el.getBoundingClientRect();
+          if (r.height > 0 && r.top > cr.top + 60 && r.bottom < cr.bottom - 60) {
+            target = el;
+            break;
+          }
+        }
+        if (!target) return { error: 'no editable block in current preview viewport' };
+        const r = target.getBoundingClientRect();
+        target.dispatchEvent(new MouseEvent('dblclick', {
+          bubbles: true, cancelable: true,
+          clientX: r.left + Math.min(40, r.width / 2),
+          clientY: r.top + r.height / 2,
+        }));
+        await sleep(250);
+        if (target.getAttribute('contenteditable') !== 'true') {
+          return { error: 'double-click did not enter preview editing' };
+        }
+        target.textContent = (target.textContent || '') + ' MKUNDO';
+        target.dispatchEvent(new Event('input', { bubbles: true }));
+        await sleep(100);
+        window.MKPreviewEdit.commit();
+        await sleep(350);
+        const afterEdit = {
+          editor: window.__t.editorTopLine(),
+          preview: window.__t.previewTopLine(),
+          len: (window.__lastContent || '').length,
+        };
+        document.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'z', code: 'KeyZ', ctrlKey: true, bubbles: true, cancelable: true,
+        }));
+        await sleep(600);
+        await raf2();
+        await sleep(250);
+        const afterUndo = {
+          editor: window.__t.editorTopLine(),
+          preview: window.__t.previewTopLine(),
+          len: (window.__lastContent || '').length,
+        };
+        return { before, afterEdit, afterUndo };
+      })()`);
+      console.log('\n=== UNDO SCROLL TEST ===');
+      console.log(JSON.stringify(out, null, 2));
+      const ok = !out.error &&
+        out.before.editor > 80 &&
+        out.afterEdit.editor > 80 &&
+        out.afterUndo.editor > 80 &&
+        out.afterUndo.preview > 80;
+      console.log('undo keeps split-view scroll: ' + (ok ? 'PASS' : 'FAIL'));
+      process.exitCode = ok ? 0 : 1;
+      return;
+    }
+
+    if (process.argv.includes('--bold-test')) {
+      const out = await evaluate(cdp, `(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const keyB = (target) => target.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'b', code: 'KeyB', ctrlKey: true, bubbles: true, cancelable: true,
+        }));
+        window.ZoomBar.setValue(100);
+        await sleep(250);
+        window.MKMenuAction('mode_split');
+        await sleep(250);
+
+        // 1) 无选区：Ctrl+B 开关目录
+        const cm = document.querySelector('#editor .cm-content');
+        cm.focus();
+        await sleep(80);
+        const tocBefore = window.__t.tocHidden();
+        keyB(cm);
+        await sleep(150);
+        const tocAfter = window.__t.tocHidden();
+        keyB(cm);
+        await sleep(150);
+        const tocRestored = window.__t.tocHidden();
+
+        // 2) 预览编辑态有选区：Ctrl+B 加粗，不切换目录
+        const blocks = [...document.querySelectorAll('#preview [data-md-editable="1"]')]
+          .filter((el) => el.getBoundingClientRect().height > 0);
+        if (!blocks.length) return { error: 'no editable block in preview' };
+        const target = blocks[Math.min(2, blocks.length - 1)];
+        target.scrollIntoView({ block: 'center' });
+        await sleep(450);
+        const r = target.getBoundingClientRect();
+        target.dispatchEvent(new MouseEvent('dblclick', {
+          bubbles: true, cancelable: true,
+          clientX: r.left + Math.min(30, r.width / 2),
+          clientY: r.top + r.height / 2,
+        }));
+        await sleep(250);
+        if (target.getAttribute('contenteditable') !== 'true') {
+          return { error: 'double-click did not enter preview editing' };
+        }
+        const range = document.createRange();
+        range.selectNodeContents(target);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        const tocBeforePreview = window.__t.tocHidden();
+        keyB(target);
+        await sleep(350);
+        const html = target.innerHTML || '';
+        const previewBold = /<(b|strong)\\b|font-weight/i.test(html);
+        const tocAfterPreview = window.__t.tocHidden();
+        window.MKPreviewEdit.commit();
+        await sleep(250);
+
+        // 3) 编辑区有选区：Ctrl+B 加粗，不切换目录（放在最后，整篇加粗会破坏预览语法）
+        window.MKMenuAction('select_all');
+        await sleep(150);
+        const activeBeforeB = document.activeElement;
+        keyB(document.querySelector('#editor .cm-content'));
+        await sleep(500);
+        const md = window.__lastContent || '';
+        const editorBold = md.startsWith('**') && md.endsWith('**');
+        const tocAfterBold = window.__t.tocHidden();
+
+        return {
+          toc: { tocBefore, tocAfter, tocRestored },
+          preview: { previewBold, tocBeforePreview, tocAfterPreview, html: html.slice(0, 80) },
+          editor: {
+            editorBold, tocAfterBold, mdHead: md.slice(0, 20),
+            toggleApi: !!(window.Toolbar && window.Toolbar.toggleBold),
+            activeClass: activeBeforeB ? activeBeforeB.className : null,
+            cmFocused: document.querySelector('#editor .cm-content')
+              .classList.contains('cm-focused'),
+          },
+        };
+      })()`);
+      console.log('\n=== CTRL+B TEST ===');
+      console.log(JSON.stringify(out, null, 2));
+      const ok = !out.error &&
+        out.toc.tocBefore !== out.toc.tocAfter &&
+        out.toc.tocBefore === out.toc.tocRestored &&
+        out.editor.editorBold &&
+        out.editor.tocAfterBold === out.toc.tocRestored &&
+        out.preview.previewBold &&
+        out.preview.tocBeforePreview === out.preview.tocAfterPreview;
+      console.log('Ctrl+B selection bold + empty TOC toggle: ' + (ok ? 'PASS' : 'FAIL'));
+      process.exitCode = ok ? 0 : 1;
+      return;
+    }
+
     if (process.argv.includes('--shots-only')) {
       fs.mkdirSync(OUT_DIR, { recursive: true });
       for (const zoom of [50, 100, 150, 200]) {

@@ -2,7 +2,7 @@
 
 > Windows / macOS / Linux で動作する、**完全オフライン**の GitHub 風 Markdown エディター
 >
-> **2.2.0**：表ツール、画像サイズ変更、最近使ったファイル、Linux ARM64、刷新されたヘルプ。
+> **2.2.1**：macOS での終了がクラッシュと誤判定されて自動再起動する問題、分割表示で編集を元に戻すと先頭へ飛ぶ問題を修正。`Ctrl/Cmd+B` は選択テキストを太字に、未選択時は目次を開閉。ヘルプの目次が 4 階層目まで対応。
 
 [![Release](https://img.shields.io/github/v/release/zbt00123/MarkEase)](https://github.com/zbt00123/MarkEase/releases) [![License](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078d7.svg)](https://github.com/zbt00123/MarkEase/releases)
 
@@ -173,7 +173,7 @@ macOS / Linux のビルドとパッケージング手順は [docs/CROSS_PLATFORM
 | 新規 / 開く / 保存 / 名前を付けて保存 | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S` |
 | 元に戻す / やり直し | `Ctrl+Z` / `Ctrl+Y` |
 | 編集 / 分割 / プレビューモード | `Ctrl+1` / `Ctrl+2` / `Ctrl+3` |
-| 目次の表示 / 非表示 | `Ctrl+B` |
+| 選択テキストを太字 / 目次を開閉（未選択） | `Ctrl+B` |
 | 拡大 / 縮小 / ズームリセット | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` |
 | 画像を挿入 | `Ctrl+Shift+I` |
 | 検索 / 置換 | `Ctrl+F` / `Ctrl+H` |

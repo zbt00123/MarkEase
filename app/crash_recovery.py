@@ -500,11 +500,21 @@ def run_guardian(session_dir, parent_pid):
         return 1
     _guardian_log(session_dir, 'guardian started; parent=%s' % parent_pid)
     _wait_for_pid(parent_pid)
-    time.sleep(0.4)
+    time.sleep(0.6)
     _guardian_log(session_dir, 'parent exited')
     meta = _read_json(os.path.join(session_dir, SESSION_FILE))
+
+    # 只有“没有正常退出标记”且确实存在可恢复草稿时才重启。
+    # 正常关闭（⌘W / ⌘Q / 关闭按钮 / 文件菜单退出）即使因为平台差异
+    # 没来得及写 clean_exit，只要没有草稿也不应该拉起新窗口——那会让
+    # 用户看到“关掉的窗口又自己回来了”。真正有未保存内容时会写草稿。
+    has_draft = os.path.exists(os.path.join(session_dir, DRAFT_FILE))
     if meta.get('clean_exit'):
         _guardian_log(session_dir, 'clean exit; removing session')
+        shutil.rmtree(session_dir, ignore_errors=True)
+        return 0
+    if not has_draft:
+        _guardian_log(session_dir, 'no recoverable draft; removing session')
         shutil.rmtree(session_dir, ignore_errors=True)
         return 0
     try:

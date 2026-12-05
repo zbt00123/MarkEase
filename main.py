@@ -1483,9 +1483,32 @@ def main():
                 if api._force_close or not api._is_dirty:
                     api.mark_clean_exit()
                     return True
-                return False
-            except Exception:
-                return True
+            except Exception as e:
+                _log_error('mac_terminate_mark_clean_failed',
+                           'mark_clean_exit in terminate callback failed',
+                           exception=e)
+            # 有未保存内容：取消本次系统退出，异步让前端弹出保存对话框。
+            # 用户选择保存 / 不保存后，前端会调用 force_close() 正常退出。
+            try:
+                def _ask_frontend():
+                    time.sleep(0.1)
+                    try:
+                        window.evaluate_js(
+                            'window.onCloseRequested && '
+                            'window.onCloseRequested()')
+                    except Exception as exc:
+                        _log_error('mac_terminate_prompt_failed',
+                                   'onCloseRequested dispatch failed in '
+                                   'terminate callback',
+                                   exception=exc)
+
+                threading.Thread(target=_ask_frontend, daemon=True,
+                                 name='MarkEaseMacQuitPrompt').start()
+            except Exception as e:
+                _log_error('mac_terminate_prompt_thread_failed',
+                           'cannot start quit prompt thread',
+                           exception=e)
+            return False
         try:
             platform.set_terminate_callback(_mac_allow_terminate)
         except Exception as e:
@@ -1576,6 +1599,16 @@ def main():
             _APP_SHUTTING_DOWN = True
             _log_event('closing_clean',
                        'closing event: clean state; allow')
+            # ★ 修复：在窗口真正销毁前就把会话标记为正常退出。
+            #   macOS 上 ⌘W 可能直接结束进程，on_closed / main() 收尾
+            #   不一定来得及执行；漏标记会被守护进程误判为崩溃。
+            if platform.is_macos:
+                try:
+                    api.mark_clean_exit()
+                except Exception as e:
+                    _log_error('closing_mark_clean_failed',
+                               'mark_clean_exit in on_closing failed',
+                               exception=e)
         except Exception as e:
             _APP_SHUTTING_DOWN = True
             print(f'[MarkEase] on_closing error: {e}')

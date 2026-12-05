@@ -1517,6 +1517,15 @@ class Api:
                                'onCloseRequested dispatch failed',
                                exception=e)
                 return {'ok': True}
+            # ★ 修复：⌘W / ⌘Q 走 quit_immediately（os._exit）时，
+            #   必须先把会话标记为正常退出；否则崩溃守护进程会把这次
+            #   正常关闭当成崩溃并自动重启窗口。
+            try:
+                self.mark_clean_exit()
+            except Exception as e:
+                _log_error('close_window_mark_clean_failed',
+                           'mark_clean_exit before quit_immediately failed',
+                           exception=e)
             if platform.quit_immediately():
                 return {'ok': True}
         try:
