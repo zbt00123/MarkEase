@@ -1,8 +1,6 @@
 # 📝 MarkEase
 
 > 一款运行于 Windows / macOS / Linux、**完全离线**、GitHub 风格的 Markdown 编辑器
->
-> **2.2.1**：修复 macOS 关闭窗口被误判为崩溃而自动重启、分屏撤销编辑后跳回顶部；`Ctrl/Cmd+B` 选中文字时加粗、未选中时开关目录；帮助目录支持四级标题。
 
 [![Release](https://img.shields.io/github/v/release/zbt00123/MarkEase)](https://github.com/zbt00123/MarkEase/releases) [![License](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078d7.svg)](https://github.com/zbt00123/MarkEase/releases)
 
