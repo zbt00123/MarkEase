@@ -5969,6 +5969,9 @@ function setupGlobalKeyboard() {
             e.stopPropagation();
             if (editingInPreview) {
                 if (hasPreviewEditableSelection()) {
+                    // 键盘操作时选区仍在 DOM 里，先同步保存一次，
+                    // 避免 previewFormat 恢复成更早的旧选区。
+                    savePreviewSelection();
                     previewFormat('bold');
                 } else {
                     toggleToc();

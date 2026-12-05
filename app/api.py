@@ -1222,6 +1222,12 @@ class Api:
         try:
             ok = platform.restart_app()
             if ok:
+                # 主动重启前同样写入正常退出标记，避免崩溃守护进程把
+                # 这次重启误判为崩溃，再额外拉起一个实例。
+                try:
+                    self.mark_clean_exit()
+                except Exception:
+                    pass
                 return {'ok': True}
             return {'ok': False, 'error': '当前平台不支持自动重启'}
         except Exception as e:
