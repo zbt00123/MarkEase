@@ -82,7 +82,7 @@ The preview renders the current Markdown in GitHub style:
 The outline is generated from the document's headings and is hidden by default:
 
 - Press `Ctrl+B` (`⌘ B` on macOS) or click the TOC button in the toolbar to show / hide it. **With no text selected**, `Ctrl/Cmd+B` toggles the outline; with text selected in the editor or in preview editing mode, the same shortcut applies **bold** (see 4.3 and 5.8).
-- The outline reads headings from level 1 to level 4 (`#` through `####`).
+- The help window's outline reads headings from level 1 to level 4 (`#` through `####`); the main window's outline covers all heading levels.
 - As you scroll, the current section is highlighted in the outline.
 - Click an outline entry to jump to that heading in both the editor and the preview.
 - Drag the divider between the outline and the editor to resize the outline.
