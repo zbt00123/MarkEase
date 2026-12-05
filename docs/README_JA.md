@@ -128,19 +128,20 @@
 1. [Releases](https://github.com/zbt00123/MarkEase/releases) から最新版を取得
 2. プラットフォームに合わせて選択：
 
-   | プラットフォーム | ファイル |
-   |---|---|
-   | Windows x86_64 | `MarkEase_v*_Windows_x86_64_portable.zip` → 解凍して `MarkEase.exe` を実行 |
-   | macOS Intel | `MarkEase_v*_macOS_x86_64.dmg` |
-   | macOS Apple Silicon | `MarkEase_v*_macOS_arm64.dmg` |
-   | Linux amd64 | `MarkEase_v*_Linux_amd64.deb`（推奨）または `..._Linux_amd64.tar.gz` |
-   | Linux arm64 | `MarkEase_v*_Linux_arm64.deb`（推奨）または `..._Linux_arm64.tar.gz` |
+| プラットフォーム | アーキテクチャ | パッケージ |
+|---|---|---|
+| Windows | x86_64 | [`MarkEase_v2.2.1_Windows_x86_64_portable.zip`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_Windows_x86_64_portable.zip) |
+| macOS Intel | x86_64 | [`MarkEase_v2.2.1_macOS_x86_64.dmg`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_macOS_x86_64.dmg) |
+| macOS Apple Silicon | arm64 | [`MarkEase_v2.2.1_macOS_arm64.dmg`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_macOS_arm64.dmg) |
+| Linux | amd64 | [`MarkEase_v2.2.1_Linux_amd64.deb`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_Linux_amd64.deb) |
+| Linux | arm64 | [`MarkEase_v2.2.1_Linux_arm64.deb`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_Linux_arm64.deb) |
 
-   > `x86_64` は 64 ビット Intel / AMD、`arm64` は Apple Silicon / ARM64 です。Linux パッケージは Debian のアーキテクチャ名 `amd64` を使用します。
+> `x86_64` は 64 ビット Intel / AMD、`arm64` は Apple Silicon / ARM64 です。Linux パッケージは Debian のアーキテクチャ名 `amd64` を使用します。
 
 3. Windows では初回起動時に、右クリック「新規作成 → Markdown ファイル」が追加されます。
    `.md` の既定のプログラムにするには：**ヘルプ → 設定 → 既定のプログラムに設定**。
-4. macOS は初回のみ右クリック →「開く」（未署名）。Linux は `.deb` をインストールして `markease` を実行します。
+4. macOS は初回のみ右クリック →「開く」（未署名）。または `xattr -dr com.apple.quarantine /Applications/MarkEase.app` を実行します。
+5. Linux は `.deb` をインストールして `markease` を実行します。
 
 ### 🧑‍💻 ソースから実行
 

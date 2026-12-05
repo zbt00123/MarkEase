@@ -128,19 +128,20 @@
 1. [Releases](https://github.com/zbt00123/MarkEase/releases)에서 최신 버전을 받습니다
 2. 플랫폼에 맞게 선택합니다:
 
-   | 플랫폼 | 파일 |
-   |---|---|
-   | Windows x86_64 | `MarkEase_v*_Windows_x86_64_portable.zip` → 압축을 풀고 `MarkEase.exe` 실행 |
-   | macOS Intel | `MarkEase_v*_macOS_x86_64.dmg` |
-   | macOS Apple Silicon | `MarkEase_v*_macOS_arm64.dmg` |
-   | Linux amd64 | `MarkEase_v*_Linux_amd64.deb`(권장) 또는 `..._Linux_amd64.tar.gz` |
-   | Linux arm64 | `MarkEase_v*_Linux_arm64.deb`(권장) 또는 `..._Linux_arm64.tar.gz` |
+| 플랫폼 | 아키텍처 | 패키지 |
+|---|---|---|
+| Windows | x86_64 | [`MarkEase_v2.2.1_Windows_x86_64_portable.zip`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_Windows_x86_64_portable.zip) |
+| macOS Intel | x86_64 | [`MarkEase_v2.2.1_macOS_x86_64.dmg`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_macOS_x86_64.dmg) |
+| macOS Apple Silicon | arm64 | [`MarkEase_v2.2.1_macOS_arm64.dmg`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_macOS_arm64.dmg) |
+| Linux | amd64 | [`MarkEase_v2.2.1_Linux_amd64.deb`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_Linux_amd64.deb) |
+| Linux | arm64 | [`MarkEase_v2.2.1_Linux_arm64.deb`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_Linux_arm64.deb) |
 
-   > `x86_64`는 64비트 Intel/AMD, `arm64`는 Apple Silicon/ARM64를 의미합니다. Linux 패키지는 Debian 아키텍처 이름 `amd64`를 사용합니다.
+> `x86_64`는 64비트 Intel/AMD, `arm64`는 Apple Silicon/ARM64를 의미합니다. Linux 패키지는 Debian 아키텍처 이름 `amd64`를 사용합니다.
 
 3. Windows에서는 처음 실행할 때 마우스 오른쪽 버튼 "새로 만들기 → Markdown 파일"이 추가됩니다.
    `.md` 기본 프로그램으로 설정하려면: **도움말 → 설정 → 기본 프로그램으로 설정**.
-4. macOS는 처음에 마우스 오른쪽 버튼 → "열기"(서명 없음). Linux는 `.deb`를 설치한 뒤 `markease`를 실행합니다.
+4. macOS는 처음에 마우스 오른쪽 버튼 → "열기"(서명 없음). 또는 `xattr -dr com.apple.quarantine /Applications/MarkEase.app` 명령을 실행합니다.
+5. Linux는 `.deb`를 설치한 뒤 `markease`를 실행합니다.
 
 ### 🧑‍💻 소스에서 실행
 

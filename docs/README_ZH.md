@@ -129,19 +129,20 @@
 1. 前往 [Releases](https://github.com/zbt00123/MarkEase/releases) 下载最新版本
 2. 按平台选择：
 
-   | 平台 | 文件 |
-   |---|---|
-   | Windows x86_64 | `MarkEase_v*_Windows_x86_64_portable.zip` → 解压后双击 `MarkEase.exe` |
-   | macOS Intel | `MarkEase_v*_macOS_x86_64.dmg` |
-   | macOS Apple Silicon | `MarkEase_v*_macOS_arm64.dmg` |
-   | Linux amd64 | `MarkEase_v*_Linux_amd64.deb`（推荐）或 `..._Linux_amd64.tar.gz` |
-   | Linux arm64 | `MarkEase_v*_Linux_arm64.deb`（推荐）或 `..._Linux_arm64.tar.gz` |
+| 平台 | 架构 | 安装包 |
+|---|---|---|
+| Windows | x86_64 | [`MarkEase_v2.2.1_Windows_x86_64_portable.zip`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_Windows_x86_64_portable.zip) |
+| macOS Intel | x86_64 | [`MarkEase_v2.2.1_macOS_x86_64.dmg`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_macOS_x86_64.dmg)  |
+| macOS Apple Silicon | arm64 | [`MarkEase_v2.2.1_macOS_arm64.dmg`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_macOS_arm64.dmg)  |
+| Linux | amd64 | [`MarkEase_v2.2.1_Linux_amd64.deb`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_Linux_amd64.deb) |
+| Linux | arm64 | [`MarkEase_v2.2.1_Linux_arm64.deb`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_Linux_arm64.deb) |
 
-   > `x86_64` 即 64 位 Intel / AMD；`arm64` 即 Apple Silicon / ARM64；Linux 包使用 Debian 架构名 `amd64`。
+> `x86_64` 即 64 位 Intel / AMD；`arm64` 即 Apple Silicon / ARM64；Linux 包使用 Debian 架构名 `amd64`。
 
 3. Windows 首次启动会自动添加右键「新建 → Markdown 文件」项。
    如需设为 `.md` 默认程序：**帮助 → 设置 → 设为默认打开程序**。
-4. macOS 首次打开需右键 →「打开」（未签名）；Linux 安装 deb 后直接运行 `markease`。
+4. macOS 首次打开需右键 →「打开」（未签名）,或运行命令`xattr -dr com.apple.quarantine /Applications/MarkEase.app`。
+5. Linux 安装 deb 后直接运行 `markease`。
 
 ### 🧑‍💻 从源码运行
 

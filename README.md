@@ -128,19 +128,20 @@
 1. Get the latest release from [Releases](https://github.com/zbt00123/MarkEase/releases)
 2. Pick your platform:
 
-   | Platform | File |
-   |---|---|
-   | Windows x86_64 | `MarkEase_v*_Windows_x86_64_portable.zip` → unzip and run `MarkEase.exe` |
-   | macOS Intel | `MarkEase_v*_macOS_x86_64.dmg` |
-   | macOS Apple Silicon | `MarkEase_v*_macOS_arm64.dmg` |
-   | Linux amd64 | `MarkEase_v*_Linux_amd64.deb` (recommended) or `..._Linux_amd64.tar.gz` |
-   | Linux arm64 | `MarkEase_v*_Linux_arm64.deb` (recommended) or `..._Linux_arm64.tar.gz` |
+| Platform | Architecture | Package |
+|---|---|---|
+| Windows | x86_64 | [`MarkEase_v2.2.1_Windows_x86_64_portable.zip`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_Windows_x86_64_portable.zip) |
+| macOS Intel | x86_64 | [`MarkEase_v2.2.1_macOS_x86_64.dmg`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_macOS_x86_64.dmg) |
+| macOS Apple Silicon | arm64 | [`MarkEase_v2.2.1_macOS_arm64.dmg`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_macOS_arm64.dmg) |
+| Linux | amd64 | [`MarkEase_v2.2.1_Linux_amd64.deb`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_Linux_amd64.deb) |
+| Linux | arm64 | [`MarkEase_v2.2.1_Linux_arm64.deb`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_Linux_arm64.deb) |
 
-   > `x86_64` = 64-bit Intel/AMD; `arm64` = Apple Silicon / ARM64. Linux packages use the Debian name `amd64`.
+> `x86_64` = 64-bit Intel/AMD; `arm64` = Apple Silicon / ARM64. Linux packages use the Debian name `amd64`.
 
 3. On Windows, the first launch adds a "New → Markdown file" item to the context menu.
    To make MarkEase the default `.md` handler: **Help → Settings → Set as default program**.
-4. On macOS, right-click → Open the first time (unsigned); on Linux, install the `.deb` and run `markease`.
+4. On macOS, right-click → Open the first time (unsigned), or run `xattr -dr com.apple.quarantine /Applications/MarkEase.app`.
+5. On Linux, install the `.deb` and run `markease`.
 
 ### 🧑‍💻 Run from Source
 
