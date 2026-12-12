@@ -1,7 +1,9 @@
 // ============================================================
-//  MarkEase 表格模型（v2.2.0）
+//  MarkEase 表格模型（v2.2.2）
 //  - 表格定位、单元格定位
 //  - 序号列识别 / 编号格式解析 / 分组
+//  - ★ v2.2.2：支持带前缀 / 后缀的序号（P0、第1条、1号、(3)、1st），
+//    并要求“整列写法一致 + 连续递增”才识别为序号列
 //  供 table-align.js 与 table-autonumber.js 共用
 // ============================================================
 
@@ -246,14 +248,48 @@ function numberToChinese(n) {
     return String(n);
 }
 
-// 解析单元格中的序号文本；保留前后空格、** / __ 包裹和 1./1、/1) 后缀。
-export function parseNumberLabel(text) {
-    const raw = String(text == null ? '' : text);
-    const m = /^(\s*)(\*\*|__)?(\s*)([0-9]{1,9}|[A-Za-z]{1,6}|[零〇一二两三四五六七八九十百千]{1,8})([.)、]?)(\s*)(\*\*|__)?(\s*)$/.exec(raw);
-    if (!m) return null;
-    if ((m[2] || m[7]) && m[2] !== m[7]) return null;
+// ---------------- 序号格式 ----------------
 
-    const core = m[4];
+// 序号主体：阿拉伯数字 / 字母 / 中文数字
+const NUMBER_CORE_RE = '[0-9]{1,9}|[A-Za-z]{1,6}|[零〇一二两三四五六七八九十百千]{1,8}';
+
+// 带前缀时，主体只接受数字 / 中文数字：
+// “Type A”“维生素 C”这类“单词 + 单字母”的文本不应被当成序号。
+const NUMBER_CORE_NUMERIC_RE =
+    '[0-9]{1,9}|[零〇一二两三四五六七八九十百千]{1,8}';
+
+// 合法序号前缀：字母前缀（P / Step / No.）、中文序号词（第 / 阶段 …）、
+// 符号（# / §）、左括号。
+// ★ v2.2.2：前缀里不允许出现数字，避免把日期（2026-12-12）、版本号
+//   （v2.2.1）之类的内容误当成“带前缀的序号”。
+const NUMBER_PREFIX_RE =
+    '(?:第|阶段|步骤|批次|序号|编号|版本|[A-Za-z]{1,6}[.．\\-_/#]?)(?:[ \\t]*)' +
+    '|[#§](?:[ \\t]*)' +
+    '|[(\[（【](?:[ \\t]*)';
+
+// 合法序号后缀：右括号、分隔符、中文量词、英文序数词尾（1st / 2nd / 3rd / 4th）
+const NUMBER_SUFFIX_RE =
+    '[)）\\]】.．、,，:：号条项章节步骤款个组期版次篇卷]' +
+    '|[sS][tT]|[nN][dD]|[rR][dD]|[tT][hH]';
+
+// 纯序号：1 / 01 / A / 一 / 1. / 1、/ 1)
+const PLAIN_NUMBER_RE = new RegExp(
+    '^(\\s*)(\\*\\*|__)?(\\s*)(' + NUMBER_CORE_RE + ')' +
+    '([.)、]?)(\\s*)(\\*\\*|__)?(\\s*)$');
+
+// 带前缀（可再带后缀）：P0 / Step 2 / 第1条 / No.3 / #4 / (5)
+const PREFIXED_NUMBER_RE = new RegExp(
+    '^(\\s*)(\\*\\*|__)?(\\s*)(' + NUMBER_PREFIX_RE + ')(' +
+    NUMBER_CORE_NUMERIC_RE + ')((?:' + NUMBER_SUFFIX_RE + ')?)' +
+    '(\\s*)(\\*\\*|__)?(\\s*)$');
+
+// 只带后缀：1号 / 第一条 / 1st
+const SUFFIXED_NUMBER_RE = new RegExp(
+    '^(\\s*)(\\*\\*|__)?(\\s*)(' + NUMBER_CORE_RE + ')' +
+    '((?:' + NUMBER_SUFFIX_RE + '))' +
+    '(\\s*)(\\*\\*|__)?(\\s*)$');
+
+function buildNumberLabel(raw, core, prefix, suffix, tail, allowZero) {
     let kind = '';
     let value = null;
     let width = 0;
@@ -271,19 +307,70 @@ export function parseNumberLabel(text) {
         kind = 'chinese';
         value = chineseToNumber(core);
     }
-    if (!Number.isFinite(value) || value < 1) return null;
+
+    if (!Number.isFinite(value)) return null;
+    // 阿拉伯数字允许 0（P0、P1… 这类从 0 开始的分阶段序号），
+    // 其余格式仍然从 1 开始；中文数字没有 0。
+    if (kind === 'chinese' ? value < 1 : value < (allowZero ? 0 : 1)) {
+        return null;
+    }
 
     return {
         raw: raw,
-        prefix: m[1] + (m[2] || '') + m[3],
-        suffix: m[5] || '',
-        tail: m[6] + (m[7] || '') + m[8],
+        prefix: prefix,
+        suffix: suffix,
+        tail: tail,
         core: core,
         kind: kind,
         value: value,
         width: width,
         lowerCase: lowerCase,
     };
+}
+
+// 解析单元格中的序号文本；保留前后空格、** / __ 包裹和 1./1、/1) 后缀。
+// ★ v2.2.2：新增“前缀 / 后缀”序号识别（P0、Step 2、第1条、1号、(3)、1st）。
+export function parseNumberLabel(text) {
+    const raw = String(text == null ? '' : text);
+
+    // 1) 纯序号（保持 v2.2.1 及以前的行为完全不变）
+    let m = PLAIN_NUMBER_RE.exec(raw);
+    if (m) {
+        if ((m[2] || m[7]) && m[2] !== m[7]) return null;
+        return buildNumberLabel(raw, m[4],
+            m[1] + (m[2] || '') + m[3], m[5] || '',
+            m[6] + (m[7] || '') + m[8], false);
+    }
+
+    // 2) 带前缀（可带后缀）
+    m = PREFIXED_NUMBER_RE.exec(raw);
+    if (m) {
+        if ((m[2] || m[8]) && m[2] !== m[8]) return null;
+        return buildNumberLabel(raw, m[5],
+            m[1] + (m[2] || '') + m[3] + m[4], m[6] || '',
+            m[7] + (m[8] || '') + m[9], true);
+    }
+
+    // 3) 只有后缀
+    m = SUFFIXED_NUMBER_RE.exec(raw);
+    if (m) {
+        if ((m[2] || m[7]) && m[2] !== m[7]) return null;
+        return buildNumberLabel(raw, m[4],
+            m[1] + (m[2] || '') + m[3], m[5] || '',
+            m[6] + (m[7] || '') + m[8], false);
+    }
+
+    return null;
+}
+
+// 序号前后缀指纹：用于判断一列序号是否属于同一种写法，
+// 以及“前后缀相同 + 连续递增”才算有规律内容。
+export function numberAffixKey(label) {
+    if (!label) return '';
+    const prefix = String(label.prefix || '')
+        .replace(/[*_]/g, '')
+        .trim();
+    return prefix + '\u0000' + String(label.suffix || '');
 }
 
 export function formatNumberLabel(label, value, widthOverride) {
@@ -347,6 +434,9 @@ export function detectNumberColumn(doc, table) {
         let valid = 0;
         let consecutive = 0;
         let prev = null;
+        const affixKeys = new Set();
+        let hasAffix = false;
+        let allAlpha = true;
         for (const row of rows) {
             if (col >= row.cells.length) continue;
             const label = parseNumberLabel(row.cells[col].text);
@@ -357,7 +447,19 @@ export function detectNumberColumn(doc, table) {
                 consecutive++;
             }
             prev = label.value;
+            const key = numberAffixKey(label);
+            affixKeys.add(key);
+            if (key !== '\u0000') hasAffix = true;
+            if (label.kind !== 'alpha') allAlpha = false;
         }
+
+        // ★ v2.2.2：带前后缀的序号必须“整列写法一致 + 存在连续递增”，
+        //   才算有规律内容；否则普通的“P0”“UTF8”之类单元格会被误判成序号列。
+        if (hasAffix && (affixKeys.size !== 1 || consecutive < 1)) continue;
+        // 纯字母列同理：Total / Count 这类单词虽然能被解析成字母序号，
+        // 但没有连续递增就不是序号列。
+        if (!hasAffix && allAlpha && valid >= 2 && consecutive < 1) continue;
+
         const score = valid * 2 + consecutive * 3;
         if (valid >= 2 && (!best || score > best.score ||
             (score === best.score && col < best.col))) {
@@ -367,7 +469,7 @@ export function detectNumberColumn(doc, table) {
     return best ? best.col : null;
 }
 
-// 按“连续编号行 + 编号重置到 1/A/一”切分当前表格的编号组。
+// 按“连续编号行 + 编号重置到起始值（1/A/一 或 P0 这类 0 起点）”切分编号组。
 export function getNumberGroups(doc, table, col) {
     const groups = [];
     let current = null;
@@ -379,11 +481,21 @@ export function getNumberGroups(doc, table, col) {
             current = null;
             continue;
         }
+        const affixKey = numberAffixKey(label);
+        const prevValue = current && current.rows.length
+            ? current.rows[current.rows.length - 1].label.value : null;
+        // 编号“重新开始”只发生在数值回退到起始值（1 / A / 一，或 P0 这类 0 起点）时。
+        // ★ v2.2.2：要求同时出现数值回退，避免用户把 P0 改成 P1 后
+        //   下一行原本就是 P1，被误判成新的一组而停止续号。
+        const restart = current && current.rows.length > 0 &&
+            prevValue !== null && label.value < prevValue &&
+            (label.value === current.firstValue || label.value === 1);
         const reset = !current || current.kind !== label.kind ||
-            (label.value === 1 && current.rows.length > 0);
+            current.affixKey !== affixKey || restart;
         if (reset) {
             current = {
                 kind: label.kind,
+                affixKey: affixKey,
                 col: col,
                 startLine: ln,
                 endLine: ln,

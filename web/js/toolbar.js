@@ -5,6 +5,12 @@
 //   ★ v2.1.3：
 //     3) 预览编辑态：行内格式改作用于 contenteditable；复杂操作（列表/标题/
 //        表格/链接/图片/脚注/折叠/格式刷）明确拒绝，不再误改 CodeMirror 文档
+//   ★ v2.2.2：
+//     4) shortcutFormat / shortcutBlock：格式按钮快捷键入口（使用实时选区）
+//     5) 标题支持 level 0（正文）、标题级别升降、正文快捷键
+//     6) 预览编辑态支持行内代码与插入链接（只作用于选中文字）
+//     7) 无序 / 有序列表互转时去掉旧标记，避免 "1. - 文本"
+//     8) 工具栏提示显示新增快捷键
 (function () {
     'use strict';
 
@@ -913,18 +919,18 @@
         { type: 'action', action: 'redo',  icon: 'redo',    titleKey: 'redo', titleSuffix: ' (Ctrl+Y)' },
         { type: 'sep' },
         { type: 'fmt', fmt: 'bold',       icon: 'bold',       titleKey: 'bold',       titleSuffix: ' (Ctrl+B)' },
-        { type: 'fmt', fmt: 'italic',     icon: 'italic',     titleKey: 'italic' },
-        { type: 'fmt', fmt: 'underline',  icon: 'underline',  titleKey: 'underline' },
-        { type: 'fmt', fmt: 'strike',     icon: 'strike',     titleKey: 'strikethrough' },
+        { type: 'fmt', fmt: 'italic',     icon: 'italic',     titleKey: 'italic',     titleSuffix: ' (Ctrl+I)' },
+        { type: 'fmt', fmt: 'underline',  icon: 'underline',  titleKey: 'underline',  titleSuffix: ' (Ctrl+U)' },
+        { type: 'fmt', fmt: 'strike',     icon: 'strike',     titleKey: 'strikethrough', titleSuffix: ' (Ctrl+Shift+X)' },
         { type: 'heading',                                    titleKey: 'heading' },
-        { type: 'fmt', fmt: 'ul',         icon: 'ul',         titleKey: 'unordered_list' },
-        { type: 'fmt', fmt: 'ol',         icon: 'ol',         titleKey: 'ordered_list' },
-        { type: 'fmt', fmt: 'taskList',   icon: 'taskList',   titleKey: 'task_list' },
+        { type: 'fmt', fmt: 'ul',         icon: 'ul',         titleKey: 'unordered_list', titleSuffix: ' (Ctrl+Shift+8)' },
+        { type: 'fmt', fmt: 'ol',         icon: 'ol',         titleKey: 'ordered_list',   titleSuffix: ' (Ctrl+Shift+7)' },
+        { type: 'fmt', fmt: 'taskList',   icon: 'taskList',   titleKey: 'task_list',      titleSuffix: ' (Alt+C)' },
         { type: 'fmt', fmt: 'quote',      icon: 'quote',      titleKey: 'quote' },
-        { type: 'fmt', fmt: 'inlineCode', icon: 'inlineCode', titleKey: 'inline_code' },
+        { type: 'fmt', fmt: 'inlineCode', icon: 'inlineCode', titleKey: 'inline_code', titleSuffix: ' (Ctrl+E)' },
         { type: 'fmt', fmt: 'codeBlock',  icon: 'codeBlock',  titleKey: 'code_block' },
         { type: 'action', action: 'insert_footnote', icon: 'footnote', titleKey: 'footnote' },
-        { type: 'action', action: 'insert_link',  icon: 'link',  titleKey: 'insert_link' },
+        { type: 'action', action: 'insert_link',  icon: 'link',  titleKey: 'insert_link', titleSuffix: ' (Ctrl+K)' },
         { type: 'action', action: 'insert_image', icon: 'image', titleKey: 'insert_image' },
         { type: 'sep' },
         { type: 'painter',  icon: 'formatPainter', titleKey: 'format_painter' },
@@ -932,9 +938,9 @@
         { type: 'table',    icon: 'table',         titleKey: 'table' },
         { type: 'collapse', icon: 'collapse',      titleKey: 'collapse' },
         { type: 'sep' },
-        { type: 'mode',   mode: 'edit',    icon: 'editMode',    titleKey: 'edit_mode',    titleSuffix: ' (Ctrl+1)' },
-        { type: 'mode',   mode: 'split',   icon: 'splitMode',   titleKey: 'split_mode',   titleSuffix: ' (Ctrl+2)' },
-        { type: 'mode',   mode: 'preview', icon: 'previewMode', titleKey: 'preview_mode', titleSuffix: ' (Ctrl+3)' },
+        { type: 'mode',   mode: 'edit',    icon: 'editMode',    titleKey: 'edit_mode',    titleSuffix: ' (Ctrl+Shift+1)' },
+        { type: 'mode',   mode: 'split',   icon: 'splitMode',   titleKey: 'split_mode',   titleSuffix: ' (Ctrl+Shift+2)' },
+        { type: 'mode',   mode: 'preview', icon: 'previewMode', titleKey: 'preview_mode', titleSuffix: ' (Ctrl+Shift+3)' },
         { type: 'sep' },
         { type: 'toggle', toggle: 'theme', icon: 'theme', titleKey: 'toggle_theme' },
         { type: 'toggle', toggle: 'toc',   icon: 'toc',   titleKey: 'show_toc',     titleSuffix: ' (Ctrl+B)' },
@@ -1118,7 +1124,8 @@
         btnMain.className = 'tb-btn tb-h-btn-main';
         btnMain.setAttribute('data-i18n-key', 'heading');
         btnMain.setAttribute('data-tooltip',
-            headingLabel + T('heading_range', '（H1~H6）'));
+            headingLabel + T('heading_range', '（H1~H6）') +
+            platformLabel(' (Ctrl+1~6)'));
         btnMain.innerHTML = '<span class="tb-h-label">H</span>';
 
         const btnCaret = document.createElement('button');
@@ -1126,7 +1133,8 @@
         btnCaret.className = 'tb-btn tb-h-btn-caret';
         btnCaret.setAttribute('data-i18n-key', 'heading');
         btnCaret.setAttribute('data-tooltip',
-            headingLabel + T('heading_range', '（H1~H6）'));
+            headingLabel + T('heading_range', '（H1~H6）') +
+            platformLabel(' (Ctrl+1~6)'));
         btnCaret.innerHTML = '<svg viewBox="0 0 8 8" width="8" height="8" fill="currentColor" aria-hidden="true"><path d="M1 3l3 3 3-3z"/></svg>';
 
         const menu = document.createElement('div');
@@ -1665,6 +1673,10 @@
                 fmt === 'underline' || fmt === 'strike') {
                 window.MKPreviewEdit.format(fmt);
                 refreshToolbarState();
+            } else if (fmt === 'inlineCode') {
+                // ★ v2.2.2：预览编辑态支持行内代码（作用于选中文字）
+                window.MKPreviewEdit.inlineCode();
+                refreshToolbarState();
             } else {
                 setStatusHint(T('preview_edit_unsupported',
                     '预览编辑状态下不支持该操作，请先点击空白处结束编辑'));
@@ -1919,7 +1931,13 @@
 
             const m = matcher.exec(text);
             const indent = m ? m[1] : (/^(\s*)/.exec(text)[1]);
-            const content = m ? text.slice(m[0].length) : text.slice(indent.length);
+            let content = m ? text.slice(m[0].length) : text.slice(indent.length);
+            // ★ v2.2.2：无序 / 有序列表互转时先去掉旧的列表标记，
+            //   避免出现 "1. - 文本" 这种双重前缀
+            if (!allMatch && (type === 'ul' || type === 'ol')) {
+                content = content.replace(
+                    /^([-*+]|\d{1,9}[.)])[ \t]+(\[[ xX]\][ \t]+)?/, '');
+            }
 
             let newText;
             if (allMatch) {
@@ -1961,6 +1979,19 @@
             const text = line.text;
             const m = /^(#{1,6})\s+/.exec(text);
 
+            // ★ v2.2.2：level 0 = 正文，去掉标题前缀；原本不是标题则不动
+            if (!level) {
+                if (!m) return { range: range };
+                const newText = text.slice(m[0].length);
+                const newPos = Math.max(line.from,
+                    Math.min(line.from + newText.length,
+                        range.head - m[0].length));
+                return {
+                    changes: { from: line.from, to: line.to, insert: newText },
+                    range: _ES.cursor(newPos)
+                };
+            }
+
             let newText, offset;
             if (m) {
                 if (m[1].length === level) {
@@ -1988,6 +2019,114 @@
             annotations: [_IH.of('full')]
         });
         editorView.focus();
+    }
+
+    // ============================================================
+    //  ★ v2.2.2：标题级别升降 / 正文（快捷键用）
+    //  - delta < 0：提升（H3 → H2，H1 不变；正文 → H1）
+    //  - delta > 0：降低（H1 → H2，H6 不变；正文不变）
+    // ============================================================
+    function changeHeadingLevel(editorView, delta) {
+        if (!editorView) return false;
+        const state = editorView.state;
+        const line = state.doc.lineAt(state.selection.main.head);
+        const m = /^(#{1,6})\s+/.exec(line.text);
+        const current = m ? m[1].length : 0;
+        if (delta < 0) {
+            if (current === 0) { applyHeading(editorView, 1); return true; }
+            if (current === 1) return false;
+            applyHeading(editorView, current - 1);
+            return true;
+        }
+        if (current === 0 || current >= 6) return false;
+        applyHeading(editorView, current + 1);
+        return true;
+    }
+
+    // ★ v2.2.2：正文（Ctrl+0）—— 去掉标题 / 列表 / 任务列表前缀，
+    //   让光标所在段落恢复为普通正文。
+    function applyParagraph(editorView) {
+        if (!editorView || !_ES || !_IH) return false;
+        if (isPreviewEditing()) return false;
+        const { state } = editorView;
+
+        let changed = false;
+        const spec = state.changeByRange(range => {
+            const line = state.doc.lineAt(range.head);
+            const text = line.text;
+            const m = /^(\s*)(#{1,6}[ \t]+|[-*+][ \t]+\[[ xX]\][ \t]+|[-*+][ \t]+|\d{1,9}[.)][ \t]+)/.exec(text);
+            if (!m) return { range: range };
+            const newText = m[1] + text.slice(m[0].length);
+            const removed = m[0].length - m[1].length;
+            const newPos = Math.max(line.from + m[1].length,
+                Math.min(line.from + newText.length, range.head - removed));
+            changed = true;
+            return {
+                changes: { from: line.from, to: line.to, insert: newText },
+                range: _ES.cursor(newPos)
+            };
+        });
+
+        if (!changed) return false;
+        editorView.dispatch({
+            changes: spec.changes,
+            selection: spec.selection,
+            annotations: [_IH.of('full')]
+        });
+        editorView.focus();
+        return true;
+    }
+
+    // ============================================================
+    //  ★ v2.2.2：快捷键入口（使用实时选区，不再恢复旧选区）
+    // ============================================================
+    function shortcutFormat(fmt) {
+        if (!view) return false;
+        const sel = view.state.selection.main;
+        if (fmt === 'link') {
+            if (sel.empty) return false;
+            openLinkDialog();
+            return true;
+        }
+        if (sel.empty) return false;
+        switch (fmt) {
+            case 'bold':       toggleBoldOrItalicFormat(view, 'bold'); break;
+            case 'italic':     toggleBoldOrItalicFormat(view, 'italic'); break;
+            case 'underline':  toggleUnderlineFormat(view); break;
+            case 'strike':     toggleInlineFormat(view, '~~'); break;
+            case 'inlineCode': toggleInlineFormat(view, '`'); break;
+            default: return false;
+        }
+        refreshToolbarState();
+        return true;
+    }
+
+    function shortcutBlock(kind, arg) {
+        if (!view) return false;
+        if (kind === 'heading') {
+            applyHeading(view, arg);
+            refreshToolbarState();
+            return true;
+        }
+        if (kind === 'headingLevel') {
+            const ok = changeHeadingLevel(view, arg);
+            refreshToolbarState();
+            return ok;
+        }
+        if (kind === 'paragraph') {
+            const ok = applyParagraph(view);
+            refreshToolbarState();
+            return ok;
+        }
+        if (kind === 'list') {
+            if (arg === 'ul' || arg === 'ol') toggleList(view, arg);
+            else if (arg === 'task') toggleTaskListFormat(view);
+            else if (arg === 'quote') toggleList(view, 'quote');
+            else return false;
+            refreshToolbarState();
+            return true;
+        }
+        return false;
     }
 
     function insertCodeBlock(editorView) {
@@ -2792,25 +2931,40 @@
     //  插入链接弹窗
     // ============================================================
     function openLinkDialog() {
-        // ★ v2.1.3：预览编辑态不支持插入链接
-        if (isPreviewEditing()) {
-            setStatusHint(T('preview_edit_unsupported',
-                '预览编辑状态下不支持该操作，请先点击空白处结束编辑'));
-            return;
-        }
         ensureLinkModalBuilt();
         if (!_linkModal) return;
 
+        // ★ v2.2.2：预览编辑态也支持插入链接（只作用于选中的文字）
+        const inPreview = isPreviewEditing();
+        if (inPreview) {
+            const pe = window.MKPreviewEdit;
+            if (!pe || typeof pe.hasSelection !== 'function' ||
+                !pe.hasSelection()) {
+                setStatusHint(T('format_need_selection',
+                    '请先选中文字再使用格式快捷键'));
+                return;
+            }
+            if (pe.saveSelection) pe.saveSelection();
+        }
+
         // ★ 记录当前选区：无论从工具栏按钮还是“更多”溢出菜单进入，
         //   都能把选中的文字自动填进「名称」，并在插入时替换该选区。
-        saveCurrentSelection();
+        if (!inPreview) saveCurrentSelection();
 
         const urlInput = _linkModal.querySelector('.tb-link-url');
         const nameInput = _linkModal.querySelector('.tb-link-name');
         const iconCheck = _linkModal.querySelector('.tb-link-icon');
 
-        const selText = getCurrentSelectionText();
+        let selText = '';
+        if (inPreview) {
+            try {
+                selText = String(window.getSelection().toString() || '');
+            } catch (e) { /* ignore */ }
+        } else {
+            selText = getCurrentSelectionText();
+        }
 
+        _linkModal.dataset.mode = inPreview ? 'preview' : 'editor';
         urlInput.value = '';
         nameInput.value = selText || '';
         iconCheck.checked = false;
@@ -2830,11 +2984,18 @@
     }
 
     function closeLinkDialog() {
+        const wasPreview = !!(_linkModal &&
+            _linkModal.dataset.mode === 'preview');
         if (_linkModal) {
             _linkModal.classList.add('hidden');
             _linkModal.style.display = 'none';
         }
         _linkBackdropPressed = false;
+        // ★ v2.2.2：预览编辑态关闭弹窗后把焦点/选区还给正文块
+        if (wasPreview && window.MKPreviewEdit &&
+            window.MKPreviewEdit.isActive()) {
+            try { window.MKPreviewEdit.restoreSelection(); } catch (e) { /* ignore */ }
+        }
     }
 
     function escapeAttr(s) {
@@ -2979,6 +3140,20 @@ body.dark .tb-link-modal-actions .tb-link-confirm { background: #1f6feb; color: 
             const name = nameInput.value.trim() || url;
             const useIcon = iconCheck.checked;
             if (!url) return;
+
+            // ★ v2.2.2：预览编辑态 —— 直接把选区包成 <a>，不回写 CodeMirror
+            if (_linkModal && _linkModal.dataset.mode === 'preview') {
+                let normalizedUrl = url;
+                if (!/^[a-z][a-z0-9+.-]*:/i.test(normalizedUrl)) {
+                    normalizedUrl = 'https://' + normalizedUrl;
+                }
+                if (window.MKPreviewEdit &&
+                    typeof window.MKPreviewEdit.insertLink === 'function') {
+                    window.MKPreviewEdit.insertLink(normalizedUrl, name);
+                }
+                closeLinkDialog();
+                return;
+            }
 
             let iconHtml = '';
             if (useIcon) {
@@ -3231,9 +3406,11 @@ body.dark .tb-link-modal-actions .tb-link-confirm { background: #1f6feb; color: 
         const hCaret = el.querySelector('.tb-h-btn-caret');
         const hLabel = T('heading', '标题');
         if (hMain) hMain.setAttribute('data-tooltip',
-            hLabel + T('heading_range', '（H1~H6）'));
+            hLabel + T('heading_range', '（H1~H6）') +
+            platformLabel(' (Ctrl+1~6)'));
         if (hCaret) hCaret.setAttribute('data-tooltip',
-            hLabel + T('heading_range', '（H1~H6）'));
+            hLabel + T('heading_range', '（H1~H6）') +
+            platformLabel(' (Ctrl+1~6)'));
 
         hideTooltip();
 
@@ -3273,6 +3450,11 @@ body.dark .tb-link-modal-actions .tb-link-confirm { background: #1f6feb; color: 
         isPainterActive: () => _painter.active,
         refreshI18n: refreshI18n,
         insertFootnote: insertFootnote,
+        // ★ v2.2.2：键盘快捷键入口
+        shortcutFormat: shortcutFormat,
+        shortcutBlock: shortcutBlock,
+        openLinkDialog: openLinkDialog,
+        closeLinkDialog: closeLinkDialog,
         // Ctrl/Cmd+B：仅在编辑区存在非空选区时调用，返回是否处理
         toggleBold: function () {
             if (!view) return false;

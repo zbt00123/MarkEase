@@ -339,6 +339,7 @@
   "table_align_center": "가운데 정렬",
   "table_align_right": "오른쪽 정렬",
   "preview_edit_unsupported": "미리보기 편집 중에는 이 작업을 지원하지 않습니다. 빈 곳을 클릭하거나 Esc로 편집을 종료하세요.",
+  "format_need_selection": "서식 단축키를 사용하려면 먼저 텍스트를 선택하세요",
   "footnote_content_placeholder": "각주 내용",
   "footnote_inserted": "각주 {ref}을(를) 삽입했습니다",
   "painter_footnote_removed": "서식 복사: 각주를 삭제했습니다",

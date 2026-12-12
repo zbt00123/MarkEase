@@ -1,6 +1,6 @@
 # MarkEase Help
 
-> Applies to: **v2.2.1**  
+> Applies to: **v2.2.2**  
 > This document covers the MarkEase layout, common tasks, Markdown syntax rules and frequently asked questions, and serves as a reference for everyday writing and troubleshooting.
 
 ---
@@ -117,9 +117,9 @@ If the current document has unsaved changes, MarkEase asks whether to save befor
 
 | Mode | Windows / Linux | macOS | Notes |
 |---|---|---|---|
-| Edit mode | `Ctrl+1` | `⌘ 1` | Editor only, good for long writing sessions |
-| Split mode | `Ctrl+2` | `⌘ 2` | Editor on the left, preview on the right; the default |
-| Preview mode | `Ctrl+3` | `⌘ 3` | Preview only, good for reading and presenting |
+| Edit mode | `Ctrl+Shift+1` | `⌘ ⇧1` | Editor only, good for long writing sessions |
+| Split mode | `Ctrl+Shift+2` | `⌘ ⇧2` | Editor on the left, preview on the right; the default |
+| Preview mode | `Ctrl+Shift+3` | `⌘ ⇧3` | Preview only, good for reading and presenting |
 
 You can also switch from the "View" menu or the three mode buttons on the right of the toolbar.
 
@@ -499,6 +499,8 @@ Click the table button in the toolbar and pick rows and columns in the grid to i
   - Auto numbering restores sequential numbering for the group.
   - Manual numbering keeps your edited number and reverts this automatic renumbering.
 - Supports `1.`, `1、`, `1)`, `A/B/C`, `一/二/三`, and bold numbers such as `**1**`.
+- Prefixed and suffixed numbers are now recognized too, such as `P0/P1/P2`, `阶段1`, `第1条`, `No.3`, `#4`, `(5)`, `1号` and `1st`; `P0`-style numbering that starts at 0 is supported.
+- A column counts as a number column only when the whole column shares the same prefix / suffix and the values increase regularly, so `UTF8/UTF16`, dates and version numbers are not misdetected.
 - Digit width is preserved: changing `8,9,10,11` to `7` gives `7,8,9,10`; changing `08,09,10,11` to `7` gives `07,08,09,10`; the same applies to `001` and `0001`.
 - If only leading zeros are deleted (for example `01` to `1`), numbering continues with the new width: `1,2,3`.
 
@@ -518,6 +520,7 @@ Double-click a paragraph, list item, table cell or footnote in the preview to st
 
 - Edits are written back to the Markdown when the field loses focus, or when you switch modes, save or search.
 - Bold, italic and inline code still work inside table cells.
+- While editing in the preview, the same formatting shortcuts work: inline formats apply to the selected text, and heading / paragraph / list shortcuts apply to the current block.
 - Editing in the preview does not handle complex work such as inserting images or footnotes; if a prompt appears, click a blank area to finish editing and use the editor instead.
 
 #### Editing Tables in the Preview
@@ -597,7 +600,7 @@ Press `Ctrl+F` (`⌘ F` on macOS) to open the floating find bar, or `Ctrl+H` (`�
 
 ### 5.9 Zoom
 
-- Use `Ctrl+=` (`⌘ =` on macOS) to zoom in, `Ctrl+-` (`⌘ -`) to zoom out and `Ctrl+0` (`⌘ 0`) to reset to 100%.
+- Use `Ctrl+=` (`⌘ =` on macOS) to zoom in, `Ctrl+-` (`⌘ -`) to zoom out and `Ctrl+Shift+0` (`⌘ ⇧0`) to reset to 100%.
 - The status bar shows the current zoom percentage; drag the slider for continuous adjustment.
 - Clicking the percentage offers the preset levels 50%, 75%, 100%, 125%, 150%, 200%, 300%, 400% and 500%.
 - Zoom ranges from 10% to 500% and applies to both the editor and the preview.
@@ -698,10 +701,21 @@ Click the file path in the status bar to reveal the current document in your sys
 | Undo / Redo | `Ctrl+Z` / `Ctrl+Y` | `⌘ Z` / `⌘ Y` |
 | Cut / Copy / Paste | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` | `⌘ X` / `⌘ C` / `⌘ V` |
 | Select All | `Ctrl+A` | `⌘ A` |
-| Edit / Split / Preview mode | `Ctrl+1` / `Ctrl+2` / `Ctrl+3` | `⌘ 1` / `⌘ 2` / `⌘ 3` |
+| Edit / Split / Preview mode | `Ctrl+Shift+1` / `Ctrl+Shift+2` / `Ctrl+Shift+3` | `⌘ ⇧1` / `⌘ ⇧2` / `⌘ ⇧3` |
 | Bold (with text selected) | `Ctrl+B` | `⌘ B` |
+| Italic (with text selected) | `Ctrl+I` | `⌘ I` |
+| Underline (with text selected) | `Ctrl+U` | `⌘ U` |
+| Strikethrough (with text selected) | `Ctrl+Shift+X` | `⌘ ⇧X` |
+| Inline code (with text selected) | `Ctrl+E` | `⌘ E` |
+| Insert link (with text selected) | `Ctrl+K` | `⌘ K` |
 | Show / hide TOC (with no selection) | `Ctrl+B` | `⌘ B` |
-| Zoom in / out / reset zoom | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | `⌘ =` / `⌘ -` / `⌘ 0` |
+| Heading 1–6 | `Ctrl+1` … `Ctrl+6` | `⌘ 1` … `⌘ 6` |
+| Paragraph / body text | `Ctrl+0` | `⌘ 0` |
+| Promote / demote heading level | `Ctrl+Shift+]` / `Ctrl+Shift+[` | `⌘ ⇧]` / `⌘ ⇧[` |
+| Unordered list | `Ctrl+Shift+8` | `⌘ ⇧8` |
+| Ordered list | `Ctrl+Shift+7` | `⌘ ⇧7` |
+| Task list | `Alt+C` | `Option+C` |
+| Zoom in / out / reset zoom | `Ctrl+=` / `Ctrl+-` / `Ctrl+Shift+0` | `⌘ =` / `⌘ -` / `⌘ ⇧0` |
 | Insert image | `Ctrl+Shift+I` | `⌘ ⇧I` |
 | Find / replace | `Ctrl+F` / `Ctrl+H` | `⌘ F` / `⌘ H` |
 | Quit | `Ctrl+Q` | `⌘ Q` |
@@ -710,7 +724,9 @@ Click the file path in the status bar to reveal the current document in your sys
 
 > On macOS the actual modifier keys follow what the interface shows; the app automatically replaces `Ctrl` with `⌘` in menus and the toolbar.
 >
-> `Ctrl/Cmd+B` depends on whether text is selected: **text selected → bold** (in the editor and in preview editing mode); **no selection → toggle the outline**.
+> - **Inline formats** (bold, italic, underline, strikethrough, inline code, link) only take effect when text is selected, and in preview editing they only affect the selected text. With no selection, `Ctrl/Cmd+B` still toggles the outline.
+> - **Paragraph-level shortcuts** (headings, paragraph, promote / demote heading level, lists, task list) act on the paragraph or block where the cursor is, and in preview editing (double-click a block) they act on that block.
+> - **Conflict resolution**: `Ctrl+1`–`Ctrl+6` and `Ctrl+0` follow the common heading / paragraph convention; view modes moved to `Ctrl+Shift+1/2/3` and zoom reset to `Ctrl+Shift+0`. Lists use the GitHub convention `Ctrl+Shift+7/8`, and strikethrough uses `Ctrl+Shift+X` (`Ctrl+Shift+S` is Save As).
 
 ---
 

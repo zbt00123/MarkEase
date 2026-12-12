@@ -23,7 +23,8 @@
 
 ### ⚡ Writing and Formatting
 
-- **Three modes**: Edit / Split / Preview, switch anytime with `Ctrl+1` / `Ctrl+2` / `Ctrl+3`
+- **Three modes**: Edit / Split / Preview, switch anytime with `Ctrl+Shift+1` / `Ctrl+Shift+2` / `Ctrl+Shift+3`
+- **Format shortcuts**: bold `Ctrl+B`, italic `Ctrl+I`, underline `Ctrl+U`, strikethrough `Ctrl+Shift+X`, inline code `Ctrl+E`, link `Ctrl+K`, H1–H6 `Ctrl+1`–`Ctrl+6`, paragraph `Ctrl+0`, lists `Ctrl+Shift+7/8`, task list `Alt+C`
 - **Familiar editing**: syntax highlighting, line numbers, undo / redo, plus batch quote, list, task or code-block prefixes for selected lines
 - **A full toolbar**: headings, bold, italic, underline, strikethrough, lists, tasks, quotes, inline code, code blocks, footnotes, links, images, tables and collapsible blocks
 - **Format painter / eraser**: click once to paint, double-click to keep painting; the eraser clears inline formatting in one click
@@ -64,6 +65,7 @@
 - Headers and left / center / right alignment are rendered exactly as written
 - Double-click a cell in the preview to edit it
 - Use the floating tools to insert rows/columns, change alignment or auto-number
+- Prefixed / suffixed numbering such as `P0/P1`, `第1条` or `1号` is recognised automatically when the whole column shares the same pattern
 
 ### 🖼️ Images
 
@@ -171,9 +173,15 @@ macOS / Linux build and packaging commands are in [docs/CROSS_PLATFORM.md](docs/
 |---|---|
 | New / Open / Save / Save As | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S` |
 | Undo / Redo | `Ctrl+Z` / `Ctrl+Y` |
-| Edit / Split / Preview mode | `Ctrl+1` / `Ctrl+2` / `Ctrl+3` |
+| Edit / Split / Preview mode | `Ctrl+Shift+1` / `Ctrl+Shift+2` / `Ctrl+Shift+3` |
 | Bold selected text / toggle TOC (no selection) | `Ctrl+B` |
-| Zoom in / out / reset | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` |
+| Italic / Underline (selected text) | `Ctrl+I` / `Ctrl+U` |
+| Strikethrough / Inline code (selected text) | `Ctrl+Shift+X` / `Ctrl+E` |
+| Insert link (selected text) | `Ctrl+K` |
+| Heading 1–6 / Paragraph | `Ctrl+1` … `Ctrl+6` / `Ctrl+0` |
+| Promote / demote heading level | `Ctrl+Shift+]` / `Ctrl+Shift+[` |
+| Unordered / Ordered / Task list | `Ctrl+Shift+8` / `Ctrl+Shift+7` / `Alt+C` |
+| Zoom in / out / reset | `Ctrl+=` / `Ctrl+-` / `Ctrl+Shift+0` |
 | Insert image | `Ctrl+Shift+I` |
 | Find / Replace | `Ctrl+F` / `Ctrl+H` |
 | Quit | `Ctrl+Q` |
@@ -181,6 +189,7 @@ macOS / Linux build and packaging commands are in [docs/CROSS_PLATFORM.md](docs/
 | Jump to footnote / back to reference | `Ctrl + click [^N]` |
 
 > On macOS, `Ctrl` means `⌘` (Command); labels adapt to the platform.
+> Inline-format shortcuts require selected text; heading / paragraph / list shortcuts act on the paragraph at the cursor (or the block being edited in the preview).
 
 ---
 

@@ -4,6 +4,15 @@
 #   pwsh -File scripts/tests/run-sync-test.ps1              # 完整同步 + Ctrl+B 测试
 #   pwsh -File scripts/tests/run-sync-test.ps1 --shots      # 另存多缩放截图
 #   pwsh -File scripts/tests/run-sync-test.ps1 --debug      # 打印锚点诊断
+#   pwsh -File scripts/tests/run-sync-test.ps1 --bold-test  # Ctrl+B / 预览加粗
+#   pwsh -File scripts/tests/run-sync-test.ps1 --shortcuts  # v2.2.2 格式快捷键
+#   pwsh -File scripts/tests/run-sync-test.ps1 --preview-blocks   # 预览内标题 / 列表
+#   pwsh -File scripts/tests/run-sync-test.ps1 --preview-inline   # 预览内行内代码 / 链接
+#   pwsh -File scripts/tests/run-sync-test.ps1 --table-number     # 带前缀表格序号
+#
+# --shortcuts / --preview-* 需要配合文档：
+#   $env:MK_DOC = 'scripts/tests/fixtures/shortcuts.md'
+# --table-number 使用 scripts/tests/fixtures/table-number.md
 #
 # 说明：无头 Edge 需要由本脚本拉起（Node 在受限环境下无法创建 Edge 需要的
 # 命名管道），脚本结束后会关闭浏览器并清理临时配置。

@@ -339,6 +339,7 @@
   "table_align_center": "居中",
   "table_align_right": "右对齐",
   "preview_edit_unsupported": "预览编辑状态下不支持该操作，请先点击空白处结束编辑",
+  "format_need_selection": "请先选中文字再使用格式快捷键",
   "footnote_content_placeholder": "脚注内容",
   "footnote_inserted": "已插入脚注 {ref}",
   "painter_footnote_removed": "格式刷：已删除脚注",

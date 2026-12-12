@@ -892,8 +892,11 @@ async function main() {
         const tocRestored = window.__t.tocHidden();
 
         // 2) 预览编辑态有选区：Ctrl+B 加粗，不切换目录
+        //    只挑有实际文字的块（README 里有纯空白段落，选中它无法验证加粗）
         const blocks = [...document.querySelectorAll('#preview [data-md-editable="1"]')]
-          .filter((el) => el.getBoundingClientRect().height > 0);
+          .filter((el) => el.getBoundingClientRect().height > 0 &&
+            (el.textContent || '').trim().length > 4 &&
+            !el.querySelector('img'));
         if (!blocks.length) return { error: 'no editable block in preview' };
         const target = blocks[Math.min(2, blocks.length - 1)];
         target.scrollIntoView({ block: 'center' });
@@ -954,6 +957,405 @@ async function main() {
         out.preview.previewBold &&
         out.preview.tocBeforePreview === out.preview.tocAfterPreview;
       console.log('Ctrl+B selection bold + empty TOC toggle: ' + (ok ? 'PASS' : 'FAIL'));
+      process.exitCode = ok ? 0 : 1;
+      return;
+    }
+
+    if (process.argv.includes('--shortcuts')) {
+      const out = await evaluate(cdp, `(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const key = (el, key, code, opts) => el.dispatchEvent(new KeyboardEvent(
+          'keydown', Object.assign({ key, code, bubbles: true, cancelable: true }, opts || {})));
+        const lines = () => String(window.__lastContent || '').split('\\n');
+        const mode = () => {
+          const el = document.getElementById('main');
+          return el ? el.getAttribute('data-mode') : null;
+        };
+        window.ZoomBar.setValue(100);
+        await sleep(250);
+        window.MKMenuAction('mode_split');
+        await sleep(300);
+        const cm = document.querySelector('#editor .cm-content');
+        cm.focus();
+        await sleep(100);
+
+        const goLine = async (n) => {
+          key(cm, 'Home', 'Home', { ctrlKey: true });
+          await sleep(50);
+          for (let i = 1; i < n; i++) {
+            key(cm, 'ArrowDown', 'ArrowDown');
+            await sleep(30);
+          }
+          await sleep(80);
+        };
+        const selectLine = async () => {
+          key(cm, 'End', 'End');
+          key(cm, 'Home', 'Home', { shiftKey: true });
+          await sleep(100);
+        };
+        const undo = async () => {
+          key(cm, 'z', 'KeyZ', { ctrlKey: true });
+          await sleep(220);
+        };
+
+        const results = {};
+
+        // 1) 行内格式（选中整行后逐个测试，再撤销）
+        await goLine(3);
+        await selectLine();
+        key(cm, 'i', 'KeyI', { ctrlKey: true });
+        await sleep(220);
+        results.italic = lines()[2];
+        await undo();
+
+        await goLine(3);
+        await selectLine();
+        key(cm, 'x', 'KeyX', { ctrlKey: true, shiftKey: true });
+        await sleep(220);
+        results.strike = lines()[2];
+        await undo();
+
+        await goLine(3);
+        await selectLine();
+        key(cm, 'e', 'KeyE', { ctrlKey: true });
+        await sleep(220);
+        results.inlineCode = lines()[2];
+        await undo();
+
+        await goLine(3);
+        await selectLine();
+        key(cm, 'u', 'KeyU', { ctrlKey: true });
+        await sleep(220);
+        results.underline = lines()[2];
+        await undo();
+
+        await goLine(3);
+        await selectLine();
+        key(cm, 'b', 'KeyB', { ctrlKey: true });
+        await sleep(220);
+        results.bold = lines()[2];
+        await undo();
+
+        // 2) 行内格式无选区不生效（Ctrl+I 不再触发 CodeMirror 选择节点）
+        await goLine(3);
+        key(cm, 'Home', 'Home');
+        key(cm, 'i', 'KeyI', { ctrlKey: true });
+        await sleep(220);
+        results.italicNoSelection = lines()[2];
+
+        // 3) 段落格式：标题 / 正文
+        await goLine(3);
+        key(cm, '1', 'Digit1', { ctrlKey: true });
+        await sleep(200);
+        results.heading1 = lines()[2];
+        key(cm, '0', 'Digit0', { ctrlKey: true });
+        await sleep(200);
+        results.paragraph = lines()[2];
+
+        // 4) 标题级别升降
+        key(cm, '2', 'Digit2', { ctrlKey: true });
+        await sleep(150);
+        key(cm, ']', 'BracketRight', { ctrlKey: true, shiftKey: true });
+        await sleep(200);
+        results.levelPromote = lines()[2];
+        key(cm, '[', 'BracketLeft', { ctrlKey: true, shiftKey: true });
+        await sleep(200);
+        results.levelDemote = lines()[2];
+        key(cm, '0', 'Digit0', { ctrlKey: true });
+        await sleep(150);
+
+        // 5) 列表三连：无序 / 有序 / 任务
+        key(cm, '8', 'Digit8', { ctrlKey: true, shiftKey: true });
+        await sleep(200);
+        results.ul = lines()[2];
+        key(cm, '7', 'Digit7', { ctrlKey: true, shiftKey: true });
+        await sleep(200);
+        results.ol = lines()[2];
+        key(cm, 'c', 'KeyC', { altKey: true });
+        await sleep(200);
+        results.task = lines()[2];
+        key(cm, 'c', 'KeyC', { altKey: true });
+        await sleep(200);
+        results.taskOff = lines()[2];
+
+        // 6) Ctrl+K：有选区时打开链接弹窗
+        await selectLine();
+        key(cm, 'k', 'KeyK', { ctrlKey: true });
+        await sleep(250);
+        const modal = document.getElementById('tb-link-modal');
+        results.linkModal = !!(modal && !modal.classList.contains('hidden'));
+        if (modal) {
+          modal.dispatchEvent(new KeyboardEvent('keydown', {
+            key: 'Escape', code: 'Escape', bubbles: true, cancelable: true,
+          }));
+          await sleep(150);
+        }
+
+        // 7) 视图模式快捷键：Ctrl+Shift+1 / 2
+        document.dispatchEvent(new KeyboardEvent('keydown', {
+          key: '!', code: 'Digit1', ctrlKey: true, shiftKey: true,
+          bubbles: true, cancelable: true,
+        }));
+        await sleep(250);
+        results.modeEdit = mode();
+        document.dispatchEvent(new KeyboardEvent('keydown', {
+          key: '2', code: 'Digit2', ctrlKey: true, shiftKey: true,
+          bubbles: true, cancelable: true,
+        }));
+        await sleep(250);
+        results.modeSplit = mode();
+
+        return { results, md: lines().slice(0, 5).join('\\n') };
+      })()`);
+      console.log('\n=== SHORTCUTS TEST ===');
+      console.log(JSON.stringify(out, null, 2));
+      const r = out.results || {};
+      const ok = r.italic === '*普通段落文字。*' &&
+        r.strike === '~~普通段落文字。~~' &&
+        r.inlineCode === '`普通段落文字。`' &&
+        r.underline === '<ins>普通段落文字。</ins>' &&
+        r.bold === '**普通段落文字。**' &&
+        r.italicNoSelection === '普通段落文字。' &&
+        r.heading1 === '# 普通段落文字。' &&
+        r.paragraph === '普通段落文字。' &&
+        r.levelPromote === '# 普通段落文字。' &&
+        r.levelDemote === '## 普通段落文字。' &&
+        r.ul === '- 普通段落文字。' &&
+        r.ol === '1. 普通段落文字。' &&
+        r.task === '- [ ] 普通段落文字。' &&
+        r.taskOff === '普通段落文字。' &&
+        r.linkModal === true &&
+        r.modeEdit === 'edit' &&
+        r.modeSplit === 'split';
+      console.log('format shortcuts: ' + (ok ? 'PASS' : 'FAIL'));
+      process.exitCode = ok ? 0 : 1;
+      return;
+    }
+
+    if (process.argv.includes('--preview-blocks')) {
+      const out = await evaluate(cdp, `(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const key = (el, key, code, opts) => el.dispatchEvent(new KeyboardEvent(
+          'keydown', Object.assign({ key, code, bubbles: true, cancelable: true }, opts || {})));
+        const md = () => String(window.__lastContent || '');
+        const lines = () => md().split('\\n');
+        window.ZoomBar.setValue(100);
+        await sleep(250);
+        window.MKMenuAction('mode_split');
+        await sleep(350);
+
+        const results = {};
+        const editable = () => [...document.querySelectorAll(
+          '#preview [data-md-editable="1"]')].find((el) =>
+          el.textContent.includes('普通段落文字'));
+        let target = editable();
+        if (!target) return { error: 'paragraph block not found' };
+        target.scrollIntoView({ block: 'center' });
+        await sleep(400);
+        let r = target.getBoundingClientRect();
+        target.dispatchEvent(new MouseEvent('dblclick', {
+          bubbles: true, cancelable: true,
+          clientX: r.left + Math.min(30, r.width / 2),
+          clientY: r.top + r.height / 2,
+        }));
+        await sleep(250);
+        results.entered = document.activeElement === target &&
+          target.getAttribute('contenteditable') === 'true';
+        if (!results.entered) return { error: 'double-click did not enter edit', results };
+
+        key(target, '1', 'Digit1', { ctrlKey: true });
+        await sleep(450);
+        results.heading1 = lines()[2];
+        results.editableAfterHeading = !!document.querySelector(
+          '#preview h1[data-md-editable="1"][contenteditable="true"]');
+
+        const active1 = document.activeElement;
+        key(active1, '0', 'Digit0', { ctrlKey: true });
+        await sleep(450);
+        results.paragraph = lines()[2];
+
+        const active2 = document.activeElement;
+        key(active2, '8', 'Digit8', { ctrlKey: true, shiftKey: true });
+        await sleep(450);
+        results.ul = lines()[2];
+
+        const active3 = document.activeElement;
+        key(active3, 'c', 'KeyC', { altKey: true });
+        await sleep(450);
+        results.task = lines()[2];
+
+        const active4 = document.activeElement;
+        key(active4, '7', 'Digit7', { ctrlKey: true, shiftKey: true });
+        await sleep(450);
+        results.ol = lines()[2];
+
+        const active5 = document.activeElement;
+        key(active5, '0', 'Digit0', { ctrlKey: true });
+        await sleep(450);
+        results.final = lines()[2];
+
+        return { results, exitEdit: (() => {
+          window.MKPreviewEdit.commit();
+          return true;
+        })() };
+      })()`);
+      console.log('\n=== PREVIEW BLOCK FORMAT TEST ===');
+      console.log(JSON.stringify(out, null, 2));
+      const r = out.results || {};
+      const ok = !out.error &&
+        r.entered === true &&
+        r.heading1 === '# 普通段落文字。' &&
+        r.editableAfterHeading === true &&
+        r.paragraph === '普通段落文字。' &&
+        r.ul === '- 普通段落文字。' &&
+        r.task === '- [ ] 普通段落文字。' &&
+        r.ol === '1. 普通段落文字。' &&
+        r.final === '普通段落文字。';
+      console.log('preview block format: ' + (ok ? 'PASS' : 'FAIL'));
+      process.exitCode = ok ? 0 : 1;
+      return;
+    }
+
+    if (process.argv.includes('--table-number')) {
+      // 1) 光标进入 P0 单元格后应出现 ⚡ 序号按钮
+      const before = await evaluate(cdp, `(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const key = (el, key, code, opts) => el.dispatchEvent(new KeyboardEvent(
+          'keydown', Object.assign({ key, code, bubbles: true, cancelable: true }, opts || {})));
+        window.ZoomBar.setValue(100);
+        await sleep(250);
+        window.MKMenuAction('mode_split');
+        await sleep(300);
+        const cm = document.querySelector('#editor .cm-content');
+        cm.focus();
+        await sleep(60);
+        key(cm, 'Home', 'Home', { ctrlKey: true });
+        key(cm, 'ArrowDown', 'ArrowDown');
+        key(cm, 'ArrowDown', 'ArrowDown');
+        key(cm, 'Home', 'Home');
+        key(cm, 'ArrowRight', 'ArrowRight');
+        key(cm, 'ArrowRight', 'ArrowRight');
+        await sleep(350);
+        const floats = [...document.querySelectorAll('.cm-table-number-float')];
+        const visible = floats.some((el) => el.style.display !== 'none');
+        return { visible, text: String(window.__lastContent || '').split('\\n')[2] };
+      })()`);
+      console.log('\n=== TABLE NUMBER TEST ===');
+      console.log('P0 cell float button: ' + JSON.stringify(before));
+
+      // 2) 把 P0 改成 P1，后续行应自动续号为 P2 / P3 / P4
+      const sel = await evaluate(cdp, `(async () => {
+        const key = (el, key, code, opts) => el.dispatchEvent(new KeyboardEvent(
+          'keydown', Object.assign({ key, code, bubbles: true, cancelable: true }, opts || {})));
+        const cm = document.querySelector('#editor .cm-content');
+        key(cm, 'ArrowRight', 'ArrowRight', { shiftKey: true });
+        key(cm, 'ArrowRight', 'ArrowRight', { shiftKey: true });
+        await new Promise((r) => setTimeout(r, 120));
+        return true;
+      })()`);
+      await sleep(150);
+      await cdp.send('Input.insertText', { text: 'P1' });
+      await sleep(500);
+      const after = await evaluate(cdp, `(async () => {
+        const lines = String(window.__lastContent || '').split('\\n');
+        return { lines: lines.slice(2, 7), floats: [...document.querySelectorAll('.cm-table-number-float')]
+          .some((el) => el.style.display !== 'none') };
+      })()`);
+      console.log('after edit: ' + JSON.stringify(after));
+      const ok = before.visible === true &&
+        /^\|\s*P1\s*\|/.test(after.lines[0] || '') &&
+        /^\|\s*P2\s*\|/.test(after.lines[1] || '') &&
+        /^\|\s*P3\s*\|/.test(after.lines[2] || '') &&
+        /^\|\s*P4\s*\|/.test(after.lines[3] || '');
+      console.log('prefixed table auto-number: ' + (ok ? 'PASS' : 'FAIL'));
+      process.exitCode = ok ? 0 : 1;
+      return;
+    }
+
+    if (process.argv.includes('--preview-inline')) {
+      const out = await evaluate(cdp, `(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const key = (el, key, code, opts) => el.dispatchEvent(new KeyboardEvent(
+          'keydown', Object.assign({ key, code, bubbles: true, cancelable: true }, opts || {})));
+        const lines = () => String(window.__lastContent || '').split('\\n');
+        window.ZoomBar.setValue(100);
+        await sleep(250);
+        window.MKMenuAction('mode_split');
+        await sleep(350);
+
+        const results = {};
+        const findBlock = (text) => [...document.querySelectorAll(
+          '#preview [data-md-editable="1"]')].find((el) =>
+          (el.textContent || '').includes(text));
+        const enter = async (text) => {
+          const el = findBlock(text);
+          if (!el) return null;
+          el.scrollIntoView({ block: 'center' });
+          await sleep(350);
+          const r = el.getBoundingClientRect();
+          el.dispatchEvent(new MouseEvent('dblclick', {
+            bubbles: true, cancelable: true,
+            clientX: r.left + Math.min(30, r.width / 2),
+            clientY: r.top + r.height / 2,
+          }));
+          await sleep(250);
+          return el.getAttribute('contenteditable') === 'true' ? el : null;
+        };
+        const selectAll = (el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+        };
+
+        // 1) 预览编辑态：Ctrl+E 行内代码
+        let el = await enter('普通段落文字');
+        if (!el) return { error: 'paragraph not found' };
+        selectAll(el);
+        key(el, 'e', 'KeyE', { ctrlKey: true });
+        await sleep(300);
+        results.codeDom = !!document.querySelector(
+          '#preview code, #preview [data-md-editable="1"] code');
+        window.MKPreviewEdit.commit();
+        await sleep(350);
+        results.inlineCode = lines()[2];
+
+        // 2) 预览编辑态：Ctrl+K 链接（保持编辑态 + 弹窗）
+        el = await enter('第二段文字');
+        if (!el) return { error: 'second paragraph not found' };
+        selectAll(el);
+        key(el, 'k', 'KeyK', { ctrlKey: true });
+        await sleep(300);
+        const modal = document.getElementById('tb-link-modal');
+        results.modalOpen = !!(modal && !modal.classList.contains('hidden'));
+        results.stillEditing = !!(window.MKPreviewEdit &&
+          window.MKPreviewEdit.isActive());
+        if (modal) {
+          modal.querySelector('.tb-link-url').value = 'example.com';
+          modal.querySelector('.tb-link-confirm').click();
+          await sleep(400);
+        }
+        results.linkDom = !!document.querySelector(
+          '#preview a[href="https://example.com"]');
+        results.modalClosed = !(modal && !modal.classList.contains('hidden'));
+        window.MKPreviewEdit.commit();
+        await sleep(350);
+        results.linkLine = lines()[4];
+        return { results, md: lines().slice(0, 5).join('\\n') };
+      })()`);
+      console.log('\n=== PREVIEW INLINE FORMAT TEST ===');
+      console.log(JSON.stringify(out, null, 2));
+      const r = out.results || {};
+      const ok = !out.error &&
+        r.codeDom === true &&
+        r.inlineCode === '`普通段落文字。`' &&
+        r.modalOpen === true &&
+        r.stillEditing === true &&
+        r.linkDom === true &&
+        r.linkLine === '[第二段文字。](https://example.com)' &&
+        r.modalClosed === true;
+      console.log('preview inline code + link: ' + (ok ? 'PASS' : 'FAIL'));
       process.exitCode = ok ? 0 : 1;
       return;
     }

@@ -1,4 +1,12 @@
 // MarkEase 主逻辑（阶段 16-13 修复 2）
+//   ★ v2.2.2 新增：
+//     1) 格式按钮快捷键（setupFormatShortcuts）：行内格式需选中文字，
+//        段落格式作用于光标所在段落；预览编辑态同样支持
+//     2) 预览编辑态标题 / 正文 / 标题级别升降 / 列表：回写 Markdown 后
+//        重新进入编辑（extractEditableMarkdown + previewBlockFormat）
+//     3) 预览编辑态行内代码 / 插入链接（只作用于选中文字）
+//     4) 视图模式改 Ctrl+Shift+1/2/3，重置缩放改 Ctrl+Shift+0，
+//        把 Ctrl+1~6 / Ctrl+0 让给标题 / 正文
 //   ★ v2.2.0 新增：
 //     1) 有序列表 ⚡ 菜单“自动编号 / 手动编号”
 //     2) 折叠按钮支持无选区插入模板
@@ -484,6 +492,7 @@ async function startMarkEase() {
         setupPreviewEditing();
         setupPreviewCopy();
         setupTaskListClick();
+        setupFormatShortcuts();
         setupGlobalKeyboard();
         setupDragDrop();
         setupDragConflictModal();
@@ -4756,6 +4765,9 @@ function setupPreviewEditing() {
         if (!el || !el.matches) return;
         if (!el.matches('[data-md-editable="1"], [data-md-editable="footnote"]')) return;
         if (el.getAttribute('contenteditable') !== 'true') return;
+        // ★ v2.2.2：插入链接弹窗会临时抢走焦点，此时不能退出预览编辑，
+        //   否则弹窗确认时选区已经不存在。
+        if (isAppLinkDialogOpen()) return;
         exitEditable(el);
     }, true);
 
@@ -4958,6 +4970,14 @@ function hasPreviewEditableSelection() {
 function markPreviewEditDirty() {
     _editableHadInput = true;
     setDirty(true);
+}
+
+// ★ v2.2.2：插入链接弹窗是否打开（弹窗抢焦点时不要退出预览编辑）
+function isAppLinkDialogOpen() {
+    const modal = document.getElementById('tb-link-modal');
+    if (!modal) return false;
+    if (modal.classList.contains('hidden')) return false;
+    return modal.style.display !== 'none';
 }
 
 // ---------- 剪贴板 ----------
@@ -5334,6 +5354,329 @@ function previewFormat(kind) {
     return true;
 }
 
+// ============================================================
+//  ★ v2.2.2：预览编辑态 —— 行内代码 / 链接 / 段落级格式
+//
+//  说明：标题、正文、标题级别升降、列表这些“整段格式”在预览编辑态
+//  不能只改 DOM，必须回写 Markdown 行首标记，然后重新进入编辑。
+// ============================================================
+function closestAncestorTag(node, tagName, root) {
+    let cur = node;
+    while (cur && cur !== root) {
+        if (cur.nodeType === 1 && cur.tagName &&
+            cur.tagName.toLowerCase() === tagName) {
+            return cur;
+        }
+        cur = cur.parentNode;
+    }
+    return null;
+}
+
+function selectNodeContents(node) {
+    const sel = window.getSelection();
+    if (!sel) return;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    try { _previewSavedRange = range.cloneRange(); } catch (e) { /* ignore */ }
+}
+
+function placeCaretAtEnd(el) {
+    const sel = window.getSelection();
+    if (!sel) return;
+    const range = document.createRange();
+    // li 里可能带嵌套列表 / 表格等块级子元素，光标应停在行内文字末尾，
+    // 而不是跳到这些块级子元素之后。
+    const BLOCK = /^(ul|ol|table|pre|blockquote|div|section|figure|details|p|h[1-6])$/;
+    let target = null;
+    for (let i = 0; i < el.childNodes.length; i++) {
+        const node = el.childNodes[i];
+        if (node.nodeType === 1 && BLOCK.test(node.tagName.toLowerCase())) break;
+        target = node;
+    }
+    if (target) {
+        range.setStartAfter(target);
+        range.collapse(true);
+    } else {
+        range.selectNodeContents(el);
+        range.collapse(true);
+    }
+    sel.removeAllRanges();
+    sel.addRange(range);
+    try { _previewSavedRange = range.cloneRange(); } catch (e) { /* ignore */ }
+}
+
+function previewInlineCode() {
+    if (!isPreviewEditingActive()) return false;
+    const el = activeEditableEl;
+    if (!el) return false;
+
+    const tag = (el.tagName || '').toLowerCase();
+    if (tag === 'pre') {
+        setStatus(T('no_format_in_code', '代码块内不支持格式操作'));
+        return false;
+    }
+
+    restorePreviewSelection();
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return false;
+    const range = sel.getRangeAt(0);
+    if (range.collapsed || !range.toString().trim()) return false;
+
+    const codeEl = closestAncestorTag(range.startContainer, 'code', el);
+    if (codeEl && codeEl.contains(range.endContainer)) {
+        // 已在行内代码中 → 取消
+        const textNode = document.createTextNode(codeEl.textContent || '');
+        if (!codeEl.parentNode) return false;
+        codeEl.parentNode.replaceChild(textNode, codeEl);
+        selectNodeContents(textNode);
+    } else {
+        const code = document.createElement('code');
+        try {
+            range.surroundContents(code);
+        } catch (e) {
+            try {
+                code.appendChild(range.extractContents());
+                range.insertNode(code);
+            } catch (e2) {
+                return false;
+            }
+        }
+        selectNodeContents(code);
+    }
+
+    markPreviewEditDirty();
+    try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { /* ignore */ }
+    savePreviewSelection();
+    if (window.Toolbar && typeof window.Toolbar.refresh === 'function') {
+        try { window.Toolbar.refresh(); } catch (e) { /* ignore */ }
+    }
+    return true;
+}
+
+function previewInsertLink(url, name) {
+    if (!isPreviewEditingActive()) return false;
+    const el = activeEditableEl;
+    if (!el) return false;
+
+    const href = String(url || '').trim();
+    if (!href) return false;
+
+    restorePreviewSelection();
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return false;
+    const range = sel.getRangeAt(0);
+    const selected = range.toString();
+    if (range.collapsed || !selected.trim()) return false;
+
+    const text = String(name == null ? '' : name).trim() || selected.trim();
+
+    // 选区已经是一个完整链接 → 只更新地址 / 文字
+    const aEl = closestAncestorTag(range.startContainer, 'a', el);
+    if (aEl && aEl.contains(range.endContainer) &&
+        (aEl.textContent || '').trim() === selected.trim()) {
+        aEl.setAttribute('href', href);
+        if (text !== selected) aEl.textContent = text;
+        selectNodeContents(aEl);
+    } else {
+        const link = document.createElement('a');
+        link.setAttribute('href', href);
+        link.textContent = text;
+        range.deleteContents();
+        range.insertNode(link);
+        const after = document.createRange();
+        after.setStartAfter(link);
+        after.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(after);
+        try { _previewSavedRange = after.cloneRange(); } catch (e) { /* ignore */ }
+    }
+
+    markPreviewEditDirty();
+    try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { /* ignore */ }
+    savePreviewSelection();
+    if (window.Toolbar && typeof window.Toolbar.refresh === 'function') {
+        try { window.Toolbar.refresh(); } catch (e) { /* ignore */ }
+    }
+    return true;
+}
+
+function lineNumberAtOffset(text, offset) {
+    const end = Math.max(0, Math.min(offset == null ? 0 : offset, text.length));
+    let n = 1;
+    for (let i = 0; i < end; i++) {
+        if (text.charCodeAt(i) === 10) n++;
+    }
+    return n;
+}
+
+// 预览重渲染后，把编辑状态恢复到指定源码行对应的块上
+function focusEditableBlockAtLine(lineNo) {
+    if (!previewEl) return false;
+    const md = getContent();
+    const nodes = previewEl.querySelectorAll(
+        '[data-md-editable="1"], [data-md-editable="footnote"]');
+    for (let i = 0; i < nodes.length; i++) {
+        const node = nodes[i];
+        if (node.closest && node.closest('td, th')) continue;
+        const s = parseInt(node.getAttribute('data-md-start'), 10);
+        if (!Number.isFinite(s)) continue;
+        if (lineNumberAtOffset(md, s) !== lineNo) continue;
+        if (node.getAttribute('contenteditable') === 'true') return true;
+        const fakeEvent = {
+            preventDefault: function () { },
+            stopPropagation: function () { },
+        };
+        enterEditable(node, fakeEvent);
+        placeCaretAtEnd(node);
+        return true;
+    }
+    return false;
+}
+
+// action: 'heading'（arg = 0~6）| 'headingLevel'（arg = +1 / -1）
+//       | 'paragraph' | 'list'（arg = ul / ol / task）
+function previewBlockFormat(action, arg) {
+    if (!isPreviewEditingActive()) return false;
+    const el = activeEditableEl;
+    if (!el) return false;
+
+    const tag = (el.tagName || '').toLowerCase();
+    if (tag === 'pre' || tag === 'td' || tag === 'th') {
+        setStatus(T('preview_edit_unsupported',
+            '预览编辑状态下不支持该操作，请先点击空白处结束编辑'));
+        return false;
+    }
+    // 脚注定义行带 `[^1]:` 前缀，整段格式会破坏脚注结构，直接拒绝
+    if (el.getAttribute('data-md-editable') === 'footnote') {
+        setStatus(T('preview_edit_unsupported',
+            '预览编辑状态下不支持该操作，请先点击空白处结束编辑'));
+        return false;
+    }
+
+    const start = parseInt(el.getAttribute('data-md-start'), 10);
+    const end = parseInt(el.getAttribute('data-md-end'), 10);
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return false;
+
+    const blockText = extractEditableMarkdown(el);
+    const oldText = el.getAttribute('data-md-old-text') || '';
+    const mdBefore = getContent();
+    if (start < 0 || start > mdBefore.length) return false;
+
+    const lineStartBefore = mdBefore.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+    const lineNo = lineNumberAtOffset(mdBefore, lineStartBefore);
+    const prefixBefore = mdBefore.slice(lineStartBefore, start);
+
+    // 引用块（`> `）只是外层容器：在它内部转换标题 / 列表时要保留引用前缀
+    const quoteBefore = /^((?:[ \t]*>[ \t]*)+)/.exec(prefixBefore);
+    const innerPrefixBefore = prefixBefore.slice(quoteBefore ? quoteBefore[1].length : 0);
+    const headMatch = /^(#{1,6})[ \t]+/.exec(innerPrefixBefore);
+    const listMatch = /^([ \t]*)([-*+]|\d{1,9}[.)])[ \t]+(\[[ xX]\][ \t]*)?/.exec(innerPrefixBefore);
+    const currentLevel = headMatch ? headMatch[1].length : 0;
+    const currentList = listMatch
+        ? (listMatch[3] ? 'task'
+            : (/\d/.test(listMatch[2]) ? 'ol' : 'ul'))
+        : '';
+
+    let target = null;
+    if (action === 'heading') {
+        let level = arg | 0;
+        if (level > 0 && level === currentLevel) level = 0;
+        target = { kind: 'heading', level: level };
+    } else if (action === 'headingLevel') {
+        if (currentLevel === 0) {
+            if (arg > 0) return false;
+            target = { kind: 'heading', level: 1 };
+        } else {
+            const lv = Math.max(1, Math.min(6,
+                currentLevel + (arg > 0 ? 1 : -1)));
+            if (lv === currentLevel) return false;
+            target = { kind: 'heading', level: lv };
+        }
+    } else if (action === 'paragraph') {
+        target = { kind: 'heading', level: 0 };
+    } else if (action === 'list') {
+        if (arg !== 'ul' && arg !== 'ol' && arg !== 'task') return false;
+        target = { kind: 'list', type: arg };
+    } else {
+        return false;
+    }
+
+    // 1) 先把正在编辑的内容提交回 Markdown
+    exitEditable(el);
+
+    let md = getContent();
+    let text = blockText;
+    if (md.slice(start, start + text.length) !== text) {
+        if (oldText && md.slice(start, start + oldText.length) === oldText) {
+            text = oldText;
+        } else {
+            setStatus(T('预览编辑与源文本已不一致，已放弃本次同步',
+                '预览编辑与源文本已不一致，已放弃本次同步'));
+            return false;
+        }
+    }
+
+    const lineStart = md.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+    const prefix = md.slice(lineStart, start);
+    const blockEnd = start + text.length;
+    if (blockEnd > md.length || blockEnd < lineStart) return false;
+
+    const quote = /^((?:[ \t]*>[ \t]*)+)/.exec(prefix);
+    const quotePrefix = quote ? quote[1] : '';
+    const innerPrefix = prefix.slice(quotePrefix.length);
+    const body = text.replace(/^[ \t]+/, '');
+    const indent = listMatch ? (listMatch[1] || '')
+        : ((/^([ \t]*)/.exec(innerPrefix) || ['', ''])[1]);
+
+    let newPrefix = '';
+    let joined = false;
+    if (target.kind === 'heading') {
+        if (target.level > 0) {
+            newPrefix = quotePrefix + indent + '#'.repeat(target.level) + ' ';
+            joined = true;
+        } else {
+            // 正文：标题前缀和列表标记都去掉（引用前缀保留）
+            newPrefix = quotePrefix + indent;
+        }
+    } else if (target.type === currentList) {
+        // 再按一次 → 取消列表，恢复正文
+        newPrefix = quotePrefix + indent;
+    } else if (target.type === 'ul') {
+        newPrefix = quotePrefix + indent + '- ';
+    } else if (target.type === 'ol') {
+        newPrefix = quotePrefix + indent + '1. ';
+    } else if (target.type === 'task') {
+        newPrefix = quotePrefix + indent + '- [ ] ';
+    }
+
+    let insert;
+    if (joined) {
+        // 标题只能是一行：段落里的软换行合并为空格
+        insert = newPrefix + body.replace(/[ \t]*\n[ \t]*/g, ' ').trim();
+    } else if (target.kind === 'list' && body.indexOf('\n') >= 0) {
+        insert = body.split('\n').map(function (line) {
+            const piece = line.replace(/^[ \t]+/, '');
+            return piece ? newPrefix + piece : '';
+        }).join('\n');
+    } else {
+        insert = newPrefix + body;
+    }
+
+    if (md.slice(lineStart, blockEnd) === insert) return false;
+
+    dispatchPreviewMarkdownChange({
+        from: lineStart,
+        to: blockEnd,
+        insert: insert,
+    });
+
+    // 2) 重新进入同一源码行的编辑状态，方便继续输入
+    focusEditableBlockAtLine(lineNo);
+    return true;
+}
+
 // ---------- 菜单栏统一切口 ----------
 function menuUndo() {
     if (isPreviewEditingActive()) { previewExecCommand('undo'); return; }
@@ -5450,15 +5793,22 @@ window.MKPreviewEdit = {
     isActive: isPreviewEditingActive,
     saveSelection: savePreviewSelection,
     restoreSelection: restorePreviewSelection,
+    hasSelection: hasPreviewEditableSelection,
+    getSelectionText: function () {
+        try { return String(window.getSelection().toString() || ''); }
+        catch (e) { return ''; }
+    },
     format: previewFormat,
+    inlineCode: previewInlineCode,
+    insertLink: previewInsertLink,
+    blockFormat: previewBlockFormat,
     clearFormat: function () { return previewFormat('clear'); },
     exec: previewExecCommand,
     selectAll: previewSelectAll,
     commit: commitActivePreviewEdit,
 };
 
-function startTableCellEdit(cell, e) {
-    if (!cell) return;
+function startTableCellEdit(cell, e) {    if (!cell) return;
     if (cell.getAttribute('contenteditable') === 'true') return;
 
     if (activeEditableEl && activeEditableEl !== cell) {
@@ -5921,6 +6271,189 @@ function setFilePathDisplay(path, customText) {
 }
 
 // ---------------- 全局键盘 ----------------
+// ============================================================
+//  ★ v2.2.2：格式快捷键
+//
+//  行内格式（加粗 / 斜体 / 下划线 / 删除线 / 行内代码 / 链接）：
+//    只有选中文字时才生效；预览编辑态只作用于选中的文字。
+//  段落格式（标题 / 正文 / 级别升降 / 列表 / 任务列表）：
+//    直接作用于光标所在段落；预览编辑态作用于当前编辑块。
+//
+//  冲突取舍（以行业通用快捷键为准）：
+//    - Ctrl+1~6 / Ctrl+0 让位给标题 / 正文；视图模式改为
+//      Ctrl+Shift+1/2/3，缩放重置改为 Ctrl+Shift+0。
+//    - Ctrl+Shift+] / [ 用于标题级别升降；列表改用 GitHub 的
+//      Ctrl+Shift+7 / Ctrl+Shift+8，避免同一组合键两种含义。
+//    - 删除线用 Ctrl+Shift+X（Ctrl+Shift+S 是通用的“另存为”）。
+// ============================================================
+function shortcutKeyId(e) {
+    const code = e.code || '';
+    if (/^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase();
+    if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+    if (code === 'BracketLeft') return '[';
+    if (code === 'BracketRight') return ']';
+
+    // 没有 code（老 WebView / 合成事件）时按字符回退
+    const shifted = {
+        '!': '1', '@': '2', '#': '3', '$': '4', '%': '5',
+        '^': '6', '&': '7', '*': '8', '(': '9', ')': '0',
+        '{': '[', '}': ']', '+': '=', '_': '-', '~': '`', ':': ';',
+    };
+    const k = String(e.key || '');
+    if (shifted[k]) return shifted[k];
+    return k.toLowerCase();
+}
+
+function isTypingTarget(node) {
+    if (!node || node.nodeType !== 1) return false;
+    const tag = (node.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return true;
+    if (node.isContentEditable) {
+        if (node.closest && (node.closest('#editor') ||
+            node.closest('.cm-editor') || node.closest('#preview'))) {
+            return false;
+        }
+        return true;
+    }
+    return false;
+}
+
+function openPreviewLinkDialog() {
+    if (!isPreviewEditingActive() || !hasPreviewEditableSelection()) {
+        return false;
+    }
+    savePreviewSelection();
+    if (window.Toolbar && typeof window.Toolbar.openLinkDialog === 'function') {
+        window.Toolbar.openLinkDialog();
+        return true;
+    }
+    return false;
+}
+
+function setupFormatShortcuts() {
+    document.addEventListener('keydown', function (e) {
+        if (e.defaultPrevented || e.isComposing) return;
+
+        const mod = e.ctrlKey || e.metaKey;
+        const altOnly = e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
+        if (!mod && !altOnly) return;
+        // Ctrl+Alt 组合通常给输入法 / 系统，不拦截
+        if (mod && e.altKey) return;
+
+        const id = shortcutKeyId(e);
+
+        const active = document.activeElement;
+        const insideEditor = !!(active && active.closest &&
+            (active.closest('#editor') || active.closest('.cm-editor')));
+        const previewEditing = isPreviewEditingActive();
+
+        // 查找栏 / 链接弹窗等输入框里不抢快捷键
+        if (!insideEditor && !previewEditing && isTypingTarget(active)) return;
+
+        function consume() {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        function needSelection() {
+            consume();
+            setStatus(T('format_need_selection',
+                '请先选中文字再使用格式快捷键'));
+        }
+
+        const editorHasSelection = !!(editorView &&
+            !editorView.state.selection.main.empty);
+        const previewHasSelection = previewEditing &&
+            hasPreviewEditableSelection();
+
+        // ---------- 行内格式 ----------
+        const inlineKeys = {
+            b: 'bold', i: 'italic', u: 'underline',
+            k: 'link', e: 'inlineCode',
+        };
+        let fmt = null;
+        if (mod && e.shiftKey && id === 'x') fmt = 'strike';
+        else if (mod && !e.shiftKey && inlineKeys[id]) fmt = inlineKeys[id];
+
+        if (fmt) {
+            consume();
+
+            if (insideEditor) {
+                if (!editorHasSelection) {
+                    // Ctrl+B 无选区时保持 v2.2.1 起的“开关目录”行为
+                    if (fmt === 'bold') {
+                        toggleToc();
+                        return;
+                    }
+                    setStatus(T('format_need_selection',
+                        '请先选中文字再使用格式快捷键'));
+                    return;
+                }
+                if (window.Toolbar &&
+                    typeof window.Toolbar.shortcutFormat === 'function') {
+                    window.Toolbar.shortcutFormat(fmt);
+                }
+                return;
+            }
+
+            if (previewEditing) {
+                if (!previewHasSelection) {
+                    if (fmt === 'bold') {
+                        toggleToc();
+                        return;
+                    }
+                    setStatus(T('format_need_selection',
+                        '请先选中文字再使用格式快捷键'));
+                    return;
+                }
+                savePreviewSelection();
+                if (fmt === 'inlineCode') previewInlineCode();
+                else if (fmt === 'link') openPreviewLinkDialog();
+                else previewFormat(fmt);
+                return;
+            }
+
+            // 焦点不在编辑上下文：只有 Ctrl+B 保留“开关目录”
+            if (fmt === 'bold') {
+                toggleToc();
+                return;
+            }
+            return;
+        }
+
+        // ---------- 段落格式 ----------
+        let block = null;
+        if (mod && !e.shiftKey && /^[1-6]$/.test(id)) {
+            block = { action: 'heading', arg: Number(id) };
+        } else if (mod && !e.shiftKey && id === '0') {
+            block = { action: 'paragraph', arg: 0 };
+        } else if (mod && e.shiftKey && id === ']') {
+            block = { action: 'headingLevel', arg: -1 };
+        } else if (mod && e.shiftKey && id === '[') {
+            block = { action: 'headingLevel', arg: 1 };
+        } else if (mod && e.shiftKey && id === '8') {
+            block = { action: 'list', arg: 'ul' };
+        } else if (mod && e.shiftKey && id === '7') {
+            block = { action: 'list', arg: 'ol' };
+        } else if (altOnly && id === 'c') {
+            block = { action: 'list', arg: 'task' };
+        }
+
+        if (!block) return;
+        if (!insideEditor && !previewEditing) return;
+
+        consume();
+        if (insideEditor) {
+            if (window.Toolbar &&
+                typeof window.Toolbar.shortcutBlock === 'function') {
+                window.Toolbar.shortcutBlock(block.action, block.arg);
+            }
+        } else if (!previewBlockFormat(block.action, block.arg)) {
+            // 无法转换时给出提示（例如代码块 / 表格单元格）
+        }
+    }, true);
+}
+
 function setupGlobalKeyboard() {
     // 帮助窗口（F1）：capture 阶段优先处理，避免被编辑器/预览编辑态吞掉
     document.addEventListener('keydown', (e) => {
@@ -5935,18 +6468,15 @@ function setupGlobalKeyboard() {
         // 诊断入口已移到「关于」窗口（连续点击 MarkEase 标题 10 次）
     }, true);
     document.addEventListener('keydown', (e) => {
+        if (e.defaultPrevented) return;
         const isCtrl = e.ctrlKey || e.metaKey;
         if (!isCtrl) return;
 
-        const k = (e.key || '').toLowerCase();
+        const k = shortcutKeyId(e);
 
-        // ★ v2.1.3：预览编辑态（contenteditable）交给浏览器原生编辑命令。
-        //   之前这里把 Ctrl+Z / Ctrl+B 等全局拦截，导致：
-        //     - Ctrl+Z 撤销整个 CodeMirror 文档（甚至退回到打开文档之前）；
-        //     - Ctrl+B 变成切换目录而不是加粗。
-        // ★ 同步修复：CodeMirror 的 .cm-content 自身也是 contenteditable，
-        //   只判断 contenteditable 会把“编辑区”误当成“预览编辑态”，
-        //   Ctrl+B 因此被吞掉、无法开关目录。必须同时限定节点在 #preview 内。
+        // ★ v2.1.3：预览编辑态（contenteditable）的撤销 / 重做交给浏览器原生命令。
+        //   ★ v2.2.2：Ctrl+I / Ctrl+U 已改由格式快捷键统一处理（选中文字才生效），
+        //   这里只保留撤销 / 重做。
         const activeEl = document.activeElement;
         const inPreviewEditable = (node) => {
             if (!node || !previewEl) return false;
@@ -5956,37 +6486,7 @@ function setupGlobalKeyboard() {
         const editingInPreview =
             inPreviewEditable(activeEl) ||
             inPreviewEditable(getSelectionAnchorNode());
-        if (editingInPreview && (
-                k === 'z' || k === 'y' || k === 'i' || k === 'u')) {
-            return;
-        }
-
-        // ★ Ctrl/Cmd+B：
-        //   - 有选中文字（编辑区或预览编辑态）→ 加粗；
-        //   - 没有选中文字 → 开关目录。
-        if (k === 'b') {
-            e.preventDefault();
-            e.stopPropagation();
-            if (editingInPreview) {
-                if (hasPreviewEditableSelection()) {
-                    // 键盘操作时选区仍在 DOM 里，先同步保存一次，
-                    // 避免 previewFormat 恢复成更早的旧选区。
-                    savePreviewSelection();
-                    previewFormat('bold');
-                } else {
-                    toggleToc();
-                }
-                return;
-            }
-            const editorFocused = !!(activeEl && activeEl.closest &&
-                (activeEl.closest('#editor') || activeEl.closest('.cm-editor')));
-            if (editorFocused && editorView &&
-                !editorView.state.selection.main.empty &&
-                window.Toolbar && typeof window.Toolbar.toggleBold === 'function' &&
-                window.Toolbar.toggleBold()) {
-                return;
-            }
-            toggleToc();
+        if (editingInPreview && (k === 'z' || k === 'y')) {
             return;
         }
 
@@ -6023,12 +6523,16 @@ function setupGlobalKeyboard() {
             onExit();
             return;
         }
-        if (k === '1') { e.preventDefault(); setMode('edit'); return; }
-        if (k === '2') { e.preventDefault(); setMode('split'); return; }
-        if (k === '3') { e.preventDefault(); setMode('preview'); return; }
-        if (k === '=' || k === '+') { e.preventDefault(); zoomIn(); return; }
+        // ★ v2.2.2：视图模式与缩放重置改到 Ctrl+Shift+1/2/3、Ctrl+Shift+0，
+        //   把 Ctrl+1~6 / Ctrl+0 让给行业通用的标题 / 正文字号快捷键。
+        if (e.shiftKey) {
+            if (k === '1') { e.preventDefault(); setMode('edit'); return; }
+            if (k === '2') { e.preventDefault(); setMode('split'); return; }
+            if (k === '3') { e.preventDefault(); setMode('preview'); return; }
+            if (k === '0') { e.preventDefault(); zoomReset(); return; }
+        }
+        if (k === '=') { e.preventDefault(); zoomIn(); return; }
         if (k === '-') { e.preventDefault(); zoomOut(); return; }
-        if (k === '0') { e.preventDefault(); zoomReset(); return; }
         if (k === 'i' && e.shiftKey) {
             e.preventDefault(); onInsertImage(); return;
         }
@@ -6272,6 +6776,28 @@ function isTaskListItemEl(el) {
     return false;
 }
 
+// ★ v2.2.2：统一“预览编辑块 → Markdown”提取逻辑，
+//   applyPreviewEdit 与标题/列表快捷键共用，避免两处规则不一致。
+function extractEditableMarkdown(el) {
+    if (!el || !el.getAttribute) return '';
+    const tag = (el.tagName || '').toLowerCase();
+    if (tag === 'li') {
+        let text = extractLiInlineText(el).replace(/[\s\u200B\uFEFF]+$/g, '');
+        // ★ v2.1.9 修复：任务列表项的可编辑区间从复选框后的空格开始
+        //   （见 render.js markEditableBlocks），这里统一收敛为一个空格，
+        //   否则每次加粗 / 取消格式都会把前缀空格再叠一层。
+        if (isTaskListItemEl(el)) {
+            text = text.replace(/^[ \t\u00A0]+/, '');
+            if (text) text = ' ' + text;
+        }
+        return text;
+    }
+    if (tag === 'pre') return extractPreText(el);
+    return window.domToMarkdown
+        ? window.domToMarkdown(el)
+        : (window.getEditableText ? window.getEditableText(el) : el.textContent);
+}
+
 function applyPreviewEdit(el) {
     if (!el || !el.getAttribute) return;
     const editable = el.getAttribute('data-md-editable');
@@ -6288,26 +6814,9 @@ function applyPreviewEdit(el) {
 
     const tag = (el.tagName || '').toLowerCase();
     const isLi = (tag === 'li');
-    const isPre = (tag === 'pre');
 
     // ★ 提取 newText
-    let newText;
-    if (isLi) {
-        newText = extractLiInlineText(el).replace(/[\s\u200B\uFEFF]+$/g, '');
-        // ★ v2.1.9 修复：任务列表项的可编辑区间从复选框后的空格开始
-        //   （见 render.js markEditableBlocks），这里统一收敛为一个空格，
-        //   否则每次加粗 / 取消格式都会把前缀空格再叠一层。
-        if (isTaskListItemEl(el)) {
-            newText = newText.replace(/^[ \t\u00A0]+/, '');
-            if (newText) newText = ' ' + newText;
-        }
-    } else if (isPre) {
-        newText = extractPreText(el);
-    } else {
-        newText = window.domToMarkdown
-            ? window.domToMarkdown(el)
-            : (window.getEditableText ? window.getEditableText(el) : el.textContent);
-    }
+    const newText = extractEditableMarkdown(el);
 
     // ★ 三重异常防护（仅 li，且放宽阈值）
     if (isLi) {
