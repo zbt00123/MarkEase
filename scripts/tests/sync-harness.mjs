@@ -2035,6 +2035,38 @@ async function main() {
       return;
     }
 
+    if (process.argv.includes('--dialog-guard')) {
+      const out = await evaluate(cdp, `(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const calls = [];
+        window.pywebview.api.open_file_dialog = async () => {
+          calls.push(performance.now());
+          await sleep(250);
+          return { ok: false, cancelled: true };
+        };
+        const t0 = performance.now();
+        const key = {
+          key: 'o', code: 'KeyO', ctrlKey: true,
+          bubbles: true, cancelable: true,
+        };
+        document.dispatchEvent(new KeyboardEvent('keydown', key));
+        document.dispatchEvent(new KeyboardEvent('keydown', key));
+        await sleep(1000);
+        return {
+          calls: calls.length,
+          firstDelay: calls.length ? Math.round(calls[0] - t0) : null,
+          status: (document.getElementById('status') || {}).textContent || '',
+        };
+      })()`);
+      console.log('\n=== NATIVE DIALOG GUARD TEST ===');
+      console.log(JSON.stringify(out));
+      const ok = out.calls === 1 && out.firstDelay >= 40;
+      console.log('single native dialog + deferred invoke: ' +
+        (ok ? 'PASS' : 'FAIL'));
+      process.exitCode = ok ? 0 : 1;
+      return;
+    }
+
     if (process.argv.includes('--preview-inline')) {
       const out = await evaluate(cdp, `(async () => {
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

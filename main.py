@@ -588,8 +588,24 @@ def _rebuild_webview2_on_ui(window, api, reason='unknown'):
             pass
 
         # 2) 建新控件（沿用原 profile / 浏览器参数）
+        browser_args = old_values.get('args', '')
+        # ★ v2.2.2：短时间内再次崩溃时，第二次重建起关闭 GPU 合成，
+        #   规避部分显卡驱动 / WebView2 组合下的 browser process 访问冲突。
+        try:
+            rebuild_count = len(state.get('rebuilds') or [])
+        except Exception:
+            rebuild_count = 1
+        if rebuild_count >= 2:
+            extra = '--disable-gpu --disable-gpu-compositing'
+            if '--disable-gpu' not in (browser_args or ''):
+                browser_args = ((browser_args or '') + ' ' + extra).strip()
+                print('[MarkEase][webview2] rebuild with GPU disabled '
+                      '(repeated crash fallback)')
+                _log_event('webview2_rebuild_gpu_fallback',
+                           'Rebuilding WebView2 with GPU disabled after repeated crash',
+                           rebuild_count=rebuild_count, reason=reason)
         new_control = _create_rebuilt_webview2_control(
-            window, old_values.get('args', ''), old_values.get('exe', ''),
+            window, browser_args, old_values.get('exe', ''),
             old_values.get('user_data', ''))
 
         # 3) 新控件 + pywebview 的全部事件

@@ -340,6 +340,7 @@
   "table_align_right": "Align right",
   "preview_edit_unsupported": "This action is not supported while editing the preview. Click a blank area or press Esc to finish editing.",
   "format_need_selection": "Select some text before using a formatting shortcut",
+  "dialog_busy": "A dialog is already open. Please wait…",
   "footnote_content_placeholder": "Footnote content",
   "footnote_inserted": "Inserted footnote {ref}",
   "painter_footnote_removed": "Format painter: footnote removed",

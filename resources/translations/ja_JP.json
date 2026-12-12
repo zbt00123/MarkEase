@@ -340,6 +340,7 @@
   "table_align_right": "右揃え",
   "preview_edit_unsupported": "プレビュー編集中はこの操作に対応していません。空白をクリックするか Esc で編集を終了してください。",
   "format_need_selection": "書式ショートカットを使う前にテキストを選択してください",
+  "dialog_busy": "ダイアログを開いています。しばらくお待ちください…",
   "footnote_content_placeholder": "脚注の内容",
   "footnote_inserted": "脚注 {ref} を挿入しました",
   "painter_footnote_removed": "書式ペイント：脚注を削除しました",

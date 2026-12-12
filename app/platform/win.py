@@ -76,6 +76,9 @@ def _log_critical(event, message=None, exception=None, **context):
 # ============================================================
 _USER_DATA_DIR = None
 
+# ★ v2.2.2：延迟弹出文件对话框时，持有 Timer 的强引用，避免被 GC 提前回收
+_PENDING_DIALOG_TIMERS = []
+
 
 def _pid_alive(pid):
     """判断 PID 是否仍存活（用于清理残留 profile）。"""
@@ -447,20 +450,28 @@ class WindowsPlatform(PlatformBase):
             return None
 
     def install_ui_thread_dialogs(self, window):
-        """让 create_file_dialog 在 WinForms UI 线程上执行。
+        """让 create_file_dialog 在 WinForms UI 线程上、消息泵空闲后执行。
 
         JS API 回调跑在工作线程里，直接 ShowDialog 拿不到主窗口 owner，
-        Windows 会把对话框放到屏幕左上角。这里用 Control.Invoke 切回
-        UI 线程，owner 就是主窗口，对话框自然居中。
+        Windows 会把对话框放到屏幕左上角。这里用 Control.BeginInvoke 切回
+        UI 线程，并再用一次性 Timer 推迟一帧再弹对话框：
+
+        - 不在 JS bridge 的调用栈里同步进入模态对话框（WebView2 在
+          “对话框立即出现在 bridge 回调中”时偶发 0xC0000005 崩溃）；
+        - 保留 owner，对话框仍然居中；
+        - 同一时间只允许一个对话框。
+
+        注意：工作线程会一直等到对话框关闭再返回结果（JS 端 await）。
         """
         try:
             import threading
 
             import clr  # noqa: F401
             from System import Action
+            import System.Windows.Forms as WinForms
 
             native = getattr(window, 'native', None)
-            if native is None or not hasattr(native, 'Invoke'):
+            if native is None or not hasattr(native, 'BeginInvoke'):
                 return
             original = window.create_file_dialog
 
@@ -468,20 +479,54 @@ class WindowsPlatform(PlatformBase):
                 holder = {}
                 done = threading.Event()
 
-                def _do():
+                def _show():
+                    # 用一次性 Timer 把对话框推迟到当前消息处理完之后再弹
+                    timer = WinForms.Timer()
+                    timer.Interval = 80
                     try:
-                        holder['value'] = original(*args, **kwargs)
+                        _PENDING_DIALOG_TIMERS.append(timer)
+                    except Exception:
+                        pass
+
+                    def _tick(sender, evt):
+                        try:
+                            timer.Stop()
+                        except Exception:
+                            pass
+                        try:
+                            holder['value'] = original(*args, **kwargs)
+                        except Exception as exc:  # noqa: BLE001
+                            holder['error'] = exc
+                        finally:
+                            try:
+                                _PENDING_DIALOG_TIMERS.remove(timer)
+                            except Exception:
+                                pass
+                            try:
+                                timer.Dispose()
+                            except Exception:
+                                pass
+                            done.set()
+
+                    timer.Tick += _tick
+                    try:
+                        timer.Start()
                     except Exception as exc:  # noqa: BLE001
+                        try:
+                            _PENDING_DIALOG_TIMERS.remove(timer)
+                        except Exception:
+                            pass
                         holder['error'] = exc
-                    finally:
                         done.set()
 
                 try:
-                    native.Invoke(Action(_do))
+                    native.BeginInvoke(Action(_show))
                 except Exception as e:  # noqa: BLE001
-                    print(f'[MarkEase][win] dialog Invoke failed: {e}')
+                    print(f'[MarkEase][win] dialog BeginInvoke failed: {e}')
                     return original(*args, **kwargs)
-                done.wait(300)
+
+                # 对话框可能开很久；这里只防永久挂起，不限制正常使用时长
+                done.wait(1800)
                 if 'error' in holder:
                     raise holder['error']
                 return holder.get('value')

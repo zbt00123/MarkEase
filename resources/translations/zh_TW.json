@@ -340,6 +340,7 @@
   "table_align_right": "靠右對齊",
   "preview_edit_unsupported": "預覽編輯狀態下不支援此操作，請先點擊空白處結束編輯",
   "format_need_selection": "請先選取文字再使用格式快速鍵",
+  "dialog_busy": "正在開啟對話方塊，請稍候…",
   "footnote_content_placeholder": "腳註內容",
   "footnote_inserted": "已插入腳註 {ref}",
   "painter_footnote_removed": "格式刷：已刪除腳註",

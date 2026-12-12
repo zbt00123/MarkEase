@@ -181,6 +181,8 @@
         recent_empty: '（空）',
         recent_clear: '清除记录',
         preview_edit_unsupported: '预览编辑状态下不支持该操作，请先点击空白处结束编辑',
+        format_need_selection: '请先选中文字再使用格式快捷键',
+        dialog_busy: '正在打开对话框，请稍候…',
         footnote_content_placeholder: '脚注内容',
         footnote_inserted: '已插入脚注 {ref}',
         painter_footnote_removed: '格式刷：已删除脚注',

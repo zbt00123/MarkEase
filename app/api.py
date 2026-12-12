@@ -2635,6 +2635,12 @@ class Api:
         if self._window is None:
             return {'ok': False, 'error': '窗口未就绪'}
 
+        # ★ v2.2.2：记录对话框打开/关闭，便于把 WebView2 崩溃与对话框操作关联
+        try:
+            _log_event('file_dialog_open', 'Opening system file dialog',
+                       kind='open')
+        except Exception:
+            pass
         result = self._window.create_file_dialog(
             _OPEN_DIALOG,
             allow_multiple=False,
@@ -2647,6 +2653,11 @@ class Api:
                 self._get_translation('file_filter_all', '所有文件 (*.*)')
             )
         )
+        try:
+            _log_event('file_dialog_closed', 'System file dialog closed',
+                       kind='open', picked=bool(result))
+        except Exception:
+            pass
         if not result:
             return {'ok': False, 'cancelled': True}
 
@@ -2710,6 +2721,11 @@ class Api:
         if self._window is None:
             return {'ok': False, 'error': '窗口未就绪'}
 
+        try:
+            _log_event('file_dialog_open', 'Opening system save dialog',
+                       kind='save')
+        except Exception:
+            pass
         result = self._window.create_file_dialog(
             _SAVE_DIALOG,
             save_filename=self._get_translation('untitled_filename', '未命名.md'),
@@ -2720,6 +2736,11 @@ class Api:
                 self._get_translation('file_filter_all', '所有文件 (*.*)')
             )
         )
+        try:
+            _log_event('file_dialog_closed', 'System save dialog closed',
+                       kind='save', picked=bool(result))
+        except Exception:
+            pass
         if not result:
             return {'ok': False, 'cancelled': True}
 

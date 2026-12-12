@@ -7041,11 +7041,58 @@ function applyOpenedDocument(result) {
     }
 }
 
+// ============================================================
+//  ★ v2.2.2：原生文件对话框统一入口
+//
+//  WebView2 在点击事件栈里同步弹出 WinForms 文件对话框时，浏览器进程
+//  偶尔会以 0xC0000005 崩溃。这里做三件事降低概率：
+//    1) 同一时间只允许一个对话框，避免连点叠加；
+//    2) 先把焦点从 WebView 移开，并让出两帧（+40ms）再调用；
+//    3) 对话框返回后把焦点还给编辑区。
+// ============================================================
+let _nativeDialogBusy = false;
+async function runNativeDialog(invoke) {
+    if (_nativeDialogBusy) {
+        setStatus(T('dialog_busy', '正在打开对话框，请稍候…'));
+        return { ok: false, cancelled: true };
+    }
+    _nativeDialogBusy = true;
+    try {
+        const active = document.activeElement;
+        if (active && typeof active.blur === 'function') {
+            try { active.blur(); } catch (e) { /* ignore */ }
+        }
+        await new Promise(function (resolve) {
+            let settled = false;
+            function finish() {
+                if (settled) return;
+                settled = true;
+                resolve();
+            }
+            requestAnimationFrame(function () {
+                requestAnimationFrame(function () {
+                    setTimeout(finish, 40);
+                });
+            });
+            // 窗口最小化 / 页面不可见时 rAF 不会触发，兜底避免一直等待
+            setTimeout(finish, 250);
+        });
+        return await invoke();
+    } finally {
+        _nativeDialogBusy = false;
+        try { if (editorView) editorView.focus(); } catch (e) { /* ignore */ }
+    }
+}
+
 async function onOpen() {
     if (!(await confirmReplaceCurrentDocument())) return;
-    const result = await window.pywebview.api.open_file_dialog();
-    if (!result.ok) {
-        if (!result.cancelled) setStatus(T('打开失败: ', '打开失败: ') + (result.error || ''));
+    const result = await runNativeDialog(function () {
+        return window.pywebview.api.open_file_dialog();
+    });
+    if (!result || !result.ok) {
+        if (result && !result.cancelled) {
+            setStatus(T('打开失败: ', '打开失败: ') + (result.error || ''));
+        }
         return;
     }
 
@@ -7091,7 +7138,11 @@ async function onSave() {
         return await onSaveAs();
     }
 
-    const result = await window.pywebview.api.save_file(getContent());
+    const result = !currentFile
+        ? await runNativeDialog(function () {
+            return window.pywebview.api.save_file(getContent());
+        })
+        : await window.pywebview.api.save_file(getContent());
     if (!result.ok) {
         if (!result.cancelled) setStatus(T('保存失败: ', '保存失败: ') + (result.error || ''));
         return false;
@@ -7141,7 +7192,9 @@ async function onSave() {
 // ★ 返回 true 表示文档已写入 Markdown 文件（PDF 导出不算保存）。
 async function onSaveAs() {
     commitActivePreviewEdit();
-    const result = await window.pywebview.api.save_file_as(getContent());
+    const result = await runNativeDialog(function () {
+        return window.pywebview.api.save_file_as(getContent());
+    });
     if (!result.ok) {
         if (!result.cancelled) setStatus(T('保存失败: ', '保存失败: ') + (result.error || ''));
         return false;
@@ -7258,7 +7311,9 @@ function insertImageMarkdown_fromText(mdText, unsaved) {
 async function onImportPdf() {
     commitActivePreviewEdit();
     setStatus(T('正在导入 PDF...', '正在导入 PDF...'));
-    const result = await window.pywebview.api.import_pdf_dialog();
+    const result = await runNativeDialog(function () {
+        return window.pywebview.api.import_pdf_dialog();
+    });
     if (!result.ok) {
         if (!result.cancelled) setStatus(T('PDF 导入失败: ', 'PDF 导入失败: ') + (result.error || ''));
         return;
@@ -7319,7 +7374,9 @@ async function onExportPdf() {
     _exporting = true;
     showExportProgress(T('exporting_pdf', '正在导出 PDF...'));
     try {
-        const result = await window.pywebview.api.export_pdf(getContent());
+        const result = await runNativeDialog(function () {
+            return window.pywebview.api.export_pdf(getContent());
+        });
         if (!result || !result.ok) {
             if (result && result.cancelled) {
                 setStatus(T('ready', '就绪'));
@@ -7365,13 +7422,15 @@ async function onExportHtml() {
         const htmlFragment = previewEl ? previewEl.innerHTML : '';
         const markdown = getContent();
 
-        const r = await window.pywebview.api.export_html({
-            html: htmlFragment,
-            markdown: markdown,
-            title: currentFile
-                ? currentFile.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '')
-                : T('export_dialog_title', 'MarkEase 导出'),
-            doc_dir: currentDocDir || '',
+        const r = await runNativeDialog(function () {
+            return window.pywebview.api.export_html({
+                html: htmlFragment,
+                markdown: markdown,
+                title: currentFile
+                    ? currentFile.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '')
+                    : T('export_dialog_title', 'MarkEase 导出'),
+                doc_dir: currentDocDir || '',
+            });
         });
 
         if (!r || !r.ok) {
@@ -7415,7 +7474,9 @@ async function onImportHtml() {
     commitActivePreviewEdit();
     setStatus(T('importing_html', '正在导入 HTML...'));
     try {
-        const r = await window.pywebview.api.import_html_dialog();
+        const r = await runNativeDialog(function () {
+            return window.pywebview.api.import_html_dialog();
+        });
         if (!r) {
             setStatus(T('ready', '就绪'));
             return;
