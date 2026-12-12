@@ -13,6 +13,7 @@ import {
     parseNumberLabel,
     formatNumberLabel,
     isLeadingZeroDeletion,
+    numberWidthAfterEdit,
     alignmentOf,
     buildAlignmentCell,
 } from './table-model.js';
@@ -687,12 +688,9 @@ export function createPreviewTableTools(options) {
         const oldIdx = oldGroup.rows.findIndex(r => r.lineNo === lineNo);
         if (oldIdx < 0) return false;
 
-        const baseWidth = oldGroup.rows[0] && oldGroup.rows[0].label
-            ? oldGroup.rows[0].label.width : oldLabel.width;
-        const widthOverride = isLeadingZeroDeletion(
-            oldLabel.core, newLabel.core)
-            ? newLabel.width
-            : Math.max(baseWidth || 0, newLabel.width || 0);
+        // ★ v2.2.2：与编辑区同一套位数规则（组首改小位数时不再补零）
+        const widthOverride = numberWidthAfterEdit(
+            oldGroup, oldIdx, oldLabel, newLabel);
 
         const changes = [];
         const targets = [];

@@ -1887,6 +1887,154 @@ async function main() {
       return;
     }
 
+    if (process.argv.includes('--table-number-width')) {
+      // P0 -> P10 -> P0：第二次改回单位数时不能续成 P01
+      const setup = await evaluate(cdp, `(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const key = (el, key, code, opts) => el.dispatchEvent(new KeyboardEvent(
+          'keydown', Object.assign({ key, code, bubbles: true, cancelable: true }, opts || {})));
+        window.ZoomBar.setValue(100);
+        await sleep(250);
+        window.MKMenuAction('mode_split');
+        await sleep(350);
+        const cm = document.querySelector('#editor .cm-content');
+        cm.focus();
+        await sleep(80);
+        key(cm, 'Home', 'Home', { ctrlKey: true });
+        key(cm, 'ArrowDown', 'ArrowDown');
+        key(cm, 'ArrowDown', 'ArrowDown');
+        key(cm, 'Home', 'Home');
+        key(cm, 'ArrowRight', 'ArrowRight');
+        key(cm, 'ArrowRight', 'ArrowRight');
+        key(cm, 'ArrowRight', 'ArrowRight', { shiftKey: true });
+        key(cm, 'ArrowRight', 'ArrowRight', { shiftKey: true });
+        await sleep(150);
+        return String(window.__lastContent || '').split('\\n').slice(2, 6);
+      })()`);
+      console.log('\n=== TABLE NUMBER WIDTH TEST ===');
+      console.log('initial: ' + JSON.stringify(setup));
+
+      await cdp.send('Input.insertText', { text: 'P10' });
+      await sleep(500);
+      const after10 = await evaluate(cdp, `(() => {
+        return String(window.__lastContent || '').split('\\n').slice(2, 6);
+      })()`);
+      console.log('editor P0->P10: ' + JSON.stringify(after10));
+
+      await evaluate(cdp, `(() => {
+        const cm = document.querySelector('#editor .cm-content');
+        const key = (el, key, code, opts) => el.dispatchEvent(new KeyboardEvent(
+          'keydown', Object.assign({ key, code, bubbles: true, cancelable: true }, opts || {})));
+        key(cm, 'Home', 'Home');
+        key(cm, 'ArrowRight', 'ArrowRight');
+        key(cm, 'ArrowRight', 'ArrowRight');
+        key(cm, 'ArrowRight', 'ArrowRight', { shiftKey: true });
+        key(cm, 'ArrowRight', 'ArrowRight', { shiftKey: true });
+        key(cm, 'ArrowRight', 'ArrowRight', { shiftKey: true });
+        return true;
+      })()`);
+      await sleep(150);
+      await cdp.send('Input.insertText', { text: 'P0' });
+      await sleep(500);
+      const after0 = await evaluate(cdp, `(() => {
+        return String(window.__lastContent || '').split('\\n').slice(2, 6);
+      })()`);
+      console.log('editor P10->P0: ' + JSON.stringify(after0));
+
+      // 预览路径同样测试
+      const p1 = await evaluate(cdp, `(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const cell = document.querySelector(
+          '#preview table td[data-md-row="1"][data-md-col="0"]');
+        cell.scrollIntoView({ block: 'center' });
+        await sleep(400);
+        const r = cell.getBoundingClientRect();
+        cell.dispatchEvent(new MouseEvent('dblclick', {
+          bubbles: true, cancelable: true,
+          clientX: r.left + Math.min(20, r.width / 2),
+          clientY: r.top + r.height / 2,
+        }));
+        await sleep(350);
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        return !!(cell.getAttribute('contenteditable') === 'true');
+      })()`);
+      if (!p1) throw new Error('preview cell edit failed');
+      await cdp.send('Input.insertText', { text: 'P10' });
+      await sleep(250);
+      await evaluate(cdp, `(() => {
+        const cell = document.querySelector(
+          '#preview table td[data-md-row="1"][data-md-col="0"]');
+        cell.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'Escape', code: 'Escape', bubbles: true, cancelable: true,
+        }));
+        return true;
+      })()`);
+      await sleep(800);
+      const pAfter10 = await evaluate(cdp, `(() => {
+        return String(window.__lastContent || '').split('\\n').slice(2, 6);
+      })()`);
+      console.log('preview P0->P10: ' + JSON.stringify(pAfter10));
+
+      await evaluate(cdp, `(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const cell = document.querySelector(
+          '#preview table td[data-md-row="1"][data-md-col="0"]');
+        cell.scrollIntoView({ block: 'center' });
+        await sleep(350);
+        const r = cell.getBoundingClientRect();
+        cell.dispatchEvent(new MouseEvent('dblclick', {
+          bubbles: true, cancelable: true,
+          clientX: r.left + Math.min(20, r.width / 2),
+          clientY: r.top + r.height / 2,
+        }));
+        await sleep(350);
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        return true;
+      })()`);
+      await cdp.send('Input.insertText', { text: 'P0' });
+      await sleep(250);
+      await evaluate(cdp, `(() => {
+        const cell = document.querySelector(
+          '#preview table td[data-md-row="1"][data-md-col="0"]');
+        cell.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'Escape', code: 'Escape', bubbles: true, cancelable: true,
+        }));
+        return true;
+      })()`);
+      await sleep(800);
+      const pAfter0 = await evaluate(cdp, `(() => {
+        return String(window.__lastContent || '').split('\\n').slice(2, 6);
+      })()`);
+      console.log('preview P10->P0: ' + JSON.stringify(pAfter0));
+
+      const ok10 = /^\|\s*P10\s*\|/.test(after10[0] || '') &&
+        /^\|\s*P11\s*\|/.test(after10[1] || '') &&
+        /^\|\s*P12\s*\|/.test(after10[2] || '');
+      const ok0 = /^\|\s*P0\s*\|/.test(after0[0] || '') &&
+        /^\|\s*P1\s*\|/.test(after0[1] || '') &&
+        /^\|\s*P2\s*\|/.test(after0[2] || '') &&
+        /^\|\s*P3\s*\|/.test(after0[3] || '');
+      const pOk10 = /^\|\s*P10\s*\|/.test(pAfter10[0] || '') &&
+        /^\|\s*P11\s*\|/.test(pAfter10[1] || '');
+      const pOk0 = /^\|\s*P0\s*\|/.test(pAfter0[0] || '') &&
+        /^\|\s*P1\s*\|/.test(pAfter0[1] || '') &&
+        /^\|\s*P2\s*\|/.test(pAfter0[2] || '') &&
+        /^\|\s*P3\s*\|/.test(pAfter0[3] || '');
+      const ok = ok10 && ok0 && pOk10 && pOk0;
+      console.log('table number width after raising/lowering: ' +
+        (ok ? 'PASS' : 'FAIL'));
+      process.exitCode = ok ? 0 : 1;
+      return;
+    }
+
     if (process.argv.includes('--preview-inline')) {
       const out = await evaluate(cdp, `(async () => {
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -505,6 +505,7 @@ Click the table button in the toolbar and pick rows and columns in the grid to i
 - A column counts as a number column only when the whole column shares the same prefix / suffix and the values increase regularly, so `UTF8/UTF16`, dates and version numbers are not misdetected.
 - Digit width is preserved: changing `8,9,10,11` to `7` gives `7,8,9,10`; changing `08,09,10,11` to `7` gives `07,08,09,10`; the same applies to `001` and `0001`.
 - If only leading zeros are deleted (for example `01` to `1`), numbering continues with the new width: `1,2,3`.
+- If the first number of a group is changed back to fewer digits (for example `P10` to `P0`), the following rows use the new digit count: `P0`, `P1`, `P2`, … (no `P01`).
 
 ![Table numbering menu](assets/en_US/09-table-number.png)
 

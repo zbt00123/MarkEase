@@ -15,6 +15,7 @@ import {
     detectNumberColumn,
     getNumberGroups,
     mergeRestoreGroup,
+    numberWidthAfterEdit,
     makeSourceDoc,
     findTableAt,
 } from '../../web/js/table-model.js';
@@ -363,6 +364,53 @@ test('下一组起始值更大时不合并（不是“回落”造成的分组�
         rows: [{ lineNo: 4, label: parseNumberLabel('P5') }],
     };
     assert.equal(mergeRestoreGroup([g1, g2], g1), g1);
+});
+
+console.log('\n[9] 修改序号后的补零位数（v2.2.2）');
+function fakeGroup(firstCore) {
+    return {
+        rows: [
+            { label: parseNumberLabel(firstCore) },
+            { label: parseNumberLabel(firstCore) },
+        ],
+    };
+}
+test('组首 10 → 0：按新位数续号（不会再出现 P01）', () => {
+    const group = fakeGroup('P10');
+    const oldLabel = parseNumberLabel('P10');
+    const newLabel = parseNumberLabel('P0');
+    const w = numberWidthAfterEdit(group, 0, oldLabel, newLabel);
+    assert.equal(w, 1);
+    assert.equal(formatNumberLabel(parseNumberLabel('P11'), 1, w).trim(), 'P1');
+    assert.equal(formatNumberLabel(parseNumberLabel('P12'), 2, w).trim(), 'P2');
+});
+test('组首 0 → 10：使用两位', () => {
+    const group = fakeGroup('P0');
+    const w = numberWidthAfterEdit(group, 0,
+        parseNumberLabel('P0'), parseNumberLabel('P10'));
+    assert.equal(w, 2);
+    assert.equal(formatNumberLabel(parseNumberLabel('P1'), 11, w).trim(), 'P11');
+});
+test('补零组 08 → 7：保留两位（文档约定 07）', () => {
+    const group = fakeGroup('08');
+    const w = numberWidthAfterEdit(group, 0,
+        parseNumberLabel('08'), parseNumberLabel('7'));
+    assert.equal(w, 2);
+    assert.equal(formatNumberLabel(parseNumberLabel('09'), 8, w).trim(), '08');
+});
+test('只删前导 0（08 → 8）：用一位', () => {
+    const group = fakeGroup('08');
+    const w = numberWidthAfterEdit(group, 0,
+        parseNumberLabel('08'), parseNumberLabel('8'));
+    assert.equal(w, 1);
+    assert.equal(formatNumberLabel(parseNumberLabel('09'), 9, w).trim(), '9');
+});
+test('非组首修改仍保留原宽度', () => {
+    const group = fakeGroup('10');
+    const w = numberWidthAfterEdit(group, 1,
+        parseNumberLabel('11'), parseNumberLabel('5'));
+    assert.equal(w, 2);
+    assert.equal(formatNumberLabel(parseNumberLabel('12'), 6, w).trim(), '06');
 });
 
 console.log('\n----------------------------------------');

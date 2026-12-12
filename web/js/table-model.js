@@ -402,6 +402,28 @@ export function isLeadingZeroDeletion(oldCore, newCore) {
     return false;
 }
 
+// ★ v2.2.2：修改某个序号后，后续行应该用几位数续号。
+//  - 只删除了前导 0（08 → 8）：按新值的位数；
+//  - 修改的是组内第一行，且原组首不是补零写法（10 → 0）：按新值的位数，
+//    避免把 P0 续成 P01；
+//  - 其他情况保留原组的补零宽度（08 → 7 仍为 07）。
+export function numberWidthAfterEdit(group, index, oldLabel, newLabel) {
+    const oldFirst = group && group.rows && group.rows[0] &&
+        group.rows[0].label ? group.rows[0].label : null;
+    const oldFirstCore = oldFirst ? oldFirst.core
+        : (oldLabel ? oldLabel.core : '');
+    if (isLeadingZeroDeletion(oldLabel && oldLabel.core,
+        newLabel && newLabel.core)) {
+        return newLabel.width;
+    }
+    if (index === 0 && !/^0\d/.test(String(oldFirstCore || ''))) {
+        return newLabel.width;
+    }
+    const baseWidth = oldFirst && oldFirst.kind === 'arabic'
+        ? oldFirst.width : 0;
+    return Math.max(baseWidth, newLabel.width || 0);
+}
+
 function isNumberHeader(text) {
     return NUMBER_HEADER_RE.test(stripInlineMarkup(text));
 }

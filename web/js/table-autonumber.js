@@ -19,7 +19,7 @@ import {
     mergeRestoreGroup,
     parseNumberLabel,
     formatNumberLabel,
-    isLeadingZeroDeletion,
+    numberWidthAfterEdit,
 } from './table-model.js';
 
 const addPrompt = StateEffect.define();
@@ -356,15 +356,16 @@ function computeAutoChanges(tr) {
         const oldGroups = getNumberGroups(oldDoc, oldTable, oldCol);
         const oldGroup = groupAtLine(oldGroups, oldLineNo);
         if (!oldGroup) continue;
-        const width = isLeadingZeroDeletion(oldLabel.core, newLabel.core)
-            ? newLabel.width
-            : Math.max(groupNumberWidth(oldGroup), newLabel.width || 0);
 
         // 序号列必须还是同一列，避免修改后识别结果变化导致改错列
         if (newCol !== oldCol) continue;
 
         const idx = oldGroup.rows.findIndex(r => r.lineNo === oldLineNo);
         if (idx < 0) continue;
+
+        // ★ v2.2.2：组内第一行改回更小的位数（10 → 0）时按新位数续号，
+        //   避免出现 P0、P01、P02 这种不一致的补零。
+        const width = numberWidthAfterEdit(oldGroup, idx, oldLabel, newLabel);
 
         // ★ v2.2.2 修复：后续行按“修改前的那一组”续号。
         //   之前用修改后的文档重新分组：把 P0 改成 P6 后，后面的 P1…P6

@@ -4605,6 +4605,7 @@ function enterEditable(el, e) {
     }
 
     el.setAttribute('contenteditable', 'true');
+    el.__mkExiting = false;
     el.classList.add('preview-editing');
     activeEditableEl = el;
     _previewSavedRange = null;
@@ -6607,6 +6608,11 @@ function exitEditable(el) {
     if (!el) return;
     // ★ 防止重复退出（blur + mousedown 双重触发）
     if (el.getAttribute('contenteditable') !== 'true') return;
+    // ★ v2.2.2：提交表格单元格时预览会重新渲染、节点被摘除，随后浏览器
+    //   还会补发一次 blur；第二次退出会用旧节点的 data-md-table-start/end
+    //   去改新文档，导致表格末尾被截断（例如 “可交互” 变成 “可 |交互”）。
+    if (el.__mkExiting) return;
+    el.__mkExiting = true;
 
     if (previewTableTools) previewTableTools.hide();
     if (previewListNumber) previewListNumber.hide();
