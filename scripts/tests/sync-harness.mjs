@@ -791,6 +791,95 @@ async function main() {
       return;
     }
 
+    if (process.argv.includes('--help-shortcuts-layout')) {
+      const helpMd = fs.readFileSync(
+        path.join(ROOT, 'docs', 'help', 'zh_CN.md'), 'utf8');
+      const helpStub = `
+        (() => {
+          const md = ${JSON.stringify(helpMd)};
+          const base = {
+            get_settings: async () => ({ theme: 'light', language: 'zh_CN' }),
+            get_help_doc: async () => ({
+              ok: true, lang: 'zh_CN', base_url: '', markdown: md,
+            }),
+            get_icon_url: async () => ({ ok: false }),
+            set_window_title: async () => ({ ok: true }),
+          };
+          window.pywebview = {
+            api: new Proxy(base, {
+              get(t, p) {
+                if (p === 'then') return undefined;
+                if (p in t) return t[p];
+                return async () => ({ ok: true });
+              },
+            }),
+          };
+        })();
+      `;
+      await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: helpStub });
+      await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/web/help.html` });
+      const out = await evaluate(cdp, `(async () => {
+        const end = Date.now() + 10000;
+        let table = null;
+        while (Date.now() < end) {
+          table = [...document.querySelectorAll('#help-content table')]
+            .find((t) => t.textContent.includes('⌘') &&
+              t.textContent.includes('Ctrl+Shift+X'));
+          if (table) break;
+          await new Promise((r) => setTimeout(r, 100));
+        }
+        if (!table) {
+          return {
+            error: 'shortcuts table not found',
+            tables: document.querySelectorAll('#help-content table').length,
+            text: (document.querySelector('#help-content') || {}).textContent?.slice(0, 160) || '',
+            body: document.body.innerText.slice(0, 160),
+          };
+        }
+        // 等待字体 / 布局稳定
+        await new Promise((r) => setTimeout(r, 300));
+        const codes = [...table.querySelectorAll('code')];
+        const split = codes
+          .filter((c) => c.getClientRects().length > 1)
+          .map((c) => c.textContent);
+        const badSpacing = codes
+          .map((c) => c.textContent)
+          .filter((t) => /[⌘⇧⌥](?=[^ ])/.test(t));
+        const rows = [...table.querySelectorAll('tr')];
+        const modeRow = rows.find((tr) => (tr.textContent || '').includes('编辑 / 分屏 / 预览模式'));
+        const modeMac = modeRow && modeRow.children[2]
+          ? modeRow.children[2].textContent : '';
+        // 强制把表格压窄，模拟窗口较小时的换行：单个快捷键仍不能被拆开
+        table.style.width = '720px';
+        await new Promise((r) => setTimeout(r, 150));
+        const splitNarrow = codes
+          .filter((c) => c.getClientRects().length > 1)
+          .map((c) => c.textContent);
+        return {
+          split: split,
+          splitNarrow: splitNarrow,
+          badSpacing: badSpacing,
+          modeMac: modeMac,
+          scrollWidth: table.scrollWidth,
+          clientWidth: table.clientWidth,
+        };
+      })()`);
+      console.log('\n=== HELP SHORTCUTS LAYOUT TEST ===');
+      console.log(JSON.stringify(out, null, 2));
+      const ok = !out.error &&
+        Array.isArray(out.split) && out.split.length === 0 &&
+        Array.isArray(out.splitNarrow) && out.splitNarrow.length === 0 &&
+        Array.isArray(out.badSpacing) && out.badSpacing.length === 0 &&
+        (out.modeMac || '').includes('⌘ ⇧ 1') &&
+        (out.modeMac || '').includes('⌘ ⇧ 2') &&
+        (out.modeMac || '').includes('⌘ ⇧ 3') &&
+        out.scrollWidth <= out.clientWidth + 1;
+      console.log('help shortcuts spacing + no token split: ' +
+        (ok ? 'PASS' : 'FAIL'));
+      process.exitCode = ok ? 0 : 1;
+      return;
+    }
+
     if (process.argv.includes('--undo-test')) {
       const out = await evaluate(cdp, `(async () => {
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -386,6 +386,14 @@ body {
     border-radius: 6px;
 }
 
+/* ★ v2.2.2：快捷键以行内代码显示，禁止在 “⌘ ⇧ 1” 这种符号之间折行。
+   整组快捷键（用 “ / ” 分隔的多个 code）仍可在 token 之间换行。 */
+.help-content table code,
+.help-content table tt {
+    white-space: nowrap;
+    word-break: keep-all;
+}
+
 .help-content blockquote {
     border-left: 3px solid var(--help-border);
 }

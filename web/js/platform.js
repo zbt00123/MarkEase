@@ -21,16 +21,18 @@
     var isWindows = !isMac && /Win/i.test(probe);
     var isLinux = !isMac && !isWindows;
 
-    // 'Ctrl+S' -> '⌘S'；'Shift+Ctrl+Z' -> '⇧⌘Z'
+    // 'Ctrl+S' -> '⌘ S'；'Shift+Ctrl+Z' -> '⇧ ⌘ Z'；'Ctrl+Shift+]' -> '⌘ ⇧ ]'
+    //
+    // ★ v2.2.2：macOS 上符号之间统一用空格分隔（不再显示成 “⌘ ⇧]”）。
     function label(combo) {
         if (!combo) return '';
         var text = String(combo);
         if (!isMac) return text;
-        // 先替换分隔符两侧的 Ctrl / Shift / Alt，再兜底整体替换
+        // 先替换修饰键，再把 “+” 换成空格：保留首尾括号 / 前缀空格等格式
         text = text.replace(/\bCtrl\b/g, '⌘')
                    .replace(/\bShift\b/g, '⇧')
                    .replace(/\bAlt\b/g, '⌥');
-        return text.replace(/\+/g, '');
+        return text.replace(/\s*\+\s*/g, ' ');
     }
 
     window.MKPlatform = {

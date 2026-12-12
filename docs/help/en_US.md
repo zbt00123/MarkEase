@@ -109,7 +109,7 @@ The status bar runs along the bottom of the window and shows, from left to right
 | New | Menu "File → New", or `Ctrl+N` | Menu "File → New", or `⌘ N` |
 | Open | Menu "File → Open", or `Ctrl+O` | Menu "File → Open", or `⌘ O` |
 | Save | Menu "File → Save", or `Ctrl+S` | Menu "File → Save", or `⌘ S` |
-| Save As | Menu "File → Save As", or `Ctrl+Shift+S` | Menu "File → Save As", or `⌘ ⇧S` |
+| Save As | Menu "File → Save As", or `Ctrl+Shift+S` | Menu "File → Save As", or `⌘ ⇧ S` |
 
 If the current document has unsaved changes, MarkEase asks whether to save before it creates, opens or closes a document. When closing the window you can choose **Cancel / Discard / Save**.
 
@@ -117,9 +117,9 @@ If the current document has unsaved changes, MarkEase asks whether to save befor
 
 | Mode | Windows / Linux | macOS | Notes |
 |---|---|---|---|
-| Edit mode | `Ctrl+Shift+1` | `⌘ ⇧1` | Editor only, good for long writing sessions |
-| Split mode | `Ctrl+Shift+2` | `⌘ ⇧2` | Editor on the left, preview on the right; the default |
-| Preview mode | `Ctrl+Shift+3` | `⌘ ⇧3` | Preview only, good for reading and presenting |
+| Edit mode | `Ctrl+Shift+1` | `⌘ ⇧ 1` | Editor only, good for long writing sessions |
+| Split mode | `Ctrl+Shift+2` | `⌘ ⇧ 2` | Editor on the left, preview on the right; the default |
+| Preview mode | `Ctrl+Shift+3` | `⌘ ⇧ 3` | Preview only, good for reading and presenting |
 
 You can also switch from the "View" menu or the three mode buttons on the right of the toolbar.
 
@@ -604,7 +604,7 @@ Press `Ctrl+F` (`⌘ F` on macOS) to open the floating find bar, or `Ctrl+H` (`�
 
 ### 5.9 Zoom
 
-- Use `Ctrl+=` (`⌘ =` on macOS) to zoom in, `Ctrl+-` (`⌘ -`) to zoom out and `Ctrl+Shift+0` (`⌘ ⇧0`) to reset to 100%.
+- Use `Ctrl+=` (`⌘ =` on macOS) to zoom in, `Ctrl+-` (`⌘ -`) to zoom out and `Ctrl+Shift+0` (`⌘ ⇧ 0`) to reset to 100%.
 - The status bar shows the current zoom percentage; drag the slider for continuous adjustment.
 - Clicking the percentage offers the preset levels 50%, 75%, 100%, 125%, 150%, 200%, 300%, 400% and 500%.
 - Zoom ranges from 10% to 500% and applies to both the editor and the preview.
@@ -701,26 +701,26 @@ Click the file path in the status bar to reveal the current document in your sys
 | New | `Ctrl+N` | `⌘ N` |
 | Open | `Ctrl+O` | `⌘ O` |
 | Save | `Ctrl+S` | `⌘ S` |
-| Save As | `Ctrl+Shift+S` | `⌘ ⇧S` |
+| Save As | `Ctrl+Shift+S` | `⌘ ⇧ S` |
 | Undo / Redo | `Ctrl+Z` / `Ctrl+Y` | `⌘ Z` / `⌘ Y` |
 | Cut / Copy / Paste | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` | `⌘ X` / `⌘ C` / `⌘ V` |
 | Select All | `Ctrl+A` | `⌘ A` |
-| Edit / Split / Preview mode | `Ctrl+Shift+1` / `Ctrl+Shift+2` / `Ctrl+Shift+3` | `⌘ ⇧1` / `⌘ ⇧2` / `⌘ ⇧3` |
+| Edit / Split / Preview mode | `Ctrl+Shift+1` / `Ctrl+Shift+2` / `Ctrl+Shift+3` | `⌘ ⇧ 1` / `⌘ ⇧ 2` / `⌘ ⇧ 3` |
 | Bold (with text selected) | `Ctrl+B` | `⌘ B` |
 | Italic (with text selected) | `Ctrl+I` | `⌘ I` |
 | Underline (with text selected) | `Ctrl+U` | `⌘ U` |
-| Strikethrough (with text selected) | `Ctrl+Shift+X` | `⌘ ⇧X` |
+| Strikethrough (with text selected) | `Ctrl+Shift+X` | `⌘ ⇧ X` |
 | Inline code (with text selected) | `Ctrl+E` | `⌘ E` |
 | Insert link (with text selected) | `Ctrl+K` | `⌘ K` |
 | Show / hide TOC (with no selection) | `Ctrl+B` | `⌘ B` |
 | Heading 1–6 | `Ctrl+1` … `Ctrl+6` | `⌘ 1` … `⌘ 6` |
 | Paragraph / body text | `Ctrl+0` | `⌘ 0` |
-| Promote / demote heading level | `Ctrl+Shift+]` / `Ctrl+Shift+[` | `⌘ ⇧]` / `⌘ ⇧[` |
-| Unordered list | `Ctrl+Shift+8` | `⌘ ⇧8` |
-| Ordered list | `Ctrl+Shift+7` | `⌘ ⇧7` |
-| Task list | `Alt+C` | `Option+C` |
-| Zoom in / out / reset zoom | `Ctrl+=` / `Ctrl+-` / `Ctrl+Shift+0` | `⌘ =` / `⌘ -` / `⌘ ⇧0` |
-| Insert image | `Ctrl+Shift+I` | `⌘ ⇧I` |
+| Promote / demote heading level | `Ctrl+Shift+]` / `Ctrl+Shift+[` | `⌘ ⇧ ]` / `⌘ ⇧ [` |
+| Unordered list | `Ctrl+Shift+8` | `⌘ ⇧ 8` |
+| Ordered list | `Ctrl+Shift+7` | `⌘ ⇧ 7` |
+| Task list | `Alt+C` | `⌥ C` |
+| Zoom in / out / reset zoom | `Ctrl+=` / `Ctrl+-` / `Ctrl+Shift+0` | `⌘ =` / `⌘ -` / `⌘ ⇧ 0` |
+| Insert image | `Ctrl+Shift+I` | `⌘ ⇧ I` |
 | Find / replace | `Ctrl+F` / `Ctrl+H` | `⌘ F` / `⌘ H` |
 | Quit | `Ctrl+Q` | `⌘ Q` |
 | Open help | `F1` | `F1` |
