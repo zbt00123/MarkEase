@@ -9,9 +9,12 @@
 #   pwsh -File scripts/tests/run-sync-test.ps1 --preview-blocks   # 预览内标题 / 列表
 #   pwsh -File scripts/tests/run-sync-test.ps1 --preview-inline   # 预览内行内代码 / 链接
 #   pwsh -File scripts/tests/run-sync-test.ps1 --table-number     # 带前缀表格序号
+#   pwsh -File scripts/tests/run-sync-test.ps1 --number-mode-table  # 表格自动/手动跨窗口共享
+#   pwsh -File scripts/tests/run-sync-test.ps1 --number-mode-list   # 列表自动/手动跨窗口共享
 #
-# --shortcuts / --preview-* 需要配合文档：
+# --shortcuts / --preview-* / --number-mode-* 需要配合文档：
 #   $env:MK_DOC = 'scripts/tests/fixtures/shortcuts.md'
+#   $env:MK_DOC = 'scripts/tests/fixtures/numbering-modes.md'
 # --table-number 使用 scripts/tests/fixtures/table-number.md
 #
 # 说明：无头 Edge 需要由本脚本拉起（Node 在受限环境下无法创建 Edge 需要的

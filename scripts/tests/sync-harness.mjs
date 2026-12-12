@@ -1630,6 +1630,263 @@ async function main() {
       return;
     }
 
+    if (process.argv.includes('--number-mode-table')) {
+      const out = await evaluate(cdp, `(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const key = (el, key, code, opts) => el.dispatchEvent(new KeyboardEvent(
+          'keydown', Object.assign({ key, code, bubbles: true, cancelable: true }, opts || {})));
+        const lines = () => String(window.__lastContent || '').split('\\n');
+        const items = () => [...document.querySelectorAll('.list-auto-menu-item')];
+        const item = (text) => items().find((e) => e.textContent.trim() === text);
+        const activeOf = (text) => {
+          const e = item(text);
+          return !!(e && e.classList.contains('is-active'));
+        };
+        const clickEl = (el) => { if (el) el.click(); };
+        const editorCell = async () => {
+          const cm = document.querySelector('#editor .cm-content');
+          cm.focus();
+          await sleep(60);
+          key(cm, 'Home', 'Home', { ctrlKey: true });
+          for (let i = 0; i < 4; i++) key(cm, 'ArrowDown', 'ArrowDown');
+          key(cm, 'Home', 'Home');
+          key(cm, 'ArrowRight', 'ArrowRight');
+          key(cm, 'ArrowRight', 'ArrowRight');
+          await sleep(380);
+          return [...document.querySelectorAll('.cm-table-number-float')]
+            .find((e) => e.style.display !== 'none');
+        };
+
+        window.ZoomBar.setValue(100);
+        await sleep(250);
+        window.MKMenuAction('mode_split');
+        await sleep(400);
+        const results = {};
+
+        // 1) 编辑区设为手动
+        clickEl(await editorCell());
+        await sleep(250);
+        results.editorBefore = { auto: activeOf('自动编号'), manual: activeOf('手动编号') };
+        clickEl(item('手动编号'));
+        await sleep(350);
+
+        // 2) 预览单元格菜单应显示“手动编号”为当前模式
+        let cell = document.querySelector('#preview td[data-md-row="1"][data-md-col="0"]');
+        cell.scrollIntoView({ block: 'center' });
+        await sleep(400);
+        let r = cell.getBoundingClientRect();
+        cell.dispatchEvent(new MouseEvent('dblclick', {
+          bubbles: true, cancelable: true,
+          clientX: r.left + Math.min(20, r.width / 2),
+          clientY: r.top + r.height / 2,
+        }));
+        await sleep(350);
+        clickEl(document.querySelector(
+          '.preview-table-tool-float.cm-table-number-float'));
+        await sleep(250);
+        results.previewManual = {
+          auto: activeOf('自动编号'), manual: activeOf('手动编号'),
+        };
+        document.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'Escape', code: 'Escape', bubbles: true, cancelable: true,
+        }));
+        await sleep(150);
+
+        // 3) 手动模式下改预览单元格 P0 -> P1：不应自动续号
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        document.execCommand('insertText', false, 'P1');
+        await sleep(200);
+        cell.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'Escape', code: 'Escape', bubbles: true, cancelable: true,
+        }));
+        await sleep(800);
+        results.manualLines = lines().slice(4, 7);
+
+        // 4) 预览里切回自动：应从当前值重排
+        cell = document.querySelector('#preview td[data-md-row="1"][data-md-col="0"]');
+        cell.scrollIntoView({ block: 'center' });
+        await sleep(400);
+        r = cell.getBoundingClientRect();
+        cell.dispatchEvent(new MouseEvent('dblclick', {
+          bubbles: true, cancelable: true,
+          clientX: r.left + Math.min(20, r.width / 2),
+          clientY: r.top + r.height / 2,
+        }));
+        await sleep(350);
+        clickEl(document.querySelector(
+          '.preview-table-tool-float.cm-table-number-float'));
+        await sleep(250);
+        results.previewAfterEdit = {
+          auto: activeOf('自动编号'), manual: activeOf('手动编号'),
+        };
+        clickEl(item('自动编号'));
+        await sleep(900);
+        results.autoLines = lines().slice(4, 7);
+
+        // 5) 编辑区菜单应同步显示自动
+        clickEl(await editorCell());
+        await sleep(250);
+        results.editorAfter = {
+          auto: activeOf('自动编号'), manual: activeOf('手动编号'),
+        };
+        document.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'Escape', code: 'Escape', bubbles: true, cancelable: true,
+        }));
+        return results;
+      })()`);
+      console.log('\n=== TABLE NUMBER MODE SHARING TEST ===');
+      console.log(JSON.stringify(out, null, 2));
+      const r = out;
+      const manualLinesOk = /^\|\s*P1\s*\|/.test(r.manualLines[0] || '') &&
+        /^\|\s*P1\s*\|/.test(r.manualLines[1] || '') &&
+        /^\|\s*P2\s*\|/.test(r.manualLines[2] || '');
+      const autoLinesOk = /^\|\s*P1\s*\|/.test(r.autoLines[0] || '') &&
+        /^\|\s*P2\s*\|/.test(r.autoLines[1] || '') &&
+        /^\|\s*P3\s*\|/.test(r.autoLines[2] || '');
+      const ok = r.editorBefore.auto === true &&
+        r.editorBefore.manual === false &&
+        r.previewManual.manual === true &&
+        r.previewManual.auto === false &&
+        manualLinesOk &&
+        r.previewAfterEdit.manual === true &&
+        r.previewAfterEdit.auto === false &&
+        autoLinesOk &&
+        r.editorAfter.auto === true &&
+        r.editorAfter.manual === false;
+      console.log('table auto/manual shared across windows: ' +
+        (ok ? 'PASS' : 'FAIL'));
+      process.exitCode = ok ? 0 : 1;
+      return;
+    }
+
+    if (process.argv.includes('--number-mode-list')) {
+      const setup = await evaluate(cdp, `(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const key = (el, key, code, opts) => el.dispatchEvent(new KeyboardEvent(
+          'keydown', Object.assign({ key, code, bubbles: true, cancelable: true }, opts || {})));
+        const items = () => [...document.querySelectorAll('.list-auto-menu-item')];
+        const item = (text) => items().find((e) => e.textContent.trim() === text);
+        const activeOf = (text) => {
+          const e = item(text);
+          return !!(e && e.classList.contains('is-active'));
+        };
+        window.ZoomBar.setValue(100);
+        await sleep(250);
+        window.MKMenuAction('mode_split');
+        await sleep(400);
+        const cm = document.querySelector('#editor .cm-content');
+        cm.focus();
+        await sleep(80);
+        key(cm, 'Home', 'Home', { ctrlKey: true });
+        for (let i = 0; i < 8; i++) key(cm, 'ArrowDown', 'ArrowDown');
+        await sleep(400);
+        const float = [...document.querySelectorAll('.cm-list-auto-float')]
+          .find((e) => !e.classList.contains('cm-table-number-float') &&
+            e.style.display !== 'none');
+        if (!float) return { error: 'list float not visible' };
+        float.click();
+        await sleep(250);
+        const before = { auto: activeOf('自动编号'), manual: activeOf('手动编号') };
+        item('手动编号').click();
+        await sleep(300);
+
+        // 选中第二项的序号 “2”
+        cm.focus();
+        await sleep(80);
+        key(cm, 'ArrowDown', 'ArrowDown');
+        key(cm, 'Home', 'Home');
+        key(cm, 'ArrowRight', 'ArrowRight', { shiftKey: true });
+        await sleep(150);
+        return { before };
+      })()`);
+      if (setup.error) throw new Error(setup.error);
+      await cdp.send('Input.insertText', { text: '5' });
+      await sleep(500);
+
+      const out = await evaluate(cdp, `(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const key = (el, key, code, opts) => el.dispatchEvent(new KeyboardEvent(
+          'keydown', Object.assign({ key, code, bubbles: true, cancelable: true }, opts || {})));
+        const lines = () => String(window.__lastContent || '').split('\\n');
+        const items = () => [...document.querySelectorAll('.list-auto-menu-item')];
+        const item = (text) => items().find((e) => e.textContent.trim() === text);
+        const activeOf = (text) => {
+          const e = item(text);
+          return !!(e && e.classList.contains('is-active'));
+        };
+        const results = {};
+        results.afterManualEdit = lines().slice(8, 11);
+
+        // 预览：双击第一个列表项 → ⚡ 菜单应显示手动
+        const li = document.querySelector('#preview ol li');
+        if (!li) return { error: 'preview list item not found' };
+        li.scrollIntoView({ block: 'center' });
+        await sleep(400);
+        const r = li.getBoundingClientRect();
+        li.dispatchEvent(new MouseEvent('dblclick', {
+          bubbles: true, cancelable: true,
+          clientX: r.left + Math.min(20, r.width / 2),
+          clientY: r.top + r.height / 2,
+        }));
+        await sleep(400);
+        const float = document.querySelector('.preview-list-number-float');
+        results.floatVisible = !!(float && float.style.display !== 'none');
+        if (float) float.click();
+        await sleep(250);
+        results.previewMenu = {
+          auto: activeOf('自动编号'), manual: activeOf('手动编号'),
+        };
+        item('自动编号').click();
+        await sleep(900);
+        results.afterAuto = lines().slice(8, 11);
+
+        // 编辑区菜单应显示自动
+        const cm = document.querySelector('#editor .cm-content');
+        cm.focus();
+        await sleep(80);
+        key(cm, 'Home', 'Home', { ctrlKey: true });
+        for (let i = 0; i < 8; i++) key(cm, 'ArrowDown', 'ArrowDown');
+        await sleep(400);
+        const efloat = [...document.querySelectorAll('.cm-list-auto-float')]
+          .find((e) => !e.classList.contains('cm-table-number-float') &&
+            e.style.display !== 'none');
+        if (efloat) efloat.click();
+        await sleep(250);
+        results.editorAfter = {
+          auto: activeOf('自动编号'), manual: activeOf('手动编号'),
+        };
+        document.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'Escape', code: 'Escape', bubbles: true, cancelable: true,
+        }));
+        return results;
+      })()`);
+      console.log('\n=== LIST NUMBER MODE SHARING TEST ===');
+      console.log(JSON.stringify({ setup, out }, null, 2));
+      const r = out;
+      const manualKept = /^5\. 第二项/.test(r.afterManualEdit[1] || '');
+      const autoRenumbered =
+        /^1\. 第一项/.test(r.afterAuto[0] || '') &&
+        /^2\. 第二项/.test(r.afterAuto[1] || '') &&
+        /^3\. 第三项/.test(r.afterAuto[2] || '');
+      const ok = setup.before.auto === true &&
+        setup.before.manual === false &&
+        manualKept &&
+        r.floatVisible === true &&
+        r.previewMenu.manual === true &&
+        r.previewMenu.auto === false &&
+        autoRenumbered &&
+        r.editorAfter.auto === true &&
+        r.editorAfter.manual === false;
+      console.log('list auto/manual shared across windows: ' +
+        (ok ? 'PASS' : 'FAIL'));
+      process.exitCode = ok ? 0 : 1;
+      return;
+    }
+
     if (process.argv.includes('--preview-inline')) {
       const out = await evaluate(cdp, `(async () => {
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

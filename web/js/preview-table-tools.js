@@ -47,12 +47,45 @@ export function createPreviewTableTools(options) {
     const applyContent = options.applyContent;
     const exitCell = options.exitCell;
     const getPreviewEl = options.getPreviewEl;
+    // ★ v2.2.2：与编辑区共享的表格序号自动/手动状态
+    const numberMode = options.numberMode || null;
 
     let state = null;
     let menuEl = null;
     let menuCleanup = null;
     let lastAuto = null;
     const manualTables = new Set();
+
+    function tableIndex(tableEl) {
+        return tableEl ? tableEl.getAttribute('data-md-table-index') : null;
+    }
+
+    // 组在整篇 Markdown 中的绝对范围（供编辑区 StateField 使用）
+    function absGroupRange(info, group) {
+        if (!info || !group) return null;
+        const first = info.doc.line(group.startLine);
+        const last = info.doc.line(group.endLine);
+        return { from: info.start + first.from, to: info.start + last.to };
+    }
+
+    function isGroupManual(info, group) {
+        if (numberMode && info && group) {
+            return !!numberMode.isManual(info.start + info.doc.line(group.startLine).from);
+        }
+        return manualTables.has(String(tableIndex(info && info.tableEl)));
+    }
+
+    function markGroupManual(info, group, manual) {
+        if (numberMode && info && group) {
+            const r = absGroupRange(info, group);
+            if (r) numberMode.setManual(r.from, r.to, !!manual);
+        }
+        const index = tableIndex(info && info.tableEl);
+        if (index != null) {
+            if (manual) manualTables.add(String(index));
+            else manualTables.delete(String(index));
+        }
+    }
 
     function groupKey(index, group) {
         return String(index) + ':' + String(group ? group.startLine : '');
@@ -355,12 +388,18 @@ export function createPreviewTableTools(options) {
         title.className = 'list-auto-menu-title';
         title.textContent = T('table_number_title', '表格序号');
         menu.appendChild(title);
-        menu.appendChild(menuButton(T('list_number_auto', '自动编号'), false, function () {
-            applyNumberAuto();
-        }));
-        menu.appendChild(menuButton(T('list_number_manual', '手动编号'), false, function () {
-            applyNumberManual();
-        }));
+        let manual = false;
+        if (state.group) {
+            manual = isGroupManual(state.info, state.group);
+        }
+        menu.appendChild(menuButton(T('list_number_auto', '自动编号'), !manual,
+            function () {
+                applyNumberAuto();
+            }));
+        menu.appendChild(menuButton(T('list_number_manual', '手动编号'), manual,
+            function () {
+                applyNumberManual();
+            }));
         document.body.appendChild(menu);
         menuEl = menu;
         menu.addEventListener('mousedown', keepCellFocus, true);
@@ -549,6 +588,8 @@ export function createPreviewTableTools(options) {
         //   同格式组并回来，从当前行的值开始重新编号。
         const group = mergeRestoreGroup(groups, groupAtLine(groups, row + 2));
         if (!group) return;
+        // 与编辑区共享状态：自动编号 → 该组标记为自动
+        markGroupManual(info, group, false);
 
         let widthOverride = sourceWidth;
         const sourceRow = sourceGroup && sourceGroup.rows
@@ -620,7 +661,13 @@ export function createPreviewTableTools(options) {
         if (numberCol !== col) return false;
         const lineNo = row + 2;
         if (lineNo > tableInfo.end) return false;
-        if (manualTables.has(String(tableIndex))) return false;
+        // ★ v2.2.2：与编辑区共享状态；手动编号的组不再自动续号
+        const modeGroups = getNumberGroups(doc, tableInfo, col);
+        const modeGroup = groupAtLine(modeGroups, lineNo);
+        if (modeGroup &&
+            isGroupManual({ start: start, doc: doc, tableEl: tableEl }, modeGroup)) {
+            return false;
+        }
 
         const newCells = rowCells(doc, lineNo);
         if (!newCells || col >= newCells.length) return false;
@@ -685,15 +732,34 @@ export function createPreviewTableTools(options) {
     function applyNumberManual() {
         if (!state) return;
         const index = state.tableEl.getAttribute('data-md-table-index');
+        const row = state.row;
+        const col = state.col;
         if (state.group) manualTables.add(String(index));
         const snapshot = (lastAuto && lastAuto.index === index) ? lastAuto : null;
         const tableEl = commitAndFindTable(index);
-        if (!tableEl || !snapshot) {
+        if (!tableEl) {
             lastAuto = null;
             return;
         }
         const info = readTable(tableEl);
         if (!info) {
+            lastAuto = null;
+            return;
+        }
+
+        // 与编辑区共享状态：该组标记为手动（即使没有可回滚的自动续号）
+        try {
+            const numberCol = detectNumberColumn(info.doc, info.table);
+            if (numberCol === col) {
+                const groups = getNumberGroups(info.doc, info.table, col);
+                const group = groupAtLine(groups, row + 2);
+                if (group) markGroupManual(info, group, true);
+            }
+        } catch (e) {
+            console.warn('[preview-table] mark manual failed', e);
+        }
+
+        if (!snapshot) {
             lastAuto = null;
             return;
         }

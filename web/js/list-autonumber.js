@@ -674,10 +674,10 @@ function applyRestoreAuto(view, info) {
     });
 }
 
-function menuButton(text, onClick) {
+function menuButton(text, onClick, active) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'list-auto-menu-item';
+    btn.className = 'list-auto-menu-item' + (active ? ' is-active' : '');
     btn.textContent = text;
     btn.addEventListener('click', function (e) {
         e.preventDefault();
@@ -707,12 +707,12 @@ function openMenu(view, info, anchorEl) {
         } else {
             applyKeepAuto(view, info);
         }
-    }));
+    }, !info.manual));
 
     // 手动编号：保留用户手改的编号，撤销自动续号，并锁定为手动。
     menu.appendChild(menuButton(T('list_number_manual', '手动编号'), function () {
         applyManualMode(view, info);
-    }));
+    }, !!info.manual));
 
     document.body.appendChild(menu);
     menuEl = menu;
@@ -925,6 +925,124 @@ const listAutoOverlay = ViewPlugin.fromClass(AutoButtonPlugin);
 
 export function orderedListAutoNumber() {
     return [listAutoField, autoFilter, listAutoOverlay];
+}
+
+// ============================================================
+//  ★ v2.2.2：有序列表序号“自动 / 手动”共享状态
+//
+//  预览区编辑列表项时也提供 ⚡ 菜单，与编辑区共用同一份状态，
+//  保证同一组列表在两个窗口中模式一致。位置均为 Markdown 文档偏移。
+// ============================================================
+export function listGroupAtPos(doc, pos) {
+    if (!doc) return null;
+    const items = parseItems(doc);
+    if (!items.length) return null;
+
+    const safe = Math.max(0, Math.min(pos == null ? 0 : pos, doc.length));
+    const lineNo = doc.lineAt(safe).number;
+    let item = items.find(function (it) {
+        return it.lineNo === lineNo;
+    }) || null;
+
+    if (!item) {
+        for (let i = items.length - 1; i >= 0; i--) {
+            const cand = items[i];
+            if (cand.lineNo >= lineNo) continue;
+            if (itemContainsLine(doc, cand, lineNo)) {
+                item = cand;
+                break;
+            }
+        }
+    }
+    if (!item) return null;
+
+    const first = backwardFirst(doc, items, item);
+    const all = forwardSiblings(doc, items, first);
+    if (!all.length) return null;
+    const last = all[all.length - 1];
+    return {
+        item: item,
+        first: first,
+        last: last,
+        all: all,
+        range: { from: first.from, to: last.to },
+    };
+}
+
+export function listGroupModeAt(state, group) {
+    if (!group) return 'auto';
+    const field = state ? state.field(listAutoField, false) : null;
+    const explicit = field && (field.manual || []).some(function (r) {
+        return rangeOverlaps(r, group.range);
+    });
+    if (explicit) return 'manual';
+    return isSequential(group.all) ? 'auto' : 'manual';
+}
+
+// manual=true：标记为手动（若刚自动续过号，先回滚本次自动修改）；
+// manual=false：恢复自动，并清掉该组的手动标记。
+export function setListGroupManual(view, range, manual) {
+    if (!view || !range) return false;
+    const field = view.state.field(listAutoField, false);
+    if (!field) return false;
+
+    if (!manual) {
+        view.dispatch({
+            effects: [
+                removePrompt.of(range),
+                removeManual.of(range),
+            ],
+        });
+        return true;
+    }
+
+    const prompt = (field.prompts || []).find(function (p) {
+        return rangeOverlaps(p, range);
+    }) || null;
+    if (!prompt) {
+        view.dispatch({
+            effects: [
+                removePrompt.of(range),
+                addManual.of(range),
+            ],
+        });
+        return true;
+    }
+
+    const changes = [];
+    for (const t of prompt.targets || []) {
+        if (t.from < 0 || t.to > view.state.doc.length) continue;
+        if (view.state.sliceDoc(t.from, t.to) !== t.newText) continue;
+        changes.push({ from: t.from, to: t.to, insert: t.oldText });
+    }
+    changes.sort(function (a, b) { return a.from - b.from; });
+    const from = mapPosThroughChanges(range.from, changes);
+    const to = mapPosThroughChanges(range.to, changes);
+    view.dispatch({
+        changes: changes,
+        effects: [
+            removePrompt.of(range),
+            addManual.of({ from: from, to: to }),
+        ],
+    });
+    return true;
+}
+
+// 从当前第一项的编号开始，把同级项重新连续编号，并恢复为自动模式。
+export function restoreListAuto(view, group) {
+    if (!view || !group) return false;
+    const changes = renumberChanges(
+        view.state.doc, group.all, group.first.number);
+    const from = mapPosThroughChanges(group.range.from, changes);
+    const to = mapPosThroughChanges(group.range.to, changes);
+    view.dispatch({
+        changes: changes,
+        effects: [
+            removePrompt.of({ from: from, to: to }),
+            removeManual.of({ from: from, to: to }),
+        ],
+    });
+    return true;
 }
 
 const autoFilter = EditorState.transactionFilter.of(function (tr) {

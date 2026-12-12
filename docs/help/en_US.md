@@ -498,6 +498,7 @@ Click the table button in the toolbar and pick rows and columns in the grid to i
 - Click `⚡` to choose Auto numbering / Manual numbering:
   - Auto numbering restores sequential numbering for the group.
   - Manual numbering keeps your edited number and reverts this automatic renumbering.
+- The auto / manual mode is shared between the editor and the preview: switching it in one window applies the same mode to the same group in the other window, and the menu highlights the current mode.
 - Supports `1.`, `1、`, `1)`, `A/B/C`, `一/二/三`, and bold numbers such as `**1**`.
 - Prefixed and suffixed numbers are now recognized too, such as `P0/P1/P2`, `阶段1`, `第1条`, `No.3`, `#4`, `(5)`, `1号` and `1st`; `P0`-style numbering that starts at 0 is supported.
 - After manual numbering, if the first row is changed to a larger number (for example `P0` to `P2`), choosing "Auto numbering" again renumbers continuously from that value: `P2`, `P3`, `P4`, …
@@ -573,6 +574,7 @@ Double-click a paragraph, list item, table cell or footnote in the preview to st
 
 - With the cursor on an ordered-list item, `⚡` appears on the left.
 - Choose Auto numbering / Manual numbering.
+- Double-clicking an ordered-list item in the preview also shows the ⚡ menu, and both windows share the same auto / manual state.
 - Auto numbering continues sibling numbers after edits or row deletions.
 - Manual numbering keeps the numbers you typed, reverts this automatic renumbering, and stops automatic renumbering for that list block.
 - Only the current list block and level are affected.

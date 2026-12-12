@@ -402,10 +402,10 @@ function closeMenu() {
     }
 }
 
-function menuButton(text, onClick) {
+function menuButton(text, onClick, active) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'list-auto-menu-item';
+    btn.className = 'list-auto-menu-item' + (active ? ' is-active' : '');
     btn.textContent = text;
     btn.addEventListener('click', function (e) {
         e.preventDefault();
@@ -505,10 +505,10 @@ function openMenu(view, info, anchorEl) {
     menu.appendChild(menuButton(T('list_number_auto', '自动编号'), function () {
         if (info.manual) applyRestoreAuto(view, info);
         else applyKeepAuto(view, info);
-    }));
+    }, !info.manual));
     menu.appendChild(menuButton(T('list_number_manual', '手动编号'), function () {
         applyManualMode(view, info);
-    }));
+    }, !!info.manual));
 
     document.body.appendChild(menu);
     menuEl = menu;
@@ -679,6 +679,32 @@ const tableNumberOverlay = ViewPlugin.fromClass(TableNumberPlugin);
 // ---------------- 扩展入口 ----------------
 export function tableAutoNumber() {
     return [tableNumberField, autoFilter, tableNumberOverlay];
+}
+
+// ============================================================
+//  ★ v2.2.2：表格序号“自动 / 手动”共享状态
+//
+//  预览区表格工具（双击单元格后的 ⚡）与编辑区共用同一份状态，
+//  保证同一组序号在两个窗口中模式一致。位置均为 Markdown 绝对偏移。
+// ============================================================
+export function tableGroupManualAt(state, from) {
+    if (!state) return false;
+    const field = state.field(tableNumberField, false);
+    if (!field) return false;
+    return (field.manual || []).some(function (r) {
+        return from >= r.from && from <= r.to;
+    });
+}
+
+export function setTableGroupManual(view, from, to, manual) {
+    if (!view) return false;
+    const range = { from: from, to: to };
+    view.dispatch({
+        effects: manual
+            ? [removePrompt.of(range), addManual.of(range)]
+            : [removePrompt.of(range), removeManual.of(range)],
+    });
+    return true;
 }
 
 const autoFilter = EditorState.transactionFilter.of(function (tr) {

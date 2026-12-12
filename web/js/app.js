@@ -39,10 +39,21 @@ import { EditorState, Compartment, EditorSelection, StateField, StateEffect, Tra
 import { EditorView, keymap, lineNumbers, highlightActiveLineGutter, Decoration } from './vendor/view.mjs';
 import { defaultKeymap, history, historyKeymap, undo, redo, isolateHistory } from './vendor/commands.mjs';
 import { markdown } from './vendor/lang-markdown.mjs';
-import { orderedListAutoNumber } from './list-autonumber.js';
+import {
+    orderedListAutoNumber,
+    listGroupAtPos,
+    listGroupModeAt,
+    setListGroupManual,
+    restoreListAuto,
+} from './list-autonumber.js';
 import { tableColumnAlign } from './table-align.js';
-import { tableAutoNumber } from './table-autonumber.js';
+import {
+    tableAutoNumber,
+    tableGroupManualAt,
+    setTableGroupManual,
+} from './table-autonumber.js';
 import { createPreviewTableTools } from './preview-table-tools.js';
+import { createPreviewListNumber } from './preview-list-number.js';
 import { syntaxHighlighting, HighlightStyle, syntaxTree } from './vendor/language.mjs';
 import { tags } from './vendor/lezer-highlight.mjs';
 
@@ -108,6 +119,7 @@ const darkHighlight = HighlightStyle.define([
 // ---------------- 状态 ----------------
 let editorView = null;
 let previewTableTools = null;
+let previewListNumber = null;
 let isSyncing = false;
 let syncingFromPreview = false;
 let currentFile = '';
@@ -803,6 +815,46 @@ function initEditor() {
         applyContent: function (md) { applyPreviewTableContent(md); },
         exitCell: function (cell) { exitEditable(cell); },
         getPreviewEl: function () { return previewEl; },
+        // ★ v2.2.2：表格序号“自动 / 手动”与编辑区共享状态
+        numberMode: {
+            isManual: function (from) {
+                return !!(editorView &&
+                    tableGroupManualAt(editorView.state, from));
+            },
+            setManual: function (from, to, manual) {
+                if (editorView) {
+                    setTableGroupManual(editorView, from, to, manual);
+                }
+            },
+        },
+    });
+
+    previewListNumber = createPreviewListNumber({
+        getActiveEl: function () { return activeEditableEl; },
+        getPreviewEl: function () { return previewEl; },
+        getGroupAt: function (pos) {
+            return editorView
+                ? listGroupAtPos(editorView.state.doc, pos) : null;
+        },
+        getGroupAtLine: function (lineNo) {
+            if (!editorView) return null;
+            const doc = editorView.state.doc;
+            if (!(lineNo >= 1 && lineNo <= doc.lines)) return null;
+            return listGroupAtPos(doc, doc.line(lineNo).from);
+        },
+        getMode: function (group) {
+            return editorView
+                ? listGroupModeAt(editorView.state, group) : 'auto';
+        },
+        setManual: function (group, manual) {
+            if (editorView) {
+                setListGroupManual(editorView, group.range, !!manual);
+            }
+        },
+        restoreAuto: function (group) {
+            if (editorView) restoreListAuto(editorView, group);
+        },
+        commitEdit: function () { commitActivePreviewEdit(); },
     });
 
     if (window.PreviewImageResize) {
@@ -1730,6 +1782,7 @@ function updatePreview() {
     }
 
     if (previewTableTools) previewTableTools.hide();
+    if (previewListNumber) previewListNumber.hide();
     if (window.PreviewImageResize) window.PreviewImageResize.hide();
 
     // ★ 预览重渲染后不再自动重跑查找（同样会拽光标）；高亮由用户手动刷新
@@ -4611,6 +4664,11 @@ function enterEditable(el, e) {
             }
         } catch (err) { /* ignore */ }
     }
+
+    // ★ v2.2.2：有序列表项进入编辑后，显示与编辑区共享状态的序号菜单
+    if (previewListNumber) {
+        try { previewListNumber.refresh(); } catch (err) { /* ignore */ }
+    }
 }
 
 function findFootnoteLiByY(section, clientY) {
@@ -6551,6 +6609,7 @@ function exitEditable(el) {
     if (el.getAttribute('contenteditable') !== 'true') return;
 
     if (previewTableTools) previewTableTools.hide();
+    if (previewListNumber) previewListNumber.hide();
 
     const tag = (el.tagName || '').toLowerCase();
     const isTableCell = (tag === 'td' || tag === 'th') &&
