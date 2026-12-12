@@ -6348,17 +6348,12 @@ function setupFormatShortcuts() {
         const previewEditing = isPreviewEditingActive();
 
         // 查找栏 / 链接弹窗等输入框里不抢快捷键
-        if (!insideEditor && !previewEditing && isTypingTarget(active)) return;
+        // （isTypingTarget 已排除 CodeMirror 与 #preview 内的 contenteditable）
+        if (isTypingTarget(active)) return;
 
         function consume() {
             e.preventDefault();
             e.stopPropagation();
-        }
-
-        function needSelection() {
-            consume();
-            setStatus(T('format_need_selection',
-                '请先选中文字再使用格式快捷键'));
         }
 
         const editorHasSelection = !!(editorView &&
