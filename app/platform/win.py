@@ -479,6 +479,14 @@ class WindowsPlatform(PlatformBase):
                 holder = {}
                 done = threading.Event()
 
+                # 已经在 UI 线程上时不能 BeginInvoke + 等待（会自锁），直接弹
+                try:
+                    need_marshal = bool(native.InvokeRequired)
+                except Exception:
+                    need_marshal = True
+                if not need_marshal:
+                    return original(*args, **kwargs)
+
                 def _show():
                     # 用一次性 Timer 把对话框推迟到当前消息处理完之后再弹
                     timer = WinForms.Timer()
