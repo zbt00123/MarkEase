@@ -132,11 +132,11 @@
 
 | 플랫폼 | 아키텍처 | 패키지 |
 |---|---|---|
-| Windows | x86_64 | [`MarkEase_v2.2.1_Windows_x86_64_portable.zip`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_Windows_x86_64_portable.zip) |
-| macOS Intel | x86_64 | [`MarkEase_v2.2.1_macOS_x86_64.dmg`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_macOS_x86_64.dmg) |
-| macOS Apple Silicon | arm64 | [`MarkEase_v2.2.1_macOS_arm64.dmg`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_macOS_arm64.dmg) |
-| Linux | amd64 | [`MarkEase_v2.2.1_Linux_amd64.deb`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_Linux_amd64.deb) |
-| Linux | arm64 | [`MarkEase_v2.2.1_Linux_arm64.deb`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.1/MarkEase_v2.2.1_Linux_arm64.deb) |
+| Windows | x86_64 | [`MarkEase_v2.2.2_Windows_x86_64_portable.zip`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.2/MarkEase_v2.2.2_Windows_x86_64_portable.zip) |
+| macOS Intel | x86_64 | [`MarkEase_v2.2.2_macOS_x86_64.dmg`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.2/MarkEase_v2.2.2_macOS_x86_64.dmg) |
+| macOS Apple Silicon | arm64 | [`MarkEase_v2.2.2_macOS_arm64.dmg`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.2/MarkEase_v2.2.2_macOS_arm64.dmg) |
+| Linux | amd64 | [`MarkEase_v2.2.2_Linux_amd64.deb`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.2/MarkEase_v2.2.2_Linux_amd64.deb) |
+| Linux | arm64 | [`MarkEase_v2.2.2_Linux_arm64.deb`](https://github.com/zbt00123/MarkEase/releases/download/v2.2.2/MarkEase_v2.2.2_Linux_arm64.deb) |
 
 > `x86_64`는 64비트 Intel/AMD, `arm64`는 Apple Silicon/ARM64를 의미합니다. Linux 패키지는 Debian 아키텍처 이름 `amd64`를 사용합니다.
 
