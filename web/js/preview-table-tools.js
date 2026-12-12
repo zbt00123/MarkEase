@@ -9,6 +9,7 @@ import {
     detectNumberColumn,
     getNumberGroups,
     groupAtLine,
+    mergeRestoreGroup,
     parseNumberLabel,
     formatNumberLabel,
     isLeadingZeroDeletion,
@@ -544,7 +545,9 @@ export function createPreviewTableTools(options) {
         const numberCol = detectNumberColumn(info.doc, info.table);
         if (numberCol !== col) return;
         const groups = getNumberGroups(info.doc, info.table, col);
-        const group = groupAtLine(groups, row + 2);
+        // ★ v2.2.2：手动编号后首行被改成更大的值时，把紧随其后的
+        //   同格式组并回来，从当前行的值开始重新编号。
+        const group = mergeRestoreGroup(groups, groupAtLine(groups, row + 2));
         if (!group) return;
 
         let widthOverride = sourceWidth;

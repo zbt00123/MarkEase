@@ -500,6 +500,7 @@ Click the table button in the toolbar and pick rows and columns in the grid to i
   - Manual numbering keeps your edited number and reverts this automatic renumbering.
 - Supports `1.`, `1、`, `1)`, `A/B/C`, `一/二/三`, and bold numbers such as `**1**`.
 - Prefixed and suffixed numbers are now recognized too, such as `P0/P1/P2`, `阶段1`, `第1条`, `No.3`, `#4`, `(5)`, `1号` and `1st`; `P0`-style numbering that starts at 0 is supported.
+- After manual numbering, if the first row is changed to a larger number (for example `P0` to `P2`), choosing "Auto numbering" again renumbers continuously from that value: `P2`, `P3`, `P4`, …
 - A column counts as a number column only when the whole column shares the same prefix / suffix and the values increase regularly, so `UTF8/UTF16`, dates and version numbers are not misdetected.
 - Digit width is preserved: changing `8,9,10,11` to `7` gives `7,8,9,10`; changing `08,09,10,11` to `7` gives `07,08,09,10`; the same applies to `001` and `0001`.
 - If only leading zeros are deleted (for example `01` to `1`), numbering continues with the new width: `1,2,3`.

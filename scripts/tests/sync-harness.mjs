@@ -1378,6 +1378,258 @@ async function main() {
       return;
     }
 
+    if (process.argv.includes('--table-number-manual')) {
+      // 手动编号：把首行 P0 改成 P2（不自动续号），再选“自动编号”
+      // 期望：P2、P3、P4、P5…
+      const setup = await evaluate(cdp, `(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const key = (el, key, code, opts) => el.dispatchEvent(new KeyboardEvent(
+          'keydown', Object.assign({ key, code, bubbles: true, cancelable: true }, opts || {})));
+        window.ZoomBar.setValue(100);
+        await sleep(250);
+        window.MKMenuAction('mode_split');
+        await sleep(350);
+        const cm = document.querySelector('#editor .cm-content');
+        cm.focus();
+        await sleep(80);
+        key(cm, 'Home', 'Home', { ctrlKey: true });
+        key(cm, 'ArrowDown', 'ArrowDown');
+        key(cm, 'ArrowDown', 'ArrowDown');
+        key(cm, 'Home', 'Home');
+        key(cm, 'ArrowRight', 'ArrowRight');
+        key(cm, 'ArrowRight', 'ArrowRight');
+        await sleep(400);
+        return {
+          lines: String(window.__lastContent || '').split('\\n').slice(2, 6),
+        };
+      })()`);
+
+      async function floatPoint() {
+        const p = await evaluate(cdp, `(() => {
+          const el = [...document.querySelectorAll('.cm-table-number-float')]
+            .find((e) => e.style.display !== 'none');
+          if (!el) return { error: 'number float button not visible' };
+          const r = el.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        })()`);
+        if (p.error) throw new Error(p.error);
+        return p;
+      }
+
+      async function menuPoint(text) {
+        const p = await evaluate(cdp, `(() => {
+          const el = [...document.querySelectorAll('.list-auto-menu-item')]
+            .find((e) => e.textContent.trim() === ${JSON.stringify(text)});
+          if (!el) return { error: 'menu item not found: ' + ${JSON.stringify(text)} };
+          const r = el.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        })()`);
+        if (p.error) throw new Error(p.error);
+        return p;
+      }
+
+      console.log('\n=== TABLE NUMBER MANUAL -> AUTO TEST ===');
+      console.log('initial: ' + JSON.stringify(setup));
+
+      let p = await floatPoint();
+      await mouseClickAt(cdp, p.x, p.y);
+      await sleep(250);
+      let item = await menuPoint('手动编号');
+      await mouseClickAt(cdp, item.x, item.y);
+      await sleep(250);
+
+      // 重新聚焦编辑区，把首行 P0 改成 P2（手动模式不应续号）
+      await evaluate(cdp, `(() => {
+        const cm = document.querySelector('#editor .cm-content');
+        const key = (el, key, code, opts) => el.dispatchEvent(new KeyboardEvent(
+          'keydown', Object.assign({ key, code, bubbles: true, cancelable: true }, opts || {})));
+        cm.focus();
+        key(cm, 'Home', 'Home');
+        key(cm, 'ArrowRight', 'ArrowRight');
+        key(cm, 'ArrowRight', 'ArrowRight');
+        key(cm, 'ArrowRight', 'ArrowRight', { shiftKey: true });
+        key(cm, 'ArrowRight', 'ArrowRight', { shiftKey: true });
+        return true;
+      })()`);
+      await sleep(200);
+      await cdp.send('Input.insertText', { text: 'P2' });
+      await sleep(500);
+      const manual = await evaluate(cdp, `(() => {
+        const lines = String(window.__lastContent || '').split('\\n');
+        return lines.slice(2, 6);
+      })()`);
+      console.log('after manual edit: ' + JSON.stringify(manual));
+
+      // 选“自动编号”：期望从 P2 开始重排
+      p = await floatPoint();
+      await mouseClickAt(cdp, p.x, p.y);
+      await sleep(250);
+      item = await menuPoint('自动编号');
+      await mouseClickAt(cdp, item.x, item.y);
+      await sleep(600);
+      const auto = await evaluate(cdp, `(() => {
+        const lines = String(window.__lastContent || '').split('\\n');
+        return lines.slice(2, 6);
+      })()`);
+      console.log('after auto restore: ' + JSON.stringify(auto));
+
+      const manualOk = /^\|\s*P2\s*\|/.test(manual[0] || '') &&
+        /^\|\s*P1\s*\|/.test(manual[1] || '');
+      const autoOk = /^\|\s*P2\s*\|/.test(auto[0] || '') &&
+        /^\|\s*P3\s*\|/.test(auto[1] || '') &&
+        /^\|\s*P4\s*\|/.test(auto[2] || '') &&
+        /^\|\s*P5\s*\|/.test(auto[3] || '');
+      console.log('manual keeps values: ' + (manualOk ? 'PASS' : 'FAIL'));
+      console.log('auto renumbers from P2: ' + (autoOk ? 'PASS' : 'FAIL'));
+      process.exitCode = manualOk && autoOk ? 0 : 1;
+      return;
+    }
+
+    if (process.argv.includes('--table-number-manual-preview')) {
+      // 预览单元格：手动编号改 P0→P2，再选“自动编号”应从 P2 重排
+      const info = await evaluate(cdp, `(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        window.ZoomBar.setValue(100);
+        await sleep(250);
+        window.MKMenuAction('mode_split');
+        await sleep(400);
+        const cell = document.querySelector(
+          '#preview table td[data-md-row="1"][data-md-col="0"]');
+        if (!cell) return { error: 'cell not found' };
+        cell.scrollIntoView({ block: 'center' });
+        await sleep(450);
+        const r = cell.getBoundingClientRect();
+        return {
+          x: r.left + Math.min(24, r.width / 2),
+          y: r.top + r.height / 2,
+          text: (cell.textContent || '').trim(),
+        };
+      })()`);
+      if (info.error) throw new Error(info.error);
+
+      async function numFloatPoint() {
+        const p = await evaluate(cdp, `(() => {
+          const el = document.querySelector(
+            '.preview-table-tool-float.cm-table-number-float');
+          if (!el || el.style.display === 'none') {
+            return { error: 'preview number float not visible' };
+          }
+          const r = el.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        })()`);
+        if (p.error) throw new Error(p.error);
+        return p;
+      }
+
+      async function numberMenuItem(text) {
+        const p = await evaluate(cdp, `(() => {
+          const el = [...document.querySelectorAll('.list-auto-menu-item')]
+            .find((e) => e.textContent.trim() === ${JSON.stringify(text)});
+          if (!el) return { error: 'menu item not found: ' + ${JSON.stringify(text)} };
+          const r = el.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        })()`);
+        if (p.error) throw new Error(p.error);
+        return p;
+      }
+
+      console.log('\n=== PREVIEW TABLE MANUAL -> AUTO TEST ===');
+      console.log('initial: ' + JSON.stringify(info));
+      await mouseDblClickAt(cdp, info.x, info.y);
+      await sleep(400);
+      let p = await numFloatPoint();
+      await mouseClickAt(cdp, p.x, p.y);
+      await sleep(250);
+      let item = await numberMenuItem('手动编号');
+      await mouseClickAt(cdp, item.x, item.y);
+      await sleep(350);
+
+      // 菜单操作会提交并退出单元格编辑，需要重新双击进入编辑
+      const cellPos = await evaluate(cdp, `(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const cell = document.querySelector(
+          '#preview table td[data-md-row="1"][data-md-col="0"]');
+        if (!cell) return { error: 'cell gone' };
+        cell.scrollIntoView({ block: 'center' });
+        await sleep(350);
+        const r = cell.getBoundingClientRect();
+        return { x: r.left + Math.min(24, r.width / 2), y: r.top + r.height / 2 };
+      })()`);
+      if (cellPos.error) throw new Error(cellPos.error);
+      await mouseDblClickAt(cdp, cellPos.x, cellPos.y);
+      await sleep(400);
+      const reentered = await evaluate(cdp, `(() => {
+        const cell = document.querySelector(
+          '#preview table td[data-md-row="1"][data-md-col="0"]');
+        return !!(cell && cell.getAttribute('contenteditable') === 'true');
+      })()`);
+      if (!reentered) throw new Error('could not re-enter cell edit');
+
+      await evaluate(cdp, `(() => {
+        const cell = document.querySelector(
+          '#preview table td[data-md-row="1"][data-md-col="0"]');
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        return true;
+      })()`);
+      await cdp.send('Input.insertText', { text: 'P2' });
+      await sleep(300);
+      // 先退出单元格编辑提交修改：手动模式下不应自动续号
+      await evaluate(cdp, `(() => {
+        const cell = document.querySelector(
+          '#preview table td[data-md-row="1"][data-md-col="0"]');
+        cell.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'Escape', code: 'Escape', bubbles: true, cancelable: true,
+        }));
+        return true;
+      })()`);
+      await sleep(700);
+      const manual = await evaluate(cdp, `(() => {
+        return String(window.__lastContent || '').split('\\n').slice(2, 6);
+      })()`);
+      console.log('after manual edit: ' + JSON.stringify(manual));
+
+      // 重新双击单元格，点 ⚡ → 自动编号
+      const cellAgain = await evaluate(cdp, `(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const cell = document.querySelector(
+          '#preview table td[data-md-row="1"][data-md-col="0"]');
+        if (!cell) return { error: 'cell gone' };
+        cell.scrollIntoView({ block: 'center' });
+        await sleep(350);
+        const r = cell.getBoundingClientRect();
+        return { x: r.left + Math.min(24, r.width / 2), y: r.top + r.height / 2 };
+      })()`);
+      if (cellAgain.error) throw new Error(cellAgain.error);
+      await mouseDblClickAt(cdp, cellAgain.x, cellAgain.y);
+      await sleep(400);
+      p = await numFloatPoint();
+      await mouseClickAt(cdp, p.x, p.y);
+      await sleep(250);
+      item = await numberMenuItem('自动编号');
+      await mouseClickAt(cdp, item.x, item.y);
+      await sleep(800);
+      const auto = await evaluate(cdp, `(() => {
+        return String(window.__lastContent || '').split('\\n').slice(2, 6);
+      })()`);
+      console.log('after auto restore: ' + JSON.stringify(auto));
+
+      const manualOk = /^\|\s*P2\s*\|/.test(manual[0] || '') &&
+        /^\|\s*P1\s*\|/.test(manual[1] || '');
+      const autoOk = /^\|\s*P2\s*\|/.test(auto[0] || '') &&
+        /^\|\s*P3\s*\|/.test(auto[1] || '') &&
+        /^\|\s*P4\s*\|/.test(auto[2] || '') &&
+        /^\|\s*P5\s*\|/.test(auto[3] || '');
+      console.log('manual keeps values: ' + (manualOk ? 'PASS' : 'FAIL'));
+      console.log('preview manual -> auto renumbers from P2: ' +
+        (autoOk ? 'PASS' : 'FAIL'));
+      process.exitCode = manualOk && autoOk ? 0 : 1;
+      return;
+    }
+
     if (process.argv.includes('--preview-inline')) {
       const out = await evaluate(cdp, `(async () => {
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

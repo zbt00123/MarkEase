@@ -16,6 +16,7 @@ import {
     detectNumberColumn,
     getNumberGroups,
     groupAtLine,
+    mergeRestoreGroup,
     parseNumberLabel,
     formatNumberLabel,
     isLeadingZeroDeletion,
@@ -457,9 +458,13 @@ function applyRestoreAuto(view, info) {
         });
         return;
     }
+    // ★ v2.2.2：手动编号后首行被改成更大的值（P0 → P2）时，分组会在
+    //   “数值回落”处断开；这里把紧随其后的同格式组并回来，从当前行的
+    //   值开始重新编号（P2、P3、P4…）。
+    const group = mergeRestoreGroup(near.groups, near.group);
     const result = groupCells(
-        near.group, 0, near.group.firstValue, groupNumberWidth(near.group));
-    const range = groupRange(view.state.doc, near.group);
+        group, 0, group.firstValue, groupNumberWidth(group));
+    const range = groupRange(view.state.doc, group);
     if (!range) return;
     const changes = result.changes;
     const from = mapPosThroughChanges(range.from, changes);

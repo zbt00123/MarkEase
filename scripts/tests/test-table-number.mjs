@@ -14,6 +14,7 @@ import {
     numberAffixKey,
     detectNumberColumn,
     getNumberGroups,
+    mergeRestoreGroup,
     makeSourceDoc,
     findTableAt,
 } from '../../web/js/table-model.js';
@@ -298,6 +299,70 @@ test('P0 组按 P 前缀续号', () => {
     const out = g.rows.map((r, i) =>
         formatNumberLabel(r.label, g.firstValue + i, 0).trim());
     assert.deepEqual(out, ['P0', 'P1', 'P2']);
+});
+
+console.log('\n[8] 手动编号后恢复自动编号（v2.2.2）');
+test('首行 P2 + 后续 P1/P2/P3 → 合并成一块并从 P2 重排', () => {
+    const { doc, table, col } = detect([
+        '| 阶段 | 内容 |',
+        '|---|---|',
+        '| P2 | 甲 |',
+        '| P1 | 乙 |',
+        '| P2 | 丙 |',
+        '| P3 | 丁 |',
+    ]);
+    const groups = getNumberGroups(doc, table, col);
+    assert.equal(groups.length, 2);
+    const merged = mergeRestoreGroup(groups, groups[0]);
+    assert.notEqual(merged, groups[0]);
+    assert.equal(merged.rows.length, 4);
+    assert.equal(merged.firstValue, 2);
+    assert.equal(merged.startLine, 3);
+    assert.equal(merged.endLine, 6);
+    const out = merged.rows.map((r, i) =>
+        formatNumberLabel(r.label, merged.firstValue + i, 0).trim());
+    assert.deepEqual(out, ['P2', 'P3', 'P4', 'P5']);
+});
+test('正常的多组编号不会被合并', () => {
+    const { doc, table, col } = detect([
+        '| 序号 | 内容 |',
+        '|---|---|',
+        '| P1 | 甲 |',
+        '| P2 | 乙 |',
+        '| P1 | 丙 |',
+        '| P2 | 丁 |',
+    ]);
+    const groups = getNumberGroups(doc, table, col);
+    assert.equal(groups.length, 2);
+    assert.equal(groups[0].rows.length, 2);
+    assert.equal(mergeRestoreGroup(groups, groups[0]), groups[0]);
+    assert.equal(mergeRestoreGroup(groups, groups[1]), groups[1]);
+});
+test('单击组后面没有紧邻组时不合并', () => {
+    const { doc, table, col } = detect([
+        '| 序号 | 内容 |',
+        '|---|---|',
+        '| P2 | 甲 |',
+        '| 说明 | 乙 |',
+        '| P1 | 丙 |',
+    ]);
+    const groups = getNumberGroups(doc, table, col);
+    assert.equal(groups.length, 2);
+    const merged = mergeRestoreGroup(groups, groups[0]);
+    assert.equal(merged.rows.length, 1);
+});
+test('下一组起始值更大时不合并（不是“回落”造成的分组）', () => {
+    const g1 = {
+        kind: 'arabic', affixKey: 'P\u0000', col: 0,
+        startLine: 3, endLine: 3, firstValue: 2,
+        rows: [{ lineNo: 3, label: parseNumberLabel('P2') }],
+    };
+    const g2 = {
+        kind: 'arabic', affixKey: 'P\u0000', col: 0,
+        startLine: 4, endLine: 4, firstValue: 5,
+        rows: [{ lineNo: 4, label: parseNumberLabel('P5') }],
+    };
+    assert.equal(mergeRestoreGroup([g1, g2], g1), g1);
 });
 
 console.log('\n----------------------------------------');

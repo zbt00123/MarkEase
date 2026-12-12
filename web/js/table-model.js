@@ -521,6 +521,43 @@ export function groupAtLine(groups, lineNo) {
     return null;
 }
 
+// ★ v2.2.2：计算“恢复自动编号”时的实际编号块。
+//
+// 手动编号时把首行序号改成更大的值（例如 P0 → P2），整列会变成
+// P2、P1、P2、P3…。按“数值回落到起始值”分组时，首行会单独成为一组，
+// 于是点「自动编号」只重排这一行，不会继续往下编号。
+//
+// 处理：如果当前组只有一行、且紧邻的下一个组与它同格式、并且下一组
+// 起始值比当前行小（典型的“回落造成的假分组”），就把它们并回一块，
+// 从当前行的值开始重新编号。真正的多组编号（前一组有多行）不会被合并。
+export function mergeRestoreGroup(groups, group) {
+    if (!groups || !group || !group.rows || group.rows.length !== 1) {
+        return group;
+    }
+    const gi = groups.indexOf(group);
+    if (gi < 0) return group;
+    const next = groups[gi + 1];
+    if (!next || !next.rows || !next.rows.length) return group;
+    if (next.startLine !== group.endLine + 1) return group;
+    if (next.kind !== group.kind || next.affixKey !== group.affixKey) {
+        return group;
+    }
+    const first = group.rows[0];
+    const nextFirst = next.rows[0];
+    if (!first || !nextFirst) return group;
+    if (nextFirst.label.value >= first.label.value) return group;
+
+    return {
+        kind: group.kind,
+        affixKey: group.affixKey,
+        col: group.col,
+        startLine: group.startLine,
+        endLine: next.endLine,
+        firstValue: group.firstValue,
+        rows: group.rows.concat(next.rows),
+    };
+}
+
 // 把一段 Markdown 文本包装成与 CodeMirror Text 类似的最小 doc 接口，
 // 供预览区表格工具复用同一套表格解析逻辑。
 export function makeSourceDoc(text) {
