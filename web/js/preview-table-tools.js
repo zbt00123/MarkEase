@@ -617,15 +617,28 @@ export function createPreviewTableTools(options) {
         if (numberCol !== col) return false;
         const lineNo = row + 2;
         if (lineNo > tableInfo.end) return false;
-        const groups = getNumberGroups(doc, tableInfo, col);
-        const group = groupAtLine(groups, lineNo);
-        if (!group) return false;
         if (manualTables.has(String(tableIndex))) return false;
 
-        const idx = group.rows.findIndex(r => r.lineNo === lineNo);
-        if (idx < 0) return false;
-        const baseWidth = (lineNo === group.startLine)
-            ? oldLabel.width : group.rows[0].label.width;
+        const newCells = rowCells(doc, lineNo);
+        if (!newCells || col >= newCells.length) return false;
+
+        // ★ v2.2.2 修复：用“修改前的那一组”续号。
+        //   之前拿修改后的表格重新分组：把 P0 改成 P6 后，后面的 P1…P6
+        //   数值都比新值小，会被判成“重新从 1 开始”的新组，导致不续号。
+        //   单元格编辑不会增删行，行号可以直接沿用。
+        const oldSrc = src.slice(0, newCells[col].from) + oldText +
+            src.slice(newCells[col].to);
+        const oldDoc = makeSourceDoc(oldSrc);
+        const oldTableInfo = findTableAt(oldDoc, 1);
+        if (!oldTableInfo) return false;
+        const oldGroups = getNumberGroups(oldDoc, oldTableInfo, col);
+        const oldGroup = groupAtLine(oldGroups, lineNo);
+        if (!oldGroup) return false;
+        const oldIdx = oldGroup.rows.findIndex(r => r.lineNo === lineNo);
+        if (oldIdx < 0) return false;
+
+        const baseWidth = oldGroup.rows[0] && oldGroup.rows[0].label
+            ? oldGroup.rows[0].label.width : oldLabel.width;
         const widthOverride = isLeadingZeroDeletion(
             oldLabel.core, newLabel.core)
             ? newLabel.width
@@ -633,17 +646,17 @@ export function createPreviewTableTools(options) {
 
         const changes = [];
         const targets = [];
-        for (let i = idx; i < group.rows.length; i++) {
-            const r = group.rows[i];
-            const cellInfo = r.cells[col];
-            if (!cellInfo) continue;
+        for (let i = oldIdx + 1; i < oldGroup.rows.length; i++) {
+            const r = oldGroup.rows[i];
+            const cells = rowCells(doc, r.lineNo);
+            if (!cells || col >= cells.length) continue;
+            const cellInfo = cells[col];
             const text = formatNumberLabel(
-                r.label, newLabel.value + (i - idx), widthOverride);
+                r.label, newLabel.value + (i - oldIdx), widthOverride);
             if (text === cellInfo.text) continue;
             changes.push({
                 from: cellInfo.from, to: cellInfo.to, insert: text,
             });
-            if (i === idx) continue;
             targets.push({
                 lineNo: r.lineNo,
                 col: col,

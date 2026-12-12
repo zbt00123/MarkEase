@@ -354,20 +354,34 @@ function computeAutoChanges(tr) {
 
         const oldGroups = getNumberGroups(oldDoc, oldTable, oldCol);
         const oldGroup = groupAtLine(oldGroups, oldLineNo);
+        if (!oldGroup) continue;
         const width = isLeadingZeroDeletion(oldLabel.core, newLabel.core)
             ? newLabel.width
             : Math.max(groupNumberWidth(oldGroup), newLabel.width || 0);
 
-        const groups = getNumberGroups(newDoc, newTable, newCol);
-        const group = groupAtLine(groups, newLineNo);
-        if (!group) continue;
-        const idx = group.rows.findIndex(r => r.lineNo === newLineNo);
+        // 序号列必须还是同一列，避免修改后识别结果变化导致改错列
+        if (newCol !== oldCol) continue;
+
+        const idx = oldGroup.rows.findIndex(r => r.lineNo === oldLineNo);
         if (idx < 0) continue;
-        // 从当前单元格开始统一位数：用户输入 7 时，08 组应补成 07；
-        // 当前单元格本身不加入“撤销自动续号”的目标，手动编号时保留用户改的值。
-        const result = groupCells(
-            group, idx, newLabel.value, width, idx);
-        const built = buildResult(tr, result.changes, group);
+
+        // ★ v2.2.2 修复：后续行按“修改前的那一组”续号。
+        //   之前用修改后的文档重新分组：把 P0 改成 P6 后，后面的 P1…P6
+        //   数值都比新值小，会被判成“重新从 1 开始”的新组，导致不续号。
+        //   单行单元格编辑不会增删行，因此行号可以直接沿用。
+        const changes = [];
+        for (let i = idx + 1; i < oldGroup.rows.length; i++) {
+            const row = oldGroup.rows[i];
+            const cells = rowCells(newDoc, row.lineNo);
+            if (!cells || oldCol >= cells.length) continue;
+            const cell = cells[oldCol];
+            const text = formatNumberLabel(
+                row.label, newLabel.value + (i - idx), width);
+            if (text === cell.text) continue;
+            changes.push({ from: cell.from, to: cell.to, insert: text });
+        }
+        if (!changes.length) continue;
+        const built = buildResult(tr, changes, oldGroup);
         if (built) return built;
     }
 

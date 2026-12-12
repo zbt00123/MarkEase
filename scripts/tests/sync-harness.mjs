@@ -1244,7 +1244,7 @@ async function main() {
       console.log('P0 cell float button: ' + JSON.stringify(before));
 
       // 2) 把 P0 改成 P1，后续行应自动续号为 P2 / P3 / P4
-      const sel = await evaluate(cdp, `(async () => {
+      await evaluate(cdp, `(async () => {
         const key = (el, key, code, opts) => el.dispatchEvent(new KeyboardEvent(
           'keydown', Object.assign({ key, code, bubbles: true, cancelable: true }, opts || {})));
         const cm = document.querySelector('#editor .cm-content');
@@ -1261,14 +1261,120 @@ async function main() {
         return { lines: lines.slice(2, 7), floats: [...document.querySelectorAll('.cm-table-number-float')]
           .some((el) => el.style.display !== 'none') };
       })()`);
-      console.log('after edit: ' + JSON.stringify(after));
+      console.log('after edit P0->P1: ' + JSON.stringify(after));
       const ok = before.visible === true &&
         /^\|\s*P1\s*\|/.test(after.lines[0] || '') &&
         /^\|\s*P2\s*\|/.test(after.lines[1] || '') &&
         /^\|\s*P3\s*\|/.test(after.lines[2] || '') &&
         /^\|\s*P4\s*\|/.test(after.lines[3] || '');
-      console.log('prefixed table auto-number: ' + (ok ? 'PASS' : 'FAIL'));
-      process.exitCode = ok ? 0 : 1;
+
+      // 3) 把首行改成更大的 P6，后续行应从 P7 继续（不能因为“数值变小”而停止续号）
+      await evaluate(cdp, `(async () => {
+        const key = (el, key, code, opts) => el.dispatchEvent(new KeyboardEvent(
+          'keydown', Object.assign({ key, code, bubbles: true, cancelable: true }, opts || {})));
+        const cm = document.querySelector('#editor .cm-content');
+        key(cm, 'Home', 'Home');
+        key(cm, 'ArrowRight', 'ArrowRight');
+        key(cm, 'ArrowRight', 'ArrowRight');
+        key(cm, 'ArrowRight', 'ArrowRight', { shiftKey: true });
+        key(cm, 'ArrowRight', 'ArrowRight', { shiftKey: true });
+        await new Promise((r) => setTimeout(r, 120));
+        return true;
+      })()`);
+      await sleep(150);
+      await cdp.send('Input.insertText', { text: 'P6' });
+      await sleep(500);
+      const jumped = await evaluate(cdp, `(async () => {
+        const lines = String(window.__lastContent || '').split('\\n');
+        return { lines: lines.slice(2, 6) };
+      })()`);
+      console.log('after edit P0->P6: ' + JSON.stringify(jumped));
+      const okJumped = /^\|\s*P6\s*\|/.test(jumped.lines[0] || '') &&
+        /^\|\s*P7\s*\|/.test(jumped.lines[1] || '') &&
+        /^\|\s*P8\s*\|/.test(jumped.lines[2] || '') &&
+        /^\|\s*P9\s*\|/.test(jumped.lines[3] || '');
+      console.log('renumber from new start (P6): ' +
+        (okJumped ? 'PASS' : 'FAIL'));
+      if (!okJumped) {
+        process.exitCode = 1;
+        return;
+      }
+
+      const okFinal = ok;
+      console.log('prefixed table auto-number: ' + (okFinal ? 'PASS' : 'FAIL'));
+      process.exitCode = okFinal ? 0 : 1;
+      return;
+    }
+
+    if (process.argv.includes('--table-number-preview')) {
+      // 预览内编辑表格序号：P0 -> P6 后，后续行应从 P7 继续
+      const info = await evaluate(cdp, `(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        window.ZoomBar.setValue(100);
+        await sleep(250);
+        window.MKMenuAction('mode_split');
+        await sleep(400);
+        const cell = document.querySelector(
+          '#preview table td[data-md-row="1"][data-md-col="0"]');
+        if (!cell) return { error: 'cell not found' };
+        cell.scrollIntoView({ block: 'center' });
+        await sleep(450);
+        const r = cell.getBoundingClientRect();
+        return {
+          x: r.left + Math.min(24, r.width / 2),
+          y: r.top + r.height / 2,
+          text: (cell.textContent || '').trim(),
+        };
+      })()`);
+      if (info.error) throw new Error(info.error);
+      console.log('\n=== PREVIEW TABLE NUMBER TEST ===');
+      console.log('before: ' + JSON.stringify(info));
+      await mouseDblClickAt(cdp, info.x, info.y);
+      await sleep(400);
+      const entered = await evaluate(cdp, `(() => {
+        const cell = document.querySelector(
+          '#preview table td[data-md-row="1"][data-md-col="0"]');
+        if (!cell) return { error: 'cell gone' };
+        return {
+          editable: cell.getAttribute('contenteditable') === 'true',
+          text: (cell.textContent || '').trim(),
+        };
+      })()`);
+      if (!entered.editable) throw new Error('double-click did not enter cell edit');
+
+      await evaluate(cdp, `(() => {
+        const cell = document.querySelector(
+          '#preview table td[data-md-row="1"][data-md-col="0"]');
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        return true;
+      })()`);
+      await cdp.send('Input.insertText', { text: 'P6' });
+      await sleep(300);
+      await evaluate(cdp, `(() => {
+        const cell = document.querySelector(
+          '#preview table td[data-md-row="1"][data-md-col="0"]');
+        cell.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'Escape', code: 'Escape', bubbles: true, cancelable: true,
+        }));
+        return true;
+      })()`);
+      await sleep(900);
+      const after = await evaluate(cdp, `(() => {
+        const lines = String(window.__lastContent || '').split('\\n');
+        return lines.slice(2, 6);
+      })()`);
+      console.log('after edit P0->P6: ' + JSON.stringify(after));
+      const okPreview = /^\|\s*P6\s*\|/.test(after[0] || '') &&
+        /^\|\s*P7\s*\|/.test(after[1] || '') &&
+        /^\|\s*P8\s*\|/.test(after[2] || '') &&
+        /^\|\s*P9\s*\|/.test(after[3] || '');
+      console.log('preview cell renumber from new start: ' +
+        (okPreview ? 'PASS' : 'FAIL'));
+      process.exitCode = okPreview ? 0 : 1;
       return;
     }
 
