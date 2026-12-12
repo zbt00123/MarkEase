@@ -855,11 +855,21 @@ async function main() {
         const splitNarrow = codes
           .filter((c) => c.getClientRects().length > 1)
           .map((c) => c.textContent);
+        table.style.width = '';
+        table.scrollIntoView({ block: 'center' });
+        await new Promise((r) => setTimeout(r, 250));
+        // 快捷键符号现在包在 .help-key-sym 里，检查符号字体已生效
+        const symFont = (() => {
+          const sym = modeRow.children[2].querySelector('.help-key-sym');
+          return sym ? getComputedStyle(sym).fontFamily : '';
+        })();
         return {
           split: split,
           splitNarrow: splitNarrow,
           badSpacing: badSpacing,
           modeMac: modeMac,
+          symCount: modeRow.children[2].querySelectorAll('.help-key-sym').length,
+          symFont: symFont,
           scrollWidth: table.scrollWidth,
           clientWidth: table.clientWidth,
         };
@@ -870,6 +880,8 @@ async function main() {
         Array.isArray(out.split) && out.split.length === 0 &&
         Array.isArray(out.splitNarrow) && out.splitNarrow.length === 0 &&
         Array.isArray(out.badSpacing) && out.badSpacing.length === 0 &&
+        out.symCount >= 6 &&
+        /Segoe UI|Apple Symbols|Noto Sans Symbols/.test(out.symFont || '') &&
         (out.modeMac || '').includes('⌘ ⇧ 1') &&
         (out.modeMac || '').includes('⌘ ⇧ 2') &&
         (out.modeMac || '').includes('⌘ ⇧ 3') &&

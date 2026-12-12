@@ -386,6 +386,13 @@ body {
     border-radius: 6px;
 }
 
+/* ★ v2.2.2：快捷键符号单独包了一层，用符号字体渲染，避免等宽字体缺字时
+   ⇧ 回退到很小的字形（与 ⌘ 大小不一致）。 */
+.help-content code .help-key-sym {
+    font-family: "Segoe UI", "Apple Symbols", "Noto Sans Symbols 2",
+        "Segoe UI Symbol", sans-serif;
+}
+
 /* ★ v2.2.2：快捷键以行内代码显示，禁止在 “⌘ ⇧ 1” 这种符号之间折行。
    整组快捷键（用 “ / ” 分隔的多个 code）仍可在 token 之间换行。 */
 .help-content table code,

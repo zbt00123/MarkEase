@@ -376,6 +376,36 @@
         });
     }
 
+    // ★ v2.2.2：帮助里的快捷键符号（⌘ ⇧ ⌥ ⌃）单独包一层，
+    // 用符号字体渲染。否则等宽字体缺字时 ⇧ 会回退到很小的字形。
+    function decorateShortcutSymbols() {
+        if (!contentEl) return;
+        const SYMS = '⌘⇧⌥⌃';
+        contentEl.querySelectorAll('code').forEach(function (code) {
+            if (code.closest('pre')) return;
+            const text = code.textContent || '';
+            let hasSym = false;
+            for (let i = 0; i < text.length; i++) {
+                if (SYMS.indexOf(text.charAt(i)) >= 0) { hasSym = true; break; }
+            }
+            if (!hasSym) return;
+            const frag = document.createDocumentFragment();
+            for (let i = 0; i < text.length; i++) {
+                const ch = text.charAt(i);
+                if (SYMS.indexOf(ch) >= 0) {
+                    const span = document.createElement('span');
+                    span.className = 'help-key-sym';
+                    span.textContent = ch;
+                    frag.appendChild(span);
+                } else {
+                    frag.appendChild(document.createTextNode(ch));
+                }
+            }
+            code.textContent = '';
+            code.appendChild(frag);
+        });
+    }
+
     function renderMarkdown(markdown) {
         if (!contentEl) return;
         let html = '';
@@ -393,6 +423,7 @@
             html = String(markdown || '');
         }
         contentEl.innerHTML = html;
+        decorateShortcutSymbols();
         rewriteImages();
         addHeadingIds();
         buildToc();
