@@ -7,9 +7,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        感谢你为 MarkEase 的未来出谋划策！请描述**你想解决的问题**，而不只是界面或按钮的样子，这样更容易设计出合适的方案。
+        感谢你为 MarkEase 的未来出谋划策！请描述**你想解决的问题**。
 
-        Tell us about the **problem you want to solve**, not just the UI you have in mind.
+        Tell us about the **problem you want to solve**.
   - type: textarea
     id: use_case
     attributes:
