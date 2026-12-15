@@ -1,0 +1,68 @@
+name: "✨ 功能建议 / Feature Request"
+description: "分享你希望 MarkEase 增加或改进的功能 / Suggest an idea for MarkEase."
+title: "[Feature] "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢你为 MarkEase 的未来出谋划策！请描述**你想解决的问题**，而不只是界面或按钮的样子，这样更容易设计出合适的方案。
+
+        Tell us about the **problem you want to solve**, not just the UI you have in mind.
+  - type: textarea
+    id: use_case
+    attributes:
+      label: "使用场景 / Problem or use case"
+      description: "你现在遇到了什么不便？这个功能会在什么情况下用到？"
+      placeholder: "例如：写作时经常需要把一篇长文档按章节拆分成多个文件，目前只能手动复制粘贴。"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "期望功能 / Proposed solution"
+      description: "你希望 MarkEase 如何解决上述问题？可以描述操作流程和预期效果。"
+      placeholder: "例如：在「文件」菜单中增加「按标题拆分文档」功能，并允许选择拆分级数。"
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: "备选方案 / Alternatives considered"
+      description: "你是否考虑过其他实现方式或临时替代方案？"
+    validations:
+      required: false
+  - type: dropdown
+    id: area
+    attributes:
+      label: "相关模块 / Area"
+      description: "这个建议主要涉及哪个部分？如果不确定，选择「其他」即可。"
+      options:
+        - "编辑与格式化 / Editing and formatting"
+        - "预览与渲染 / Preview and rendering"
+        - "导入与导出 / Import and export"
+        - "图片与附件 / Images and attachments"
+        - "界面、主题与语言 / UI, themes, and languages"
+        - "文件关联与系统集成 / File associations and system integration"
+        - "性能与稳定性 / Performance and stability"
+        - "其他 / Other"
+      default: 7
+    validations:
+      required: true
+  - type: textarea
+    id: additional
+    attributes:
+      label: "补充信息 / Additional context"
+      description: "可附上参考软件的截图、示意图、相关 Issue 链接或其他说明。"
+    validations:
+      required: false
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: "提交前确认 / Before submitting"
+      options:
+        - label: "我已搜索现有 Issues，确认没有重复建议 / I searched existing issues and this is not a duplicate."
+          required: true
+        - label: "我已确认这不是现有功能（或现有功能无法满足需求）/ I checked existing features and none already cover this."
+          required: true

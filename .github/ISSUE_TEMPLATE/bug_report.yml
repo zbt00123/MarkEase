@@ -1,0 +1,124 @@
+name: "🐞 BUG 反馈 / Bug Report"
+description: "报告 MarkEase 的错误、崩溃或异常行为 / Report a bug, crash, or unexpected behavior."
+title: "[Bug] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢你帮助改进 MarkEase！请尽量填写完整，信息越具体越容易定位问题。
+
+        **提交前请先移除敏感信息：** Issue 是公开的。上传日志或截图前，请删除或替换 Windows/macOS 用户名、完整本地文件路径、私有 URL（以及 URL 中的 token/签名）、文档内容等。日志中的用户名通常出现在 `C:\Users\<用户名>\...` 或 `/Users/<用户名>/...` 这样的路径里。
+
+        Thanks for helping improve MarkEase! Please fill in as much as you can. **Before uploading logs or screenshots, remove usernames, full local paths, private URLs (and any tokens in them), and document content.**
+  - type: input
+    id: os_version
+    attributes:
+      label: "系统版本 / OS version"
+      description: "系统名称、版本号和 CPU 架构 / OS name, version, and architecture."
+      placeholder: "例如：Windows 11 24H2 x64 / macOS 15.1 arm64 / Ubuntu 24.04 x64"
+    validations:
+      required: true
+  - type: input
+    id: app_version
+    attributes:
+      label: "MarkEase 版本 / App version"
+      description: "可在「帮助 → 关于 MarkEase」中查看 / See Help → About MarkEase."
+      placeholder: "例如：v2.2.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: install_type
+    attributes:
+      label: "安装方式 / Installation"
+      options:
+        - "官方 Release 包（Windows / macOS / Linux）/ Official release package"
+        - "源码运行（python main.py）/ Run from source"
+        - "自行构建 / Self-built"
+        - "其他或不确定 / Other or not sure"
+      default: 0
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: "问题描述 / What happened?"
+      description: "简要说明发生了什么，以及哪个功能受到影响。"
+      placeholder: "例如：保存文件时弹出错误提示，文档内容未写入磁盘。"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "复现步骤 / Steps to reproduce"
+      description: "请按顺序写出可重复的操作步骤。"
+      placeholder: |
+        1. 打开 MarkEase
+        2. ...
+        3. ...
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: "期望结果 / Expected behavior"
+      description: "正常情况下你期望看到什么？"
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: "实际结果 / Actual behavior"
+      description: "实际发生了什么？如果可能，请附上错误提示的原文。"
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: "复现频率 / Frequency"
+      options:
+        - "每次都出现 / Always"
+        - "偶尔出现 / Intermittent"
+        - "只出现过一次 / Once"
+        - "不确定 / Not sure"
+      default: 0
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: "日志 / Logs"
+      description: |
+        打开「帮助 → 日志」(Help → Logs)，将 `markease.log`、`fatal_crash.log` 拖到此处。
+        如遇崩溃、启动失败或界面报错，请尽量附上日志；如果日志目录中没有相关记录，也请说明。
+        上传前请删除或替换个人信息（用户名、完整本地路径、带参数的 URL 等）。
+      placeholder: "将日志文件拖到此处，或粘贴错误发生前后的日志片段。"
+      render: text
+    validations:
+      required: false
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: "截图或录屏 / Screenshots or recordings"
+      description: "可拖入图片或视频，请先遮挡敏感信息。"
+      placeholder: "将截图或录屏拖到此处。"
+    validations:
+      required: false
+  - type: textarea
+    id: additional
+    attributes:
+      label: "补充信息 / Additional context"
+      description: "其他可能有助排查的信息，例如主题、界面语言、是否使用输入法、最近的配置变化等。"
+    validations:
+      required: false
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: "提交前确认 / Before submitting"
+      options:
+        - label: "我已搜索现有 Issues，确认没有重复反馈 / I searched existing issues and this is not a duplicate."
+          required: true
+        - label: "我已移除日志和截图中的个人信息 / I removed personal information from logs and screenshots."
+          required: true
