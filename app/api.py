@@ -1036,8 +1036,11 @@ class Api:
     # ---------- 启动文件 ----------
     def set_startup_file(self, path):
         self._startup_file = path or ''
-        _log_info('startup_file_queued', 'startup file received',
-                  path=self._startup_file)
+        # Keep this in the in-memory ring buffer only.  If a later error is
+        # logged, the sanitized event is included as context; a normal
+        # launch no longer writes an INFO record to disk.
+        _log_event('startup_file_queued', 'startup file received',
+                   path=self._startup_file)
         return {'ok': True}
 
     def get_startup_file(self):

@@ -1,6 +1,6 @@
 # MarkEase Help
 
-> Applies to: **v2.2.2**  
+> Applies to: **v2.2.3**
 > This document covers the MarkEase layout, common tasks, Markdown syntax rules and frequently asked questions, and serves as a reference for everyday writing and troubleshooting.
 
 ---
@@ -750,7 +750,7 @@ The logs directory is chosen in the following order and usually lives in:
 - Development: `logs/` in the project root;
 - Fallback: `%LOCALAPPDATA%\MarkEase\logs` (Windows) or `~/.markease/logs`.
 
-Logs use the JSON Lines format and are written only on errors or crashes; normal writing produces no logs.
+Logs use the JSON Lines format and are written only on errors or crashes. They are automatically redacted before being written (usernames, local paths, URLs, credentials, and similar data are removed). Normal writing produces no logs.
 
 ---
 
@@ -826,7 +826,7 @@ If this document does not answer your question, please open a GitHub Issue and i
 
 1. your operating system and MarkEase version;
 2. the steps to reproduce;
-3. relevant screenshots or logs (check first that the logs contain nothing sensitive).
+3. relevant screenshots or logs (logs are redacted automatically; remove sensitive content from screenshots).
 
 ---
 

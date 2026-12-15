@@ -10,13 +10,22 @@ Design goals
   contains the "before / after" context of the failure.
 - Output format: JSON Lines (one JSON object per line). Every key and value is
   written in English so the file can be uploaded to an AI for diagnosis.
+- Every record is sanitized before it reaches the in-memory ring buffer or
+  markease.log: paths, URLs, credentials and other user-identifying data are
+  removed while diagnostic fields (event, version, error code, counts, ...)
+  are kept.  Existing logs are sanitized once at start-up.
+- faulthandler writes to a private staging file outside the shareable logs
+  folder.  The staging file is sanitized and merged into fatal_crash.log on
+  the next start, so logs offered for issue reports never contain raw crash
+  paths.
 - Log directory resolution order:
     1. <directory of MarkEase.exe>/logs           (frozen build)
     2. <project_root>/logs                        (development)
     3. %LOCALAPPDATA%\\MarkEase\\logs             (Windows fallback)
     4. ~/.markease/logs                           (cross-platform fallback)
-- Fatal interpreter crashes (segfault, stack overflow, ...) are also captured
-  by ``faulthandler`` into ``logs/fatal_crash.log``.
+- Fatal interpreter crashes (segfault, stack overflow, ...) are captured by
+  ``faulthandler`` into a private staging file; the next start sanitizes it
+  and appends it to ``logs/fatal_crash.log``.
 - Size-based rotation: each ``markease.log`` is rotated at 5 MB, up to 3
   backups (``markease.log.1`` ... ``markease.log.3``).
 
@@ -37,9 +46,19 @@ import time
 import threading
 import traceback
 import faulthandler
+import re
+import tempfile
 from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
+
+try:
+    from app import log_sanitizer
+except Exception:
+    try:
+        from . import log_sanitizer
+    except Exception:
+        log_sanitizer = None
 
 
 # ============================================================
@@ -48,6 +67,8 @@ from pathlib import Path
 _RECENT_MAX = 300                      # ring buffer size (in memory)
 _LOG_MAX_BYTES = 5 * 1024 * 1024       # 5 MB per file
 _LOG_BACKUP_COUNT = 3
+_LOG_PRIVACY_MARKER = '.log-privacy-v1'
+_FATAL_RAW_PREFIX = 'fatal_crash_'
 
 
 # ============================================================
@@ -60,6 +81,7 @@ _log_lock = threading.Lock()
 _recent = deque(maxlen=_RECENT_MAX)
 _recent_lock = threading.Lock()
 _faulthandler_file = None
+_faulthandler_raw_path = None
 
 _app_context = {
     'name': 'MarkEase',
@@ -126,6 +148,13 @@ def _make_record(level, event, message=None, exception=None, context=None):
             }
     if context:
         rec['context'] = context
+    if log_sanitizer is None:
+        return None
+    try:
+        rec = log_sanitizer.sanitize_record(rec)
+    except Exception:
+        # Never fall back to writing an unsanitized record.
+        return None
     return rec
 
 
@@ -172,6 +201,14 @@ def _write_record(rec):
     """Serialize one record to disk. Never raises."""
     if _log_file is None:
         return
+    if log_sanitizer is None or not isinstance(rec, dict):
+        return
+    try:
+        # Defence in depth: records should already be sanitized, but check
+        # again immediately before serialization.
+        rec = log_sanitizer.sanitize_record(rec)
+    except Exception:
+        return
     try:
         line = json.dumps(rec, ensure_ascii=False, default=str)
     except Exception:
@@ -210,6 +247,8 @@ def record_event(event, message=None, level='INFO', **context):
     """
     try:
         rec = _make_record(level, event, message, None, context or None)
+        if rec is None:
+            return
         with _recent_lock:
             _recent.append(rec)
     except Exception:
@@ -220,6 +259,8 @@ def log_info(event, message=None, **context):
     """Write an INFO record to disk (for traceable one-off events)."""
     try:
         rec = _make_record('INFO', event, message, None, context or None)
+        if rec is None:
+            return
         _write_record(rec)
     except Exception:
         pass
@@ -233,6 +274,8 @@ def log_error(event, message=None, exception=None, **context):
     try:
         rec = _make_record('ERROR', event, message, exception,
                            context or None)
+        if rec is None:
+            return None
         try:
             with _recent_lock:
                 recent_snapshot = list(_recent)
@@ -254,6 +297,8 @@ def log_critical(event, message=None, exception=None, **context):
     try:
         rec = _make_record('CRITICAL', event, message, exception,
                            context or None)
+        if rec is None:
+            return None
         try:
             with _recent_lock:
                 recent_snapshot = list(_recent)
@@ -365,25 +410,184 @@ def _resolve_log_dir():
 # ============================================================
 #  faulthandler
 # ============================================================
-def _setup_faulthandler(log_dir):
-    """
-    Enable faulthandler and redirect its output to logs/fatal_crash.log.
-    This captures fatal interpreter crashes (segfault, stack overflow, ...)
-    that would otherwise kill the process silently.
-    """
-    global _faulthandler_file
+def _fatal_raw_dir():
+    return Path(tempfile.gettempdir()) / 'MarkEase' / 'fatal'
+
+
+def _new_fatal_raw_path():
     try:
-        crash_path = Path(log_dir) / 'fatal_crash.log'
-        _faulthandler_file = open(crash_path, 'a', encoding='utf-8')
+        raw_dir = _fatal_raw_dir()
+        raw_dir.mkdir(parents=True, exist_ok=True)
+        name = '%s%d_%s.log' % (_FATAL_RAW_PREFIX, os.getpid(),
+                                time.time_ns())
+        return raw_dir / name
+    except Exception:
+        return None
+
+
+def _pid_is_alive(pid):
+    try:
+        pid = int(pid)
+    except Exception:
+        return False
+    if pid <= 0:
+        return False
+    try:
+        import psutil
+        if not psutil.pid_exists(pid):
+            return False
         try:
-            _faulthandler_file.write(
-                '\n===== Session started: %s =====\n' % _now_iso())
-            _faulthandler_file.flush()
+            process = psutil.Process(pid)
+            return process.status() != psutil.STATUS_ZOMBIE
+        except psutil.NoSuchProcess:
+            return False
+        except Exception:
+            return True
+    except Exception:
+        pass
+    if os.name == 'nt':
+        try:
+            import ctypes
+            SYNCHRONIZE = 0x00100000
+            handle = ctypes.windll.kernel32.OpenProcess(
+                SYNCHRONIZE, False, pid)
+            if handle:
+                try:
+                    # 0x102 = WAIT_TIMEOUT, the process is still running.
+                    return ctypes.windll.kernel32.WaitForSingleObject(
+                        handle, 0) == 0x102
+                finally:
+                    ctypes.windll.kernel32.CloseHandle(handle)
         except Exception:
             pass
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except Exception:
+        return True
+
+
+def _fatal_timestamp(path):
+    try:
+        stamp = datetime.fromtimestamp(
+            Path(path).stat().st_mtime, timezone.utc)
+        return stamp.strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
+    except Exception:
+        return _now_iso()
+
+
+def _harvest_fatal_crash_logs(log_dir):
+    """Merge sanitized crashes from the private staging dir into the log."""
+    if log_sanitizer is None:
+        return
+    raw_dir = _fatal_raw_dir()
+    try:
+        if not raw_dir.is_dir():
+            return
+        candidates = sorted(
+            raw_dir.glob(_FATAL_RAW_PREFIX + '*.log'),
+            key=lambda p: p.stat().st_mtime)
+    except Exception:
+        return
+
+    target = Path(log_dir) / 'fatal_crash.log'
+    for raw in candidates:
+        try:
+            match = re.match(r'^fatal_crash_(\d+)_', raw.name)
+            pid = int(match.group(1)) if match else None
+            if pid == os.getpid():
+                continue
+            if pid is not None and _pid_is_alive(pid):
+                continue
+            text = raw.read_text(encoding='utf-8', errors='replace')
+            if not text.strip():
+                try:
+                    raw.unlink()
+                except Exception:
+                    pass
+                continue
+            safe = log_sanitizer.sanitize_traceback_text(
+                text, max_length=None)
+            header = '\n===== Fatal crash captured: %s =====\n' % (
+                _fatal_timestamp(raw))
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with open(target, 'a', encoding='utf-8') as f:
+                    f.write(header)
+                    f.write(safe)
+                    if not safe.endswith('\n'):
+                        f.write('\n')
+            except Exception:
+                continue
+            try:
+                raw.unlink()
+            except Exception:
+                pass
+        except Exception:
+            continue
+
+
+def _sanitize_existing_logs(log_dir):
+    """Sanitize logs produced by older MarkEase versions."""
+    if log_sanitizer is None:
+        return
+    directory = Path(log_dir)
+    marker = directory / _LOG_PRIVACY_MARKER
+    if not marker.exists():
+        ok = True
+        candidates = [directory / 'markease.log']
+        candidates += [
+            directory / ('markease.log.%d' % i)
+            for i in range(1, _LOG_BACKUP_COUNT + 1)
+        ]
+        for path in candidates:
+            if not path.exists():
+                continue
+            try:
+                if not log_sanitizer.sanitize_jsonl_file(path):
+                    ok = False
+            except Exception:
+                ok = False
+        if ok:
+            try:
+                marker.write_text('sanitized\n', encoding='utf-8')
+            except Exception:
+                pass
+
+    try:
+        log_sanitizer.sanitize_traceback_file(
+            directory / 'fatal_crash.log', max_length=None)
+    except Exception:
+        pass
+    try:
+        _harvest_fatal_crash_logs(directory)
+    except Exception:
+        pass
+
+
+def _setup_faulthandler(log_dir):
+    """
+    Enable faulthandler into a private staging file.
+
+    The staging file lives outside the shareable logs directory.  On the
+    next start it is sanitized and merged into logs/fatal_crash.log, so a
+    user never copies raw paths out of the logs directory after a crash.
+    """
+    global _faulthandler_file, _faulthandler_raw_path
+    try:
+        crash_path = _new_fatal_raw_path()
+        if crash_path is None:
+            return
+        _faulthandler_file = open(crash_path, 'w', encoding='utf-8')
+        _faulthandler_raw_path = crash_path
         faulthandler.enable(file=_faulthandler_file, all_threads=True)
     except Exception:
         _faulthandler_file = None
+        _faulthandler_raw_path = None
 
 
 # ============================================================
@@ -454,7 +658,7 @@ def setup_logging(version='0.0.0', build_tag=''):
 
     Parameters
     ----------
-    version   : str  current app version, e.g. "2.1.2"
+    version   : str  current app version, e.g. "2.2.3"
     build_tag : str  front-end build tag, e.g. "render-v23"
 
     Returns
@@ -488,6 +692,12 @@ def setup_logging(version='0.0.0', build_tag=''):
     except Exception:
         _initialized = True
         return None
+
+    # Sanitize logs left by older versions before opening anything for append.
+    try:
+        _sanitize_existing_logs(_log_dir)
+    except Exception:
+        pass
 
     # faulthandler must run before any C-level crash can occur
     try:

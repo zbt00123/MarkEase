@@ -320,14 +320,17 @@ function setupFrontendErrorReporting() {
     window.addEventListener('unhandledrejection', function (e) {
         try {
             const reason = e && e.reason;
+            const hasMessage = !!(reason && typeof reason === 'object' &&
+                typeof reason.message === 'string');
             _feReport({
                 kind: 'unhandledrejection',
-                message: (reason && (reason.message || String(reason))) ||
-                         'Unhandled rejection',
+                message: hasMessage ? reason.message :
+                    ('Unhandled rejection (non-Error reason: ' +
+                     typeof reason + ')'),
                 source: '',
                 lineno: 0,
                 colno: 0,
-                stack: (reason && reason.stack) || '',
+                stack: hasMessage ? (reason.stack || '') : '',
                 url: location.href,
             });
         } catch (err) { /* ignore */ }

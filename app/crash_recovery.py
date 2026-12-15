@@ -484,6 +484,12 @@ def _wait_for_pid(pid):
 
 def _guardian_log(session_dir, message):
     try:
+        try:
+            from app import log_sanitizer
+            message = log_sanitizer.sanitize_text(
+                message, max_length=None)
+        except Exception:
+            pass
         with open(os.path.join(session_dir, 'guardian.log'), 'a',
                   encoding='utf-8') as f:
             f.write('%s %s\n' % (_now_iso(), message))

@@ -63,6 +63,8 @@ hiddenimports += [
     'docx.enum.style',
     # ★ v2.2.0：崩溃守护进程使用
     'psutil',
+    # ★ v2.2.3：日志脱敏模块
+    'app.log_sanitizer',
 ]
 
 # ---------- Pillow ----------

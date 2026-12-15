@@ -1,6 +1,6 @@
 name: "✨ 功能建议 / Feature Request"
 description: "分享你希望 MarkEase 增加或改进的功能 / Suggest an idea for MarkEase."
-title: "[Feature] "
+title: "[Feature / 功能建议] "
 labels:
   - enhancement
 body:
@@ -14,30 +14,30 @@ body:
     id: use_case
     attributes:
       label: "使用场景 / Problem or use case"
-      description: "你现在遇到了什么不便？这个功能会在什么情况下用到？"
-      placeholder: "例如：写作时经常需要把一篇长文档按章节拆分成多个文件，目前只能手动复制粘贴。"
+      description: "你现在遇到了什么不便？这个功能会在什么情况下用到？ / What inconvenience are you facing? When would you use this feature?"
+      placeholder: "例如：写作时经常需要把一篇长文档按章节拆分成多个文件，目前只能手动复制粘贴。 / e.g. I often need to split a long document into chapter files, but currently have to copy and paste manually."
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
       label: "期望功能 / Proposed solution"
-      description: "你希望 MarkEase 如何解决上述问题？可以描述操作流程和预期效果。"
-      placeholder: "例如：在「文件」菜单中增加「按标题拆分文档」功能，并允许选择拆分级数。"
+      description: "你希望 MarkEase 如何解决上述问题？可以描述操作流程和预期效果。 / How should MarkEase solve the problem? Describe the workflow and expected result."
+      placeholder: "例如：在「文件」菜单中增加「按标题拆分文档」功能，并允许选择拆分级数。 / e.g. Add a \"Split document by heading\" command to the File menu, with a choice of heading level."
     validations:
       required: true
   - type: textarea
     id: alternatives
     attributes:
       label: "备选方案 / Alternatives considered"
-      description: "你是否考虑过其他实现方式或临时替代方案？"
+      description: "你是否考虑过其他实现方式或临时替代方案？ / Have you considered other implementations or temporary workarounds?"
     validations:
       required: false
   - type: dropdown
     id: area
     attributes:
       label: "相关模块 / Area"
-      description: "这个建议主要涉及哪个部分？如果不确定，选择「其他」即可。"
+      description: "这个建议主要涉及哪个部分？如果不确定，选择「其他」即可。 / Which part does this suggestion mainly concern? If unsure, choose \"Other\"."
       options:
         - "编辑与格式化 / Editing and formatting"
         - "预览与渲染 / Preview and rendering"
@@ -54,7 +54,7 @@ body:
     id: additional
     attributes:
       label: "补充信息 / Additional context"
-      description: "可附上参考软件的截图、示意图、相关 Issue 链接或其他说明。"
+      description: "可附上参考软件的截图、示意图、相关 Issue 链接或其他说明。 / Add screenshots, diagrams, links to related issues, or any other notes."
     validations:
       required: false
   - type: checkboxes

@@ -77,6 +77,8 @@ def common_hiddenimports():
         'PIL.JpegImagePlugin', 'PIL.GifImagePlugin', 'PIL.WebPImagePlugin',
         'PIL.BmpImagePlugin', 'PIL.TiffImagePlugin', 'PIL.IcoImagePlugin',
         'PIL.ImageSequence',
+        # ★ v2.2.3：日志脱敏模块
+        'app.log_sanitizer',
     ]
     return datas, binaries, hiddenimports
 
